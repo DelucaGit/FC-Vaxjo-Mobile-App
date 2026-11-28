@@ -69,7 +69,6 @@ public class LeaveRequestService {
     private final UserRepository userRepository;
     private final TrainingRepository trainingRepository;
     private final MatchRepository matchRepository;
-    private final UserService userService;
     private final TeamService teamService;
     private final TrainingService trainingService;
     private final MatchService matchService;
@@ -84,7 +83,6 @@ public class LeaveRequestService {
             UserRepository userRepository,
             TrainingRepository trainingRepository,
             MatchRepository matchRepository,
-            UserService userService,
             TeamService teamService,
             TrainingService trainingService,
             MatchService matchService,
@@ -97,7 +95,6 @@ public class LeaveRequestService {
         this.userRepository = userRepository;
         this.trainingRepository = trainingRepository;
         this.matchRepository = matchRepository;
-        this.userService = userService;
         this.teamService = teamService;
         this.trainingService = trainingService;
         this.matchService = matchService;
@@ -182,12 +179,15 @@ public class LeaveRequestService {
             }
             playerIds.add(me);
         } else if (caller.role() == ClubRole.PARENT) {
-            for (AppUser child : myChildren(me)) {
-                if (childId == null || childId.equals(child.getId())) {
+            // #244 open decision: without childId this lists every own child,
+            // while the schedule answers 400. Kept as it was until Marcel decides.
+            if (childId == null) {
+                for (AppUser child : callerAccess.ownChildren(caller)) {
                     playerIds.add(child.getId());
                 }
-            }
-            if (childId != null && playerIds.isEmpty()) {
+            } else if (callerAccess.canActFor(caller, childId)) {
+                playerIds.add(childId);
+            } else {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
         } else {
@@ -351,59 +351,26 @@ public class LeaveRequestService {
     }
 
     private boolean mayAct(Caller caller, Long playerUserId) {
-        if (caller.role() == ClubRole.PLAYER) {
-            return caller.userId().equals(playerUserId);
-        }
-        if (caller.role() == ClubRole.PARENT) {
-            for (AppUser child : myChildren(caller.userId())) {
-                if (child.getId().equals(playerUserId)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return callerAccess.canActFor(caller, playerUserId);
     }
 
+    /** Person scope comes from Caller access (issue #244). */
     private AppUser resolvePlayerForCreate(Caller caller, Long playerUserId) {
-        Long me = caller.userId();
         if (caller.role() == ClubRole.PLAYER) {
-            if (playerUserId != null && !playerUserId.equals(me)) {
+            if (playerUserId != null && !playerUserId.equals(caller.userId())) {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
-            AppUser self = userRepository.findById(me)
-                    .orElseThrow(() -> new NotFoundException("Användaren hittades inte."));
-            if (!isActivePlayer(self)) {
-                throw new AccessDeniedException(NOT_YOUR_PLAYER);
-            }
-            return self;
+            return callerAccess.personToActFor(caller, caller.userId())
+                    .orElseThrow(() -> new AccessDeniedException(NOT_YOUR_PLAYER));
         }
         if (caller.role() == ClubRole.PARENT) {
             if (playerUserId == null) {
                 throw new BadRequestException(NEED_PLAYER);
             }
-            for (AppUser child : myChildren(me)) {
-                if (child.getId().equals(playerUserId)) {
-                    return child;
-                }
-            }
-            throw new AccessDeniedException(NOT_YOUR_PLAYER);
+            return callerAccess.personToActFor(caller, playerUserId)
+                    .orElseThrow(() -> new AccessDeniedException(NOT_YOUR_PLAYER));
         }
         throw new AccessDeniedException(NOT_YOUR_PLAYER);
-    }
-
-    /** Active children with the PLAYER role, same as GET /api/my/children. */
-    private List<AppUser> myChildren(Long parentId) {
-        List<AppUser> players = new ArrayList<>();
-        for (AppUser child : userRepository.findByParentIdAndActiveTrue(parentId)) {
-            if (isActivePlayer(child)) {
-                players.add(child);
-            }
-        }
-        return players;
-    }
-
-    private boolean isActivePlayer(AppUser user) {
-        return user.isActive() && "PLAYER".equals(userService.getRoleName(user.getRoleId()));
     }
 
     private LeaveReasonType parseReasonType(String value) {
