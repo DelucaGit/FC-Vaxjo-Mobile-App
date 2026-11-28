@@ -51,6 +51,9 @@ public interface Activity {
     /** True when the player has an approved Ledighetsbegäran for this activity (issue #213). */
     boolean hasApprovedLeave(Long playerUserId);
 
+    /** True when the player has any Ledighetsbegäran for this activity, whatever its status (issue #247). */
+    boolean hasLeaveRequest(Long playerUserId);
+
     /** Sets attendanceLockedAt and saves the activity. */
     void lockAttendance(LocalDateTime at);
 }

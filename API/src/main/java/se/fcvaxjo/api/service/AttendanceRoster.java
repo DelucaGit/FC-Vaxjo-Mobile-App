@@ -142,6 +142,19 @@ public class AttendanceRoster {
     }
 
     /**
+     * An approved Ledighetsbegäran (issue #213, #247): the player is set to EXCUSED, and the
+     * row is created if missing. The attendance window does not apply, because approving is
+     * done in advance. The caller checks the lock first, so it can give its own message.
+     */
+    @Transactional
+    public AttendanceRow excuseForApprovedLeave(Activity activity, Long playerUserId) {
+        if (activity.attendanceLockedAt() != null) {
+            throw new IllegalStateException("The attendance list is locked");
+        }
+        return activity.saveRow(playerUserId, AttendanceStatus.EXCUSED);
+    }
+
+    /**
      * Saves one row per player on the live list, removes rows for players who are no
      * longer on it, and freezes. lock only gets here when every live player is marked,
      * so in practice all rows already exist. The save is a safety net.

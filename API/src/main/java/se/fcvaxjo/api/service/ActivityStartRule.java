@@ -57,6 +57,14 @@ public class ActivityStartRule {
     }
 
     /**
+     * True from the start minute on, in Swedish time: now is not before startsAt.
+     * A Ledighetsbegäran may only be made while this is false (issue #247).
+     */
+    public boolean hasStarted(LocalDateTime startsAt) {
+        return !now().isBefore(startsAt);
+    }
+
+    /**
      * Throws 400 when it is earlier than 30 minutes before startsAt (Swedish time).
      * Applies to every role: attendance for something that has not happened is wrong.
      */

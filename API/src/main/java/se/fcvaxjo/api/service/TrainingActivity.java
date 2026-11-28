@@ -112,6 +112,11 @@ public class TrainingActivity implements Activity {
     }
 
     @Override
+    public boolean hasLeaveRequest(Long playerUserId) {
+        return leaveRequestRepository.existsByPlayerUserIdAndTrainingId(playerUserId, training.getId());
+    }
+
+    @Override
     public void lockAttendance(LocalDateTime at) {
         training.setAttendanceLockedAt(at);
         training = trainingRepository.save(training);
