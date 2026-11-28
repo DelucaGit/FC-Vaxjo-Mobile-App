@@ -6,9 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +13,6 @@ import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.AttendanceStatus;
-import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.LeaveRequestStatus;
 import se.fcvaxjo.api.model.HomeAway;
 import se.fcvaxjo.api.model.Match;
@@ -25,7 +21,6 @@ import se.fcvaxjo.api.model.MatchStatus;
 import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
-import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
 /**
@@ -49,7 +44,7 @@ public class MatchService {
 
     private final MatchRepository matchRepository;
     private final TeamService teamService;
-    private final TeamCoachRepository teamCoachRepository;
+    private final CallerAccess callerAccess;
     private final MatchAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final MatchAttendanceRoster roster;
@@ -60,7 +55,7 @@ public class MatchService {
     public MatchService(
             MatchRepository matchRepository,
             TeamService teamService,
-            TeamCoachRepository teamCoachRepository,
+            CallerAccess callerAccess,
             MatchAttendanceRepository attendanceRepository,
             UserRepository userRepository,
             MatchAttendanceRoster roster,
@@ -69,7 +64,7 @@ public class MatchService {
             LeaveRequestRepository leaveRequestRepository) {
         this.matchRepository = matchRepository;
         this.teamService = teamService;
-        this.teamCoachRepository = teamCoachRepository;
+        this.callerAccess = callerAccess;
         this.attendanceRepository = attendanceRepository;
         this.userRepository = userRepository;
         this.roster = roster;
@@ -113,7 +108,7 @@ public class MatchService {
         if (kickoffAt == null) {
             throw new BadRequestException("kickoffAt is required");
         }
-        startRule.assertNotInPast(currentClubRole(), kickoffAt);
+        startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
             throw new BadRequestException("venue is required");
@@ -133,7 +128,7 @@ public class MatchService {
         match.setHomeAway(homeAway);
         match.setGoalsFor(goalsFor);
         match.setGoalsAgainst(goalsAgainst);
-        match.setCreatedByUserId(currentUserId());
+        match.setCreatedByUserId(callerAccess.current().userId());
         return matchRepository.save(match);
     }
 
@@ -171,19 +166,16 @@ public class MatchService {
     }
 
     private Match findAllowed(Long id) {
-        ClubRole role = currentClubRole();
-        if (role != null && role.canManageAllMatches()) {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
             return matchRepository.findById(id)
                     .orElseThrow(() -> new NotFoundException("Match not found"));
         }
-        if (role == ClubRole.COACH) {
-            Match match = matchRepository.findById(id).orElse(null);
-            if (match == null || !isCoachOfTeam(match.getTeamId())) {
-                throw new AccessDeniedException(MANAGE_DENIED);
-            }
-            return match;
+        Match match = matchRepository.findById(id).orElse(null);
+        if (match == null || !callerAccess.canManageTeam(caller, match.getTeamId())) {
+            throw new AccessDeniedException(MANAGE_DENIED);
         }
-        throw new AccessDeniedException(MANAGE_DENIED);
+        return match;
     }
 
     /**
@@ -209,7 +201,7 @@ public class MatchService {
             throw new BadRequestException("kickoffAt is required");
         }
         if (!kickoffAt.equals(match.getKickoffAt())) {
-            startRule.assertNotInPast(currentClubRole(), kickoffAt);
+            startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         }
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
@@ -399,59 +391,10 @@ public class MatchService {
         }
     }
 
+    /** ADMIN, CHAIRMAN, or a coach of this team. The rule lives in CallerAccess (issue #242). */
     private void assertCanManageTeam(Long teamId) {
-        ClubRole role = currentClubRole();
-        if (role != null && role.canManageAllMatches()) {
-            return;
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(MANAGE_DENIED);
         }
-        if (role == ClubRole.COACH && isCoachOfTeam(teamId)) {
-            return;
-        }
-        throw new AccessDeniedException(MANAGE_DENIED);
-    }
-
-    private boolean isCoachOfTeam(Long teamId) {
-        if (teamId == null) {
-            return false;
-        }
-        return teamCoachRepository.existsByTeamIdAndUserId(teamId, currentUserId());
-    }
-
-    /**
-     * The token carries one club role (ADR 0006). Spring stores it as ROLE_NAME.
-     * An unknown name is ignored so a bad token is not treated as a chairman.
-     */
-    private ClubRole currentClubRole() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return null;
-        }
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            ClubRole role = clubRoleFromAuthority(authority.getAuthority());
-            if (role != null) {
-                return role;
-            }
-        }
-        return null;
-    }
-
-    private ClubRole clubRoleFromAuthority(String authority) {
-        if (authority == null || !authority.startsWith("ROLE_")) {
-            return null;
-        }
-        String roleName = authority.substring("ROLE_".length());
-        try {
-            return ClubRole.valueOf(roleName);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 }

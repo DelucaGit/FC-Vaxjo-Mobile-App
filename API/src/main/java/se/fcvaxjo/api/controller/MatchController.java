@@ -31,7 +31,7 @@ import se.fcvaxjo.api.service.MatchService;
 
 /**
  * Staff matches. ADMIN and CHAIRMAN manage every team
- * (ClubRole.canManageAllMatches).
+ * (CallerAccess, issue #242).
  * COACH is allowed through the role check. MatchService then
  * limits a coach to teams in team_coaches.
  * A player or parent uses /api/my/matches instead of these URLs.

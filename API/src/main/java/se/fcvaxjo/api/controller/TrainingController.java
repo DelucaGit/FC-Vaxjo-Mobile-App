@@ -30,7 +30,7 @@ import se.fcvaxjo.api.service.TrainingService;
 
 /**
  * Staff trainings. ADMIN and CHAIRMAN manage every team
- * (ClubRole.canManageAllTrainings).
+ * (CallerAccess, issue #242).
  * COACH is allowed through the role check. TrainingService then
  * limits a coach to teams in team_coaches.
  * A player or parent uses /api/my/trainings instead of these URLs.
