@@ -1,13 +1,22 @@
 package se.fcvaxjo.api.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
+import se.fcvaxjo.api.model.Role;
+import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
+import se.fcvaxjo.api.repository.UserRepository;
 
 /**
  * Caller access (issue #242): who is calling, and may they manage this Lag.
@@ -18,16 +27,38 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
  * ADMIN and CHAIRMAN may manage every Lag. A COACH may manage only a Lag
  * they are linked to in team_coaches. PLAYER and PARENT manage no Lag.
  *
+ * Person scope (issue #244): a Spelare acts on themself, and a Förälder acts
+ * on an own, active child (a PLAYER row whose parentId is the Förälder).
+ * See {@link #personToActFor(Caller, Long)}.
+ *
  * The services decide what to throw and which text to use, so each keeps
- * its own 403 message.
+ * its own 403 message. They also decide what a missing childId means.
  */
 @Component
 public class CallerAccess {
 
-    private final TeamCoachRepository teamCoachRepository;
+    private static final String PLAYER = "PLAYER";
 
-    public CallerAccess(TeamCoachRepository teamCoachRepository) {
+    private final TeamCoachRepository teamCoachRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+
+    @Autowired
+    public CallerAccess(
+            TeamCoachRepository teamCoachRepository,
+            UserRepository userRepository,
+            RoleRepository roleRepository) {
         this.teamCoachRepository = teamCoachRepository;
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+    }
+
+    /**
+     * Team scope only, for unit tests that never ask about a person.
+     * The person-scope methods throw IllegalStateException on this instance.
+     */
+    public CallerAccess(TeamCoachRepository teamCoachRepository) {
+        this(teamCoachRepository, null, null);
     }
 
     /**
@@ -62,6 +93,71 @@ public class CallerAccess {
             return false;
         }
         return teamCoachRepository.existsByTeamIdAndUserId(teamId, caller.userId());
+    }
+
+    /**
+     * The Förälder's own children: active rows with the PLAYER role and
+     * parentId = the caller. Same list as GET /api/my/children.
+     * Empty for every other role.
+     */
+    public List<AppUser> ownChildren(Caller caller) {
+        if (caller.role() != ClubRole.PARENT) {
+            return List.of();
+        }
+        requirePersonScope();
+        List<AppUser> children = new ArrayList<>();
+        for (AppUser child : userRepository.findByParentIdAndActiveTrue(caller.userId())) {
+            if (isActivePlayer(child)) {
+                children.add(child);
+            }
+        }
+        return children;
+    }
+
+    /**
+     * The person this caller may act for, or empty.
+     * A Spelare: only themself, and only while their row is an active PLAYER.
+     * A Förälder: only one of {@link #ownChildren(Caller)}.
+     * Every other role, and a null person id: empty.
+     */
+    public Optional<AppUser> personToActFor(Caller caller, Long personId) {
+        if (personId == null) {
+            return Optional.empty();
+        }
+        if (caller.role() == ClubRole.PLAYER) {
+            if (!personId.equals(caller.userId())) {
+                return Optional.empty();
+            }
+            requirePersonScope();
+            return userRepository.findById(personId).filter(this::isActivePlayer);
+        }
+        for (AppUser child : ownChildren(caller)) {
+            if (personId.equals(child.getId())) {
+                return Optional.of(child);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** True when {@link #personToActFor(Caller, Long)} finds the person. */
+    public boolean canActFor(Caller caller, Long personId) {
+        return personToActFor(caller, personId).isPresent();
+    }
+
+    private boolean isActivePlayer(AppUser user) {
+        if (!user.isActive() || user.getRoleId() == null) {
+            return false;
+        }
+        return roleRepository.findById(user.getRoleId())
+                .map(Role::getName)
+                .filter(PLAYER::equals)
+                .isPresent();
+    }
+
+    private void requirePersonScope() {
+        if (userRepository == null || roleRepository == null) {
+            throw new IllegalStateException("This CallerAccess was built for team scope only");
+        }
     }
 
     private static ClubRole roleOf(Authentication auth) {

@@ -32,7 +32,6 @@ public class MyScheduleService {
     private final TrainingAttendanceRepository attendanceRepository;
     private final MatchRepository matchRepository;
     private final TeamCoachRepository teamCoachRepository;
-    private final UserService userService;
     private final TeamService teamService;
     private final TrainingAttendanceRoster roster;
     private final MatchAttendanceRoster matchRoster;
@@ -45,7 +44,6 @@ public class MyScheduleService {
             TrainingAttendanceRepository attendanceRepository,
             MatchRepository matchRepository,
             TeamCoachRepository teamCoachRepository,
-            UserService userService,
             TeamService teamService,
             TrainingAttendanceRoster roster,
             MatchAttendanceRoster matchRoster,
@@ -56,7 +54,6 @@ public class MyScheduleService {
         this.attendanceRepository = attendanceRepository;
         this.matchRepository = matchRepository;
         this.teamCoachRepository = teamCoachRepository;
-        this.userService = userService;
         this.teamService = teamService;
         this.roster = roster;
         this.matchRoster = matchRoster;
@@ -69,14 +66,7 @@ public class MyScheduleService {
         if (caller.role() != ClubRole.PARENT) {
             throw new AccessDeniedException("Requires role PARENT");
         }
-        List<AppUser> children = userRepository.findByParentIdAndActiveTrue(caller.userId());
-        List<AppUser> players = new ArrayList<>();
-        for (AppUser child : children) {
-            if ("PLAYER".equals(userService.getRoleName(child.getRoleId()))) {
-                players.add(child);
-            }
-        }
-        return players;
+        return callerAccess.ownChildren(caller);
     }
 
     /**
@@ -166,43 +156,41 @@ public class MyScheduleService {
     }
 
     /**
+     * Person scope comes from Caller access (issue #244). This method only
+     * decides what a missing or unknown childId means for the schedule.
+     *
      * @return target player, or null when a parent has no children (empty schedule)
      */
     private AppUser resolveTargetPlayer(Long childId) {
         Caller caller = callerAccess.current();
-        Long me = caller.userId();
-        AppUser self = userRepository.findById(me)
-                .orElseThrow(() -> new NotFoundException("User not found"));
 
         if (caller.role() == ClubRole.PLAYER) {
             if (childId != null) {
                 throw new AccessDeniedException("Players can only view their own schedule");
             }
-            if (!"PLAYER".equals(userService.getRoleName(self.getRoleId()))) {
-                throw new AccessDeniedException("Not a player");
-            }
-            return self;
+            return callerAccess.personToActFor(caller, caller.userId())
+                    .orElseThrow(() -> new AccessDeniedException("Not a player"));
         }
 
         if (caller.role() == ClubRole.PARENT) {
-            List<AppUser> children = listMyChildren();
-            if (children.isEmpty()) {
+            if (callerAccess.ownChildren(caller).isEmpty()) {
                 if (childId != null) {
                     throw new AccessDeniedException("That child is not linked to you");
                 }
                 return null;
             }
+            // #244 open decision: the schedule says 400 here, the leave request list
+            // gives every own child instead. Kept as it was until Marcel decides.
             if (childId == null) {
                 throw new BadRequestException("childId is required for parents");
             }
-            AppUser child = userRepository.findById(childId)
-                    .orElseThrow(() -> new NotFoundException("Player not found"));
-            if (!me.equals(child.getParentId())
-                    || !"PLAYER".equals(userService.getRoleName(child.getRoleId()))
-                    || !child.isActive()) {
-                throw new AccessDeniedException("That child is not linked to you");
-            }
-            return child;
+            return callerAccess.personToActFor(caller, childId).orElseThrow(() -> {
+                // #244 open decision: an unknown id is 404 here but 403 on leave requests.
+                if (!userRepository.existsById(childId)) {
+                    return new NotFoundException("Player not found");
+                }
+                return new AccessDeniedException("That child is not linked to you");
+            });
         }
 
         throw new AccessDeniedException("Only PLAYER or PARENT can view this schedule");
