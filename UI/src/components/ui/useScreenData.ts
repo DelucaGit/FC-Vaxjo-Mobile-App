@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRefresh, type RefreshState } from './useRefresh';
 
@@ -24,6 +31,8 @@ export type ScreenData<T> = {
   refresh: RefreshState;
   /** Load again without the spinner, e.g. after the user changed something. */
   reload: () => Promise<void>;
+  /** Change the shown data by hand, e.g. drop a row the user just removed. */
+  setData: Dispatch<SetStateAction<T | null>>;
 };
 
 /** A load function, or null while the screen is not ready to load yet. */
@@ -74,6 +83,7 @@ function useLoader<T>(load: ScreenLoad<T>) {
     loading: data === null && error === null,
     refresh,
     reload,
+    setData,
   };
   return { run, result };
 }

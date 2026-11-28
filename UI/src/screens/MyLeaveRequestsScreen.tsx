@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   listMyLeaveRequests,
   withdrawLeaveRequest,
@@ -14,13 +13,14 @@ import {
   Button,
   Confirm,
   Empty,
+  errorMessage,
   List,
   Row,
   RowMeta,
   RowTitle,
   Screen,
   SkeletonList,
-  useRefresh,
+  useScreenData,
   useToast,
 } from '../components/ui';
 import { activityDateLabel } from '../lib/dates';
@@ -52,44 +52,21 @@ export default function MyLeaveRequestsScreen() {
   const childId = picker.child?.id;
   const toast = useToast();
 
-  const [requests, setRequests] = useState<LeaveRequest[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [toWithdraw, setToWithdraw] = useState<LeaveRequest | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // A parent without children has no requests to show.
   const noChild = isParent && !picker.loading && childId == null;
 
-  const load = useCallback(
-    (isActive: () => boolean = () => true) => {
-      if (picker.loading || noChild) {
-        return Promise.resolve();
-      }
-      // A player must not send childId; a parent gets only the selected child's.
-      return listMyLeaveRequests(childId)
-        .then((list) => {
-          if (!isActive()) return;
-          setRequests(list);
-          setError(null);
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        });
-    },
+  // null while the picker loads or there is no child. A player must not send
+  // childId; a parent gets only the selected child's.
+  const load = useMemo(
+    () => (picker.loading || noChild ? null : () => listMyLeaveRequests(childId)),
     [picker.loading, noChild, childId],
   );
 
   // Reload on focus, so a request sent from "Begär ledigt" shows up at once.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void load(() => active);
-      return () => {
-        active = false;
-      };
-    }, [load]),
-  );
-  const refresh = useRefresh(load);
+  const { data: requests, error, refresh, setData: setRequests } = useScreenData(load);
 
   const withdraw = async () => {
     const request = toWithdraw;
@@ -101,7 +78,7 @@ export default function MyLeaveRequestsScreen() {
       setRequests((list) => list?.filter((r) => r.id !== request.id) ?? null);
       toast.show('Begäran är tillbakadragen');
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Något gick fel');
+      setActionError(errorMessage(e));
     }
   };
 
