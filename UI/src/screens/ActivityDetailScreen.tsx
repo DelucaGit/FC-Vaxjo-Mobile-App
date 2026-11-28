@@ -2,17 +2,8 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { getMatch, listMatchAttendance, setMatchCancelled, type Match } from '../api/matches';
-import {
-  getTraining,
-  listTrainingAttendance,
-  setTrainingCancelled,
-  type AttendanceRow,
-  type Training,
-} from '../api/trainings';
-import { trainingTypeName } from '../api/trainingTypes';
+import type { AttendanceRow } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
-import { canManageActivities } from '../auth/permissions';
 import {
   Button,
   DateText,
@@ -33,53 +24,39 @@ import {
   type AttendanceCount,
 } from '../components/activities/attendanceCount';
 import { ErrorText } from '../components/activities/TrainingForm';
-import {
-  cancelledLabel,
-  fromMatch,
-  fromTraining,
-  homeAwayLabel,
-  matchTitle,
-  resultLabel,
-} from '../lib/activities/aktivitet';
+import { activityAdapter } from '../lib/activities/activityAdapter';
+import { cancelledLabel, type Aktivitet } from '../lib/activities/aktivitet';
 import { lockedLabel } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ActivityDetail'>;
 
-type Loaded =
-  | { kind: 'training'; training: Training }
-  | { kind: 'match'; match: Match };
-
 /** "Aktivitetsdetalj" (spec section 7) for one training or one match. */
 export default function ActivityDetailScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { kind, id } = route.params;
   const { session } = useAuth();
-  const [data, setData] = useState<Loaded | null>(null);
+  const [data, setData] = useState<Aktivitet | null>(null);
   const [count, setCount] = useState<AttendanceCount | null>(null);
   /** "Spelare (N)": the players on the attendance list. null when not shown. */
   const [players, setPlayers] = useState<AttendanceRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Matches check the role, like "Ändra". Only staff reach trainings here.
-  const canManage = kind === 'training' || canManageActivities(session?.roleName);
+  const adapter = activityAdapter(kind);
+  const canManage = adapter.canManage(session?.roleName);
 
   const load = useCallback(async () => {
     try {
-      const loaded: Loaded =
-        kind === 'training'
-          ? { kind, training: await getTraining(id) }
-          : { kind, match: await getMatch(id) };
-      setData(loaded);
+      const item = await adapter.load(id);
+      setData(item);
       setError(null);
 
-      const item = loaded.kind === 'training' ? fromTraining(loaded.training) : fromMatch(loaded.match);
       // The attendance list is also the list of players. The API refuses it while cancelled
       // and for PLAYER/PARENT, so it is only loaded for staff on an active activity.
       if (canManage && !item.cancelled) {
-        const rows = await (kind === 'training' ? listTrainingAttendance(id) : listMatchAttendance(id));
+        const rows = await adapter.listAttendance(id);
         // A locked list only holds saved rows; unmarked players were left out when it locked.
         setPlayers(item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows);
         setCount(needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null);
@@ -90,7 +67,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [kind, id, canManage]);
+  }, [adapter, id, canManage]);
 
   // Reload on focus, so the screen is up to date after "Redigera" or "Ställ in".
   useFocusEffect(
@@ -102,8 +79,8 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const reactivate = async () => {
     setBusy(true);
     try {
-      await (kind === 'training' ? setTrainingCancelled(id, false) : setMatchCancelled(id, false));
-      toast.show(kind === 'training' ? 'Träningen är återaktiverad' : 'Matchen är återaktiverad');
+      await adapter.setCancelled(id, false);
+      toast.show(adapter.reactivatedMessage);
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -112,11 +89,8 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
     }
   };
 
-  const training = data?.kind === 'training' ? data.training : null;
-  const match = data?.kind === 'match' ? data.match : null;
-  const cancelled = (training ?? match)?.status === 'CANCELLED';
-  const cancelReason = training?.cancelReason ?? match?.cancelReason ?? null;
-  const lockedAt = training?.attendanceLockedAt ?? match?.attendanceLockedAt ?? null;
+  const cancelled = data?.cancelled ?? false;
+  const lockedAt = data?.attendanceLockedAt ?? null;
 
   let attendance: string | null = null;
   if (lockedAt) {
@@ -145,13 +119,13 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const statusRow = (
     <InfoRow
       label="Status"
-      value={<Text style={[type.body, styles.warning]}>{cancelledLabel(cancelReason)}</Text>}
+      value={<Text style={[type.body, styles.warning]}>{cancelledLabel(data?.cancelReason ?? null)}</Text>}
     />
   );
 
   return (
     <Screen
-      title={kind === 'training' ? 'Träning' : 'Match'}
+      title={adapter.screenTitle}
       onBack={() => navigation.goBack()}
       bottom={
         data ? (
@@ -173,70 +147,26 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
       <ErrorText message={error} />
       {!data && !error ? <SkeletonList /> : null}
 
-      {training ? (
+      {data ? (
         <>
           <View style={styles.head}>
-            <Text style={[type.heading, cancelled && styles.struck]}>{trainingTypeName(training.type)}</Text>
-            <DateText start={training.startsAt} end={training.endsAt} />
+            <Text style={[type.heading, cancelled && styles.struck]}>{data.title}</Text>
+            <DateText start={data.startsAt} end={data.endsAt} />
           </View>
           <List>
-            <InfoRow label="Lag" value={training.teamName} />
-            <InfoRow label="Plats" value={training.venue || '–'} />
+            {adapter.detailRows(data).map((row) => (
+              <InfoRow key={row.label} label={row.label} value={row.value} />
+            ))}
             {cancelled ? statusRow : attendance ? <InfoRow label="Närvaro" value={attendance} /> : null}
           </List>
           {playerList}
           <SectionLabel title="Åtgärder" />
           <List>
-            <Row onPress={() => navigation.navigate('EditTraining', { trainingId: id })}>
-              <RowTitle>Redigera träning</RowTitle>
-            </Row>
-            {!cancelled ? (
-              <Row onPress={() => navigation.navigate('CancelTraining', { trainingId: id })}>
-                <RowTitle style={styles.danger}>Ställ in träning</RowTitle>
+            {adapter.detailActions(data, canManage).map((action) => (
+              <Row key={action.title} onPress={() => action.open(navigation)}>
+                <RowTitle style={action.danger ? styles.danger : undefined}>{action.title}</RowTitle>
               </Row>
-            ) : null}
-          </List>
-        </>
-      ) : null}
-
-      {match ? (
-        <>
-          <View style={styles.head}>
-            <Text style={[type.heading, cancelled && styles.struck]}>{matchTitle(match)}</Text>
-            <DateText start={match.kickoffAt} end={match.endsAt} />
-          </View>
-          <List>
-            <InfoRow label="Lag" value={match.teamName} />
-            <InfoRow label="Plats" value={match.venue} />
-            <InfoRow label="Hemma/Borta" value={homeAwayLabel(match.homeAway)} />
-            {/* While cancelled the API refuses result and attendance, so neither is shown. */}
-            {cancelled ? (
-              statusRow
-            ) : (
-              <>
-                <InfoRow label="Resultat" value={resultLabel(match.result) ?? '–'} />
-                {attendance ? <InfoRow label="Närvaro" value={attendance} /> : null}
-              </>
-            )}
-          </List>
-          {playerList}
-          <SectionLabel title="Åtgärder" />
-          <List>
-            {canManage ? (
-              <Row onPress={() => navigation.navigate('EditMatch', { matchId: id })}>
-                <RowTitle>Ändra</RowTitle>
-              </Row>
-            ) : null}
-            {!cancelled ? (
-              <Row onPress={() => navigation.navigate('SetResult', { matchId: id })}>
-                <RowTitle>Ange resultat</RowTitle>
-              </Row>
-            ) : null}
-            {canManage && !cancelled ? (
-              <Row onPress={() => navigation.navigate('CancelMatch', { matchId: id })}>
-                <RowTitle style={styles.danger}>Ställ in match</RowTitle>
-              </Row>
-            ) : null}
+            ))}
           </List>
         </>
       ) : null}
