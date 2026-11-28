@@ -63,7 +63,7 @@ public class ActivityStartRule {
      * A Ledighetsbegäran may only be made while this is false (issue #247).
      */
     public boolean hasStarted(LocalDateTime startsAt) {
-        return !now().isBefore(startsAt);
+        return !clubTime.now().isBefore(startsAt);
     }
 
     /**
