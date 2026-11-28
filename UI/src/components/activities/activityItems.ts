@@ -1,7 +1,7 @@
 import type { Match } from '../../api/matches';
 import type { AttendanceRow, Training } from '../../api/trainings';
 import { trainingTypeName } from '../../api/trainingTypes';
-import { isoWeek, toDate } from '../../lib/dates';
+import { isoWeek, isoWeekYear, toDate } from '../../lib/dates';
 import type { ActivityKind } from '../../navigation/types';
 import type { HomeActivity } from '../home/homeActivity';
 
@@ -120,8 +120,9 @@ export function groupByWeek(items: readonly ActivityItem[], newestFirst = false)
   const groups: WeekGroup[] = [];
   for (const item of sorted) {
     const d = toDate(item.startsAt);
-    // The year is part of the key so week 1 of next year is not mixed with week 1 of this year.
-    const key = `${d.getFullYear()}-${isoWeek(d)}`;
+    // The ISO week-year (not the calendar year) keeps a week that spans New Year in one group,
+    // and still keeps week 1 of next year apart from week 1 of this year.
+    const key = `${isoWeekYear(d)}-${isoWeek(d)}`;
     const last = groups[groups.length - 1];
     if (last && last.key === key) {
       last.items.push(item);

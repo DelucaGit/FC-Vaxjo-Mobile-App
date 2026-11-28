@@ -1,7 +1,7 @@
 import type { MyMatch, MyTraining } from '../../api/my';
 import { trainingTypeName } from '../../api/trainingTypes';
 import type { HomeActivity } from '../home/homeActivity';
-import { isoWeek, toDate } from '../../lib/dates';
+import { isoWeek, isoWeekYear, toDate } from '../../lib/dates';
 
 /** One row in the schedule: a training or a match, with the time it starts. */
 export type Activity =
@@ -15,16 +15,6 @@ export type WeekGroup = {
   date: string;
   activities: Activity[];
 };
-
-/**
- * The year an ISO week belongs to: the year of its Thursday.
- * Mon 29 Dec 2025 is in week 1 of 2026, so it must group with 2 Jan 2026.
- */
-function isoWeekYear(value: string): number {
-  const d = toDate(value);
-  const dayOfWeek = d.getDay() || 7; // Sunday = 7
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4 - dayOfWeek).getFullYear();
-}
 
 /**
  * Puts trainings and matches in one list, split per ISO week.
