@@ -24,8 +24,8 @@ import se.fcvaxjo.api.DTO.UpdateAttendanceRequest;
 import se.fcvaxjo.api.DTO.UpdateTrainingRequest;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Training;
-import se.fcvaxjo.api.model.TrainingAttendance;
 import se.fcvaxjo.api.service.ActivityWhen;
+import se.fcvaxjo.api.service.AttendanceRow;
 import se.fcvaxjo.api.service.TrainingService;
 
 /**
@@ -132,9 +132,9 @@ public class TrainingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN', 'COACH')")
     public List<AttendanceResponse> listAttendance(@PathVariable Long id) {
         List<AttendanceResponse> responses = new ArrayList<>();
-        for (TrainingAttendance row : trainingService.listAttendance(id)) {
-            AppUser player = trainingService.getPlayer(row.getPlayerUserId());
-            String status = row.getStatus() == null ? null : row.getStatus().name();
+        for (AttendanceRow row : trainingService.listAttendance(id)) {
+            AppUser player = trainingService.getPlayer(row.playerUserId());
+            String status = row.status() == null ? null : row.status().name();
             responses.add(new AttendanceResponse(
                     player.getId(),
                     player.getName(),
@@ -160,13 +160,13 @@ public class TrainingController {
             @PathVariable Long id,
             @PathVariable Long playerId,
             @RequestBody UpdateAttendanceRequest request) {
-        TrainingAttendance updated = trainingService.updateAttendance(id, playerId, request.getStatus());
-        AppUser player = trainingService.getPlayer(updated.getPlayerUserId());
+        AttendanceRow updated = trainingService.updateAttendance(id, playerId, request.getStatus());
+        AppUser player = trainingService.getPlayer(updated.playerUserId());
         return new AttendanceResponse(
                 player.getId(),
                 player.getName(),
                 player.getPlayerNumber(),
-                updated.getStatus().name());
+                updated.status().name());
     }
 
     private TrainingResponse toResponse(Training training) {

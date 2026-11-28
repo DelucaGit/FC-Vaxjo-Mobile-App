@@ -16,7 +16,7 @@ import lombok.Setter;
  * One player's attendance row for one match. Same shape as TrainingAttendance.
  * The row is created the first time a staff member marks the player
  * (see MatchService.updateAttendance). Until then an open match shows the player
- * with status null. A frozen match shows exactly these rows (MatchAttendanceRoster).
+ * with status null. A frozen match shows exactly these rows (AttendanceRoster).
  */
 @Entity
 @Table(
