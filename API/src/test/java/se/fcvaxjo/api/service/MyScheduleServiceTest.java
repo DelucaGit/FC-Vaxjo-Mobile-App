@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -30,6 +32,7 @@ import se.fcvaxjo.api.model.Training;
 import se.fcvaxjo.api.model.TrainingAttendance;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
+import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.service.MyScheduleService.ScheduleRow;
@@ -57,6 +60,10 @@ class MyScheduleServiceTest {
 
     @Mock
     private TrainingAttendanceRoster roster;
+
+    /** Real caller access, so the service reads the test's security context. No team-scope checks here. */
+    @Spy
+    private CallerAccess callerAccess = new CallerAccess(Mockito.mock(TeamCoachRepository.class));
 
     @InjectMocks
     private MyScheduleService myScheduleService;

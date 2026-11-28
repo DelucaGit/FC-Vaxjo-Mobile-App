@@ -3,10 +3,7 @@ package se.fcvaxjo.api.controller;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,20 +40,8 @@ public class MyScheduleController {
     @GetMapping("/teams")
     @PreAuthorize("hasAnyRole('COACH', 'CHAIRMAN', 'ADMIN')")
     public List<TeamResponse> listMyTeams() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long userId)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        boolean seesEveryTeam = auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
-                        || "ROLE_CHAIRMAN".equals(a.getAuthority()));
-
-        List<Team> teams = seesEveryTeam
-                ? teamService.getAllTeams()
-                : teamService.listTeamsForCoach(userId);
-
         List<TeamResponse> responses = new ArrayList<>();
-        for (Team team : teams) {
+        for (Team team : teamService.listTeamsForCaller()) {
             responses.add(new TeamResponse(team.getId(), team.getName()));
         }
         return responses;

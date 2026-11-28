@@ -9,9 +9,6 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,6 +90,7 @@ public class UserService {
     private final TeamCoachRepository teamCoachRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final CallerAccess callerAccess;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public UserService(
@@ -101,13 +99,15 @@ public class UserService {
             TeamRepository teamRepository,
             TeamCoachRepository teamCoachRepository,
             PasswordEncoder passwordEncoder,
-            Clock clock) {
+            Clock clock,
+            CallerAccess callerAccess) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.teamRepository = teamRepository;
         this.teamCoachRepository = teamCoachRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.callerAccess = callerAccess;
     }
 
     /**
@@ -152,21 +152,22 @@ public class UserService {
     }
 
     private void assertCallerMayCreate(String roleName) {
-        if (hasRole("ADMIN")) {
+        ClubRole callerRole = callerAccess.current().role();
+        if (callerRole == ClubRole.ADMIN) {
             return;
         }
-        if (hasRole("CHAIRMAN") && chairmanMayCreateThisRole(roleName)) {
+        if (callerRole == ClubRole.CHAIRMAN && chairmanMayCreateThisRole(roleName)) {
             return;
         }
-        if (hasRole("COACH") && coachMayCreateThisRole(roleName)) {
+        if (callerRole == ClubRole.COACH && coachMayCreateThisRole(roleName)) {
             return;
         }
         // Decision (b). A parent row is allowed only as newParent on a player
         // the coach trains. Anything else about that parent is a bad request.
-        if (hasRole("COACH") && "PARENT".equals(roleName)) {
+        if (callerRole == ClubRole.COACH && "PARENT".equals(roleName)) {
             throw new BadRequestException(STANDALONE_PARENT_DENIED);
         }
-        throw new AccessDeniedException(deniedCreateMessage(roleName));
+        throw new AccessDeniedException(deniedCreateMessage(callerRole, roleName));
     }
 
     /**
@@ -186,8 +187,8 @@ public class UserService {
         return "PLAYER".equals(roleName);
     }
 
-    private String deniedCreateMessage(String roleName) {
-        if (hasRole("CHAIRMAN") && isClubLeadRole(roleName)) {
+    private String deniedCreateMessage(ClubRole callerRole, String roleName) {
+        if (callerRole == ClubRole.CHAIRMAN && isClubLeadRole(roleName)) {
             return CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD;
         }
         return CREATE_DENIED;
@@ -201,61 +202,15 @@ public class UserService {
      * so the error does not reveal which ids exist.
      */
     private void assertCanManageTeam(Long teamId) {
-        if (callerLooksAfterEveryTeam()) {
-            return;
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(MANAGE_PLAYERS_DENIED);
         }
-        if (coachTrainsTeam(teamId)) {
-            return;
-        }
-        throw new AccessDeniedException(MANAGE_PLAYERS_DENIED);
-    }
-
-    /**
-     * Admin and chairman are responsible for every team.
-     * A coach is not, so they still need a row in team_coaches.
-     */
-    private boolean callerLooksAfterEveryTeam() {
-        return hasRole("ADMIN") || hasRole("CHAIRMAN");
-    }
-
-    /**
-     * A coach is linked through team_coaches, not users.team_id,
-     * because the same coach can train more than one team.
-     * No team id means this player is not on a team the coach trains.
-     */
-    private boolean coachTrainsTeam(Long teamId) {
-        if (!hasRole("COACH") || teamId == null) {
-            return false;
-        }
-        return teamCoachRepository.existsByTeamIdAndUserId(teamId, currentUserId());
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 
     private boolean isClubLeadRole(String roleName) {
         for (ClubRole role : ClubRole.values()) {
             if (role.name().equals(roleName)) {
                 return role.isClubLead();
-            }
-        }
-        return false;
-    }
-
-    private boolean hasRole(String roleName) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return false;
-        }
-        String expected = "ROLE_" + roleName;
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            if (expected.equals(authority.getAuthority())) {
-                return true;
             }
         }
         return false;
@@ -359,7 +314,7 @@ public class UserService {
      * ADMIN and CHAIRMAN may see which field is taken. A coach may not (F7).
      */
     private BadRequestException duplicateOnCreate(String staffMessage) {
-        if (hasRole("COACH") && !callerLooksAfterEveryTeam()) {
+        if (callerAccess.current().role() == ClubRole.COACH) {
             return new BadRequestException(COACH_CREATE_REJECTED);
         }
         return new BadRequestException(staffMessage);
@@ -499,7 +454,7 @@ public class UserService {
      * sentence so the words still match the action, without naming the shirt.
      */
     private BadRequestException shirtAlreadyUsed(boolean creating) {
-        if (hasRole("COACH") && !callerLooksAfterEveryTeam()) {
+        if (callerAccess.current().role() == ClubRole.COACH) {
             if (creating) {
                 return new BadRequestException(COACH_CREATE_REJECTED);
             }
@@ -530,16 +485,17 @@ public class UserService {
      * A coach who swaps in a player from another team gets that 403, so the phone stays out.
      */
     public void assertCallerMayReadUser(Long userId) {
-        if (callerReadsEveryTeam()) {
+        Caller caller = callerAccess.current();
+        if (callerReadsEveryTeam(caller)) {
             return;
         }
-        if (isLoggedInUser(userId)) {
+        if (caller.userId().equals(userId)) {
             return;
         }
-        if (hasRole("COACH") && coachMayReadUser(userId)) {
+        if (caller.role() == ClubRole.COACH && coachMayReadUser(caller, userId)) {
             return;
         }
-        if (hasRole("COACH")) {
+        if (caller.role() == ClubRole.COACH) {
             throw new AccessDeniedException(READ_OWN_TEAMS_ONLY);
         }
         throw new AccessDeniedException(READ_OWN_RECORD);
@@ -554,28 +510,22 @@ public class UserService {
      * which is why this check cannot wait until after the rows are loaded.
      */
     public void assertCallerMayReadTeam(Long teamId) {
-        if (callerReadsEveryTeam()) {
-            return;
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(READ_ROSTER_DENIED);
         }
-        if (coachTrainsTeam(teamId)) {
-            return;
-        }
-        throw new AccessDeniedException(READ_ROSTER_DENIED);
     }
 
     /**
      * The rule itself is {@link ClubRole#canReadEveryTeam()}.
-     * The token carries one role name, so we ask each club role in turn.
      * A coach is false here. Their team check is separate, because this
      * method does not know which rows are in team_coaches.
      */
+    private static boolean callerReadsEveryTeam(Caller caller) {
+        return caller.role() != null && caller.role().canReadEveryTeam();
+    }
+
     private boolean callerReadsEveryTeam() {
-        for (ClubRole role : ClubRole.values()) {
-            if (hasRole(role.name()) && role.canReadEveryTeam()) {
-                return true;
-            }
-        }
-        return false;
+        return callerReadsEveryTeam(callerAccess.current());
     }
 
     /**
@@ -583,12 +533,12 @@ public class UserService {
      * A coach has no users.team_id, so we also look for their link.
      * A parent has neither. They belong to the team through an active child.
      */
-    private boolean coachMayReadUser(Long userId) {
+    private boolean coachMayReadUser(Caller caller, Long userId) {
         AppUser user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             return false;
         }
-        if (user.getTeamId() != null && coachTrainsTeam(user.getTeamId())) {
+        if (user.getTeamId() != null && callerAccess.canManageTeam(caller, user.getTeamId())) {
             return true;
         }
         List<Long> teamIds = teamIdsThisCoachTrains();
@@ -604,7 +554,7 @@ public class UserService {
     /** Teams linked to the logged-in coach. Empty when they train nobody. */
     private List<Long> teamIdsThisCoachTrains() {
         List<Long> teamIds = new ArrayList<>();
-        for (TeamCoach link : teamCoachRepository.findByUserId(currentUserId())) {
+        for (TeamCoach link : teamCoachRepository.findByUserId(callerAccess.current().userId())) {
             if (link.getTeamId() != null && !teamIds.contains(link.getTeamId())) {
                 teamIds.add(link.getTeamId());
             }
@@ -651,13 +601,14 @@ public class UserService {
      */
     private AppUser loadPlayerTheCallerMayManage(Long id) {
         AppUser player = userRepository.findById(id).orElse(null);
-        if (callerLooksAfterEveryTeam()) {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
             if (player == null) {
                 throw userNotFound();
             }
             return player;
         }
-        if (player == null || !coachTrainsTeam(player.getTeamId())) {
+        if (player == null || !callerAccess.canManageTeam(caller, player.getTeamId())) {
             throw new AccessDeniedException(MANAGE_PLAYERS_DENIED);
         }
         return player;
@@ -668,7 +619,7 @@ public class UserService {
      * the database. An inactive row uses the same answer (F3).
      */
     private void denyReadAsIfTheIdWasMissing() {
-        if (hasRole("COACH")) {
+        if (callerAccess.current().role() == ClubRole.COACH) {
             throw new AccessDeniedException(READ_OWN_TEAMS_ONLY);
         }
         throw new AccessDeniedException(READ_OWN_RECORD);
@@ -687,23 +638,6 @@ public class UserService {
     /** One sentence for a missing id and for a soft-deleted account. */
     private NotFoundException userNotFound() {
         return new NotFoundException("User not found");
-    }
-
-    /**
-     * The JWT filter stores the user id as a Long.
-     * A different principal type is not a club user we can compare.
-     */
-    private boolean isLoggedInUser(Long userId) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || userId == null) {
-            return false;
-        }
-        Object principal = auth.getPrincipal();
-        if (!(principal instanceof Long)) {
-            return false;
-        }
-        Long loggedInUserId = (Long) principal;
-        return loggedInUserId.equals(userId);
     }
 
     public String getRoleName(Long roleId) {
@@ -737,21 +671,21 @@ public class UserService {
      * still see the fields when the parent is active.
      */
     public String parentNameForCaller(Long parentId) {
-        if (hasRole("PLAYER")) {
+        if (callerAccess.current().role() == ClubRole.PLAYER) {
             return null;
         }
         return getParentName(parentId);
     }
 
     public String parentEmailForCaller(Long parentId) {
-        if (hasRole("PLAYER")) {
+        if (callerAccess.current().role() == ClubRole.PLAYER) {
             return null;
         }
         return getParentEmail(parentId);
     }
 
     public String parentPhoneForCaller(Long parentId) {
-        if (hasRole("PLAYER")) {
+        if (callerAccess.current().role() == ClubRole.PLAYER) {
             return null;
         }
         return getParentMobilePhoneNumber(parentId);
@@ -772,7 +706,8 @@ public class UserService {
     }
 
     private boolean mayReadMemberDates() {
-        return hasRole("ADMIN") || hasRole("CHAIRMAN") || hasRole("COACH");
+        ClubRole callerRole = callerAccess.current().role();
+        return callerRole == ClubRole.ADMIN || callerRole == ClubRole.CHAIRMAN || callerRole == ClubRole.COACH;
     }
 
     private String fieldOnActiveParent(Long parentId, Function<AppUser, String> field) {
@@ -829,14 +764,15 @@ public class UserService {
     }
 
     private void assertCallerMayChangeRole(Long targetUserId, String currentRoleName, String newRoleName) {
-        if (hasRole("ADMIN")) {
+        Caller caller = callerAccess.current();
+        if (caller.role() == ClubRole.ADMIN) {
             return;
         }
         // Only an admin may change their own role. A chairman must not promote themselves.
-        if (targetUserId != null && targetUserId.equals(currentUserId())) {
+        if (targetUserId != null && targetUserId.equals(caller.userId())) {
             throw new AccessDeniedException(CANNOT_CHANGE_OWN_ROLE);
         }
-        if (!hasRole("CHAIRMAN")) {
+        if (caller.role() != ClubRole.CHAIRMAN) {
             throw new AccessDeniedException("Only ADMIN or CHAIRMAN can change roles");
         }
         if (isClubLeadRole(newRoleName)) {
@@ -875,13 +811,14 @@ public class UserService {
     }
 
     private void assertCallerMayResetPassword(AppUser target) {
-        if (target.getId().equals(currentUserId())) {
+        Caller caller = callerAccess.current();
+        if (target.getId().equals(caller.userId())) {
             throw new AccessDeniedException(CANNOT_RESET_OWN_PASSWORD);
         }
-        if (hasRole("ADMIN")) {
+        if (caller.role() == ClubRole.ADMIN) {
             return;
         }
-        if (!hasRole("CHAIRMAN")) {
+        if (caller.role() != ClubRole.CHAIRMAN) {
             throw new AccessDeniedException("Only ADMIN or CHAIRMAN can reset passwords");
         }
         if (isClubLeadRole(getRoleName(target.getRoleId()))) {
@@ -975,7 +912,7 @@ public class UserService {
      * This keeps a direct service call from searching the whole club.
      */
     private void assertCallerMaySearchAsCoach() {
-        if (hasRole("COACH")) {
+        if (callerAccess.current().role() == ClubRole.COACH) {
             return;
         }
         throw new AccessDeniedException("You cannot search other people");

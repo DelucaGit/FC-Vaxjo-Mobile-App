@@ -22,16 +22,19 @@ public class TeamService {
     private final TeamCoachRepository teamCoachRepository;
     private final UserRepository userRepository;
     private final UserService userService;
+    private final CallerAccess callerAccess;
 
     public TeamService(
             TeamRepository teamRepository,
             TeamCoachRepository teamCoachRepository,
             UserRepository userRepository,
-            UserService userService) {
+            UserService userService,
+            CallerAccess callerAccess) {
         this.teamRepository = teamRepository;
         this.teamCoachRepository = teamCoachRepository;
         this.userRepository = userRepository;
         this.userService = userService;
+        this.callerAccess = callerAccess;
     }
 
     public Team createTeam(String name) {
@@ -108,8 +111,20 @@ public class TeamService {
         return coaches;
     }
 
+    /**
+     * The Lag the caller may manage (ADR 0006).
+     * ADMIN and CHAIRMAN: every Lag. COACH: the Lag linked in team_coaches.
+     */
+    public List<Team> listTeamsForCaller() {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
+            return getAllTeams();
+        }
+        return listTeamsForCoach(caller.userId());
+    }
+
     /** Teams this coach is linked to via team_coaches. */
-    public List<Team> listTeamsForCoach(Long coachUserId) {
+    private List<Team> listTeamsForCoach(Long coachUserId) {
         List<TeamCoach> links = teamCoachRepository.findByUserId(coachUserId);
         List<Team> teams = new ArrayList<>();
         for (TeamCoach link : links) {
