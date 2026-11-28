@@ -8,6 +8,8 @@
  * then the API says no with its Swedish message instead.
  */
 
+import { startInstant } from '../dates';
+
 export const PAST_START_MESSAGE = 'Tiden har redan passerat. Välj en tid som inte har varit.';
 
 /**
@@ -16,16 +18,6 @@ export const PAST_START_MESSAGE = 'Tiden har redan passerat. Välj en tid som in
  * Text that is not a date-time gives false, so other checks handle it.
  */
 export function isPastStart(startsAt: string, now: Date = new Date()): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(startsAt);
-  if (!m) {
-    return false;
-  }
-  const start = new Date(
-    Number(m[1]),
-    Number(m[2]) - 1,
-    Number(m[3]),
-    Number(m[4]),
-    Number(m[5]),
-  );
-  return start.getTime() < now.getTime();
+  const start = startInstant(startsAt);
+  return start !== null && start < now.getTime();
 }

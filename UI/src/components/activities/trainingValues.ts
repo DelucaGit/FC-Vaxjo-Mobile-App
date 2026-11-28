@@ -3,6 +3,8 @@
  * Pure functions so the rule is easy to test without a screen.
  * The training type is not a field: the screen knows it (button choice or saved training).
  */
+import { isValidDay, localDateTime, parseClock } from '../../lib/dates';
+
 export type TrainingFormValues = {
   /** "2026-11-12" */
   date: string;
@@ -22,34 +24,15 @@ export const NEW_TRAINING_DEFAULTS: TrainingFormValues = {
 };
 
 /** True for a real date written "2026-11-12". */
-export function isValidDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  if (!match) {
-    return false;
-  }
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  // new Date rolls 2026-02-31 over to March, so compare the parts it ends up with.
-  const d = new Date(year, month - 1, day);
-  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
-}
+export const isValidDate = isValidDay;
 
 /** Minutes after midnight, or null when the text is not a time like "17:30". */
 function minutes(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) {
-    return null;
-  }
-  const [h, m] = [Number(match[1]), Number(match[2])];
-  return h < 24 && m < 60 ? h * 60 + m : null;
+  const clock = parseClock(value);
+  return clock ? clock.hour * 60 + clock.minute : null;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function toLocalDateTime(date: string, totalMinutes: number): string {
-  return `${date.trim()}T${pad(Math.floor(totalMinutes / 60))}:${pad(totalMinutes % 60)}:00`;
-}
+const toLocalDateTime = localDateTime;
 
 export type TrainingPayload = {
   startsAt: string;

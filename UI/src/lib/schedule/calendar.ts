@@ -5,6 +5,8 @@
  * and daylight saving time cannot move a day.
  */
 
+import { dayKey, dayKeyOf, parseDay } from '../dates';
+
 /** A month on screen. `month` is 0–11, like `Date.getMonth()`. */
 export type Month = { year: number; month: number };
 
@@ -28,10 +30,6 @@ export const WEEKDAY_SHORT = ['mån', 'tis', 'ons', 'tor', 'fre', 'lör', 'sön'
 
 /** Full names, indexed like `Date.getDay()` (Sunday = 0). For screen readers. */
 const WEEKDAY_FULL = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
-
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
-}
 
 export function daysInMonth(year: number, month: number): number {
   // Day 0 of the next month is the last day of this one.
@@ -79,15 +77,7 @@ export function monthTitle(view: Month): string {
   return `${MONTH_NAMES[view.month]} ${view.year}`;
 }
 
-/** "2026-11-22" */
-export function dayKey(year: number, month: number, day: number): string {
-  return `${year}-${pad(month + 1)}-${pad(day)}`;
-}
-
-function parseDayKey(key: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-}
+export { dayKey };
 
 /**
  * True for a day before today. Today itself is not past, even late in the evening.
@@ -97,12 +87,12 @@ export function isPastDay(key: string, today: Date): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) {
     return true;
   }
-  return key < dayKey(today.getFullYear(), today.getMonth(), today.getDate());
+  return key < dayKeyOf(today);
 }
 
 /** "söndag 22 november 2026" */
 export function dayAccessibilityLabel(key: string): string {
-  const d = parseDayKey(key);
+  const d = parseDay(key);
   if (!d) {
     return key;
   }
