@@ -66,6 +66,28 @@ describe('activityItems', () => {
     ]);
   });
 
+  test('keeps one week group across New Year (#241)', () => {
+    const days = ['2025-12-29', '2025-12-31', '2026-01-01', '2026-01-04'];
+    const items = days.map((d, i) =>
+      fromTraining({ ...training, id: 10 + i, startsAt: `${d}T17:30:00` }),
+    );
+    const groups = groupByWeek(items);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].items).toHaveLength(4);
+    // 2026-01-05 starts the next week.
+    const next = fromTraining({ ...training, id: 20, startsAt: '2026-01-05T17:30:00' });
+    expect(groupByWeek([...items, next])).toHaveLength(2);
+  });
+
+  test('keeps one week group in a 53-week year (#241)', () => {
+    const days = ['2026-12-28', '2026-12-31', '2027-01-01', '2027-01-03'];
+    const items = days.map((d, i) =>
+      fromTraining({ ...training, id: 30 + i, startsAt: `${d}T17:30:00` }),
+    );
+    expect(groupByWeek(items)).toHaveLength(1);
+    expect(groupByWeek(items, true)).toHaveLength(1);
+  });
+
   test('counts attendance only for started, open, not cancelled activities', () => {
     const now = new Date('2026-11-13T12:00:00');
     expect(needsAttendanceCount(fromTraining(training), now)).toBe(true);

@@ -71,6 +71,16 @@ export function isoWeek(value: DateInput): number {
   return Math.ceil(((date.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
 }
 
+/**
+ * The year an ISO week belongs to: the year of its Thursday.
+ * Mon 29 Dec 2025 is in week 1 of 2026, so it must group with 2 Jan 2026.
+ */
+export function isoWeekYear(value: DateInput): number {
+  const d = toDate(value);
+  const dayOfWeek = d.getDay() || 7; // Sunday = 7
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4 - dayOfWeek).getFullYear();
+}
+
 /** "Vecka 46" */
 export function weekLabel(value: DateInput): string {
   return `Vecka ${isoWeek(value)}`;
