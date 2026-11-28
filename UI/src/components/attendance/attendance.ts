@@ -8,6 +8,7 @@ import {
   type AttendanceStatus,
 } from '../../api/trainings';
 import { trainingTypeName } from '../../api/trainingTypes';
+import { matchTitle } from '../../lib/activities/aktivitet';
 import type { ActivityKind } from '../../navigation/types';
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -97,7 +98,7 @@ export function attendanceApi(kind: ActivityKind, id: number): AttendanceApi {
       return {
         start: m.kickoffAt,
         end: m.endsAt ?? null,
-        title: `Match mot ${m.opponent}`,
+        title: matchTitle(m),
         lockedAt: m.attendanceLockedAt,
       };
     },

@@ -3,12 +3,12 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors, fonts, spacing, type } from '../../theme';
 import { Empty } from '../ui';
 import { ActivityCard } from './ActivityCard';
-import type { HomeActivity } from './homeActivity';
+import type { Aktivitet } from '../../lib/activities/aktivitet';
 import { NextActivityCard } from './NextActivityCard';
 
 type Props = {
-  next: HomeActivity | null;
-  comingWeek: HomeActivity[];
+  next: Aktivitet | null;
+  comingWeek: Aktivitet[];
   hasMore: boolean;
   /** How many times "Visa fler" has been pressed. The heading changes after the first. */
   extraWeeks: number;
@@ -17,12 +17,12 @@ type Props = {
   teamName?: string;
   forName?: string;
   /** When given, every card is a button that calls this with its activity. */
-  onPressActivity?: (activity: HomeActivity) => void;
+  onPressActivity?: (activity: Aktivitet) => void;
   /**
    * Extra content at the bottom of each card, e.g. "Begär ledigt" on the player's page.
    * `onColor` is true for the red or dark Nästa aktivitet card.
    */
-  renderAction?: (activity: HomeActivity, onColor: boolean) => ReactNode;
+  renderAction?: (activity: Aktivitet, onColor: boolean) => ReactNode;
 };
 
 /**

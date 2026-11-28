@@ -27,18 +27,20 @@ import {
   useToast,
 } from '../components/ui';
 import {
-  cancelledLabel,
   countAttendance,
+  needsAttendanceCount,
+  unmarkedLabel,
+  type AttendanceCount,
+} from '../components/activities/attendanceCount';
+import { ErrorText } from '../components/activities/TrainingForm';
+import {
+  cancelledLabel,
   fromMatch,
   fromTraining,
   homeAwayLabel,
   matchTitle,
-  needsAttendanceCount,
   resultLabel,
-  unmarkedLabel,
-  type AttendanceCount,
-} from '../components/activities/activityItems';
-import { ErrorText } from '../components/activities/TrainingForm';
+} from '../lib/activities/aktivitet';
 import { lockedLabel } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
