@@ -7,10 +7,10 @@ import type {
 } from '@react-navigation/native-stack';
 import { ChevronRight, Mail } from 'lucide-react-native';
 import { listLeaveRequests } from '../api/leaveRequests';
-import { listMatchAttendance, listMatches } from '../api/matches';
+import { listMatches } from '../api/matches';
 import type { ActivityWhen } from '../api/request';
 import { listMyTeams, listTeams, type Team } from '../api/teams';
-import { listTrainingAttendance, listTrainings } from '../api/trainings';
+import { listTrainings } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
 import { isClubWide } from '../auth/permissions';
 import {
@@ -45,6 +45,7 @@ import {
   placeLabel,
   type Aktivitet,
 } from '../lib/activities/aktivitet';
+import { activityAdapter } from '../lib/activities/activityAdapter';
 import { homeTimeline } from '../lib/activities/homeTimeline';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, fonts, radii, sizes, spacing, type } from '../theme';
@@ -302,9 +303,7 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
             .filter((item) => needsAttendanceCount(item, now))
             .map(async (item) => {
               try {
-                const rows = await (item.kind === 'training'
-                  ? listTrainingAttendance(item.id)
-                  : listMatchAttendance(item.id));
+                const rows = await activityAdapter(item.kind).listAttendance(item.id);
                 return [countKey(item), countAttendance(rows)] as const;
               } catch {
                 // The status line is extra information; the list still works without it.
