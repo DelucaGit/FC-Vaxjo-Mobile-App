@@ -18,6 +18,7 @@ import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
+import se.fcvaxjo.api.model.RolePolicy;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
@@ -151,47 +152,18 @@ public class UserService {
         return new CreatedUserResult(saved.user(), saved.temporaryPassword(), parentTemporaryPassword);
     }
 
+    /** The rule is {@link RolePolicy#create}. This method only picks the error. */
     private void assertCallerMayCreate(String roleName) {
-        ClubRole callerRole = callerAccess.current().role();
-        if (callerRole == ClubRole.ADMIN) {
-            return;
+        switch (RolePolicy.create(callerAccess.current().role(), ClubRole.fromName(roleName))) {
+            case ALLOWED -> {
+                return;
+            }
+            // Decision (b). A parent row is allowed only as newParent on a player
+            // the coach trains. Anything else about that parent is a bad request.
+            case PARENT_ONLY_WITH_PLAYER -> throw new BadRequestException(STANDALONE_PARENT_DENIED);
+            case CLUB_LEAD_ROLE -> throw new AccessDeniedException(CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD);
+            default -> throw new AccessDeniedException(CREATE_DENIED);
         }
-        if (callerRole == ClubRole.CHAIRMAN && chairmanMayCreateThisRole(roleName)) {
-            return;
-        }
-        if (callerRole == ClubRole.COACH && coachMayCreateThisRole(roleName)) {
-            return;
-        }
-        // Decision (b). A parent row is allowed only as newParent on a player
-        // the coach trains. Anything else about that parent is a bad request.
-        if (callerRole == ClubRole.COACH && "PARENT".equals(roleName)) {
-            throw new BadRequestException(STANDALONE_PARENT_DENIED);
-        }
-        throw new AccessDeniedException(deniedCreateMessage(callerRole, roleName));
-    }
-
-    /**
-     * The chairman looks after the whole club, so a player or parent does not have to
-     * sit on one of the chairman's teams. A coach is allowed too, so a youth player
-     * can be invited in as staff. ADMIN and CHAIRMAN stay with the admin account.
-     */
-    private boolean chairmanMayCreateThisRole(String roleName) {
-        return "PLAYER".equals(roleName) || "PARENT".equals(roleName) || "COACH".equals(roleName);
-    }
-
-    /**
-     * A coach's parent must belong to a child on one of the coach's teams.
-     * That only happens via newParent on a PLAYER. A PARENT row on its own has no team to check.
-     */
-    private boolean coachMayCreateThisRole(String roleName) {
-        return "PLAYER".equals(roleName);
-    }
-
-    private String deniedCreateMessage(ClubRole callerRole, String roleName) {
-        if (callerRole == ClubRole.CHAIRMAN && isClubLeadRole(roleName)) {
-            return CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD;
-        }
-        return CREATE_DENIED;
     }
 
     /**
@@ -205,15 +177,6 @@ public class UserService {
         if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
             throw new AccessDeniedException(MANAGE_PLAYERS_DENIED);
         }
-    }
-
-    private boolean isClubLeadRole(String roleName) {
-        for (ClubRole role : ClubRole.values()) {
-            if (role.name().equals(roleName)) {
-                return role.isClubLead();
-            }
-        }
-        return false;
     }
 
     private Long resolveTeamIdForPlayer(Long teamId) {
@@ -755,7 +718,7 @@ public class UserService {
         String currentRoleName = getRoleName(user.getRoleId());
         assertCallerMayChangeRole(user.getId(), currentRoleName, newRole.getName());
 
-        if ("PLAYER".equals(currentRoleName) && "COACH".equals(newRole.getName())) {
+        if (RolePolicy.clearsPlayerFields(ClubRole.fromName(currentRoleName), ClubRole.fromName(newRole.getName()))) {
             clearPlayerOnlyFields(user);
         }
 
@@ -763,25 +726,21 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /** The rule is {@link RolePolicy#changeRole}. This method only picks the error. */
     private void assertCallerMayChangeRole(Long targetUserId, String currentRoleName, String newRoleName) {
         Caller caller = callerAccess.current();
-        if (caller.role() == ClubRole.ADMIN) {
-            return;
+        boolean ownAccount = targetUserId != null && targetUserId.equals(caller.userId());
+        switch (RolePolicy.changeRole(
+                caller.role(), ownAccount, ClubRole.fromName(currentRoleName), ClubRole.fromName(newRoleName))) {
+            case ALLOWED -> {
+                return;
+            }
+            // Only an admin may change their own role. A chairman must not promote themselves.
+            case OWN_ACCOUNT -> throw new AccessDeniedException(CANNOT_CHANGE_OWN_ROLE);
+            case CLUB_LEAD_ROLE -> throw new AccessDeniedException(CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD);
+            case ONLY_PLAYER_TO_COACH -> throw new AccessDeniedException(CHAIRMAN_MAY_ONLY_PROMOTE_PLAYER);
+            default -> throw new AccessDeniedException("Only ADMIN or CHAIRMAN can change roles");
         }
-        // Only an admin may change their own role. A chairman must not promote themselves.
-        if (targetUserId != null && targetUserId.equals(caller.userId())) {
-            throw new AccessDeniedException(CANNOT_CHANGE_OWN_ROLE);
-        }
-        if (caller.role() != ClubRole.CHAIRMAN) {
-            throw new AccessDeniedException("Only ADMIN or CHAIRMAN can change roles");
-        }
-        if (isClubLeadRole(newRoleName)) {
-            throw new AccessDeniedException(CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD);
-        }
-        if ("PLAYER".equals(currentRoleName) && "COACH".equals(newRoleName)) {
-            return;
-        }
-        throw new AccessDeniedException(CHAIRMAN_MAY_ONLY_PROMOTE_PLAYER);
     }
 
     /**
@@ -810,19 +769,21 @@ public class UserService {
         return temporaryPassword;
     }
 
+    /** The rule is {@link RolePolicy#resetPassword}. This method only picks the error. */
     private void assertCallerMayResetPassword(AppUser target) {
         Caller caller = callerAccess.current();
-        if (target.getId().equals(caller.userId())) {
-            throw new AccessDeniedException(CANNOT_RESET_OWN_PASSWORD);
-        }
-        if (caller.role() == ClubRole.ADMIN) {
-            return;
-        }
-        if (caller.role() != ClubRole.CHAIRMAN) {
-            throw new AccessDeniedException("Only ADMIN or CHAIRMAN can reset passwords");
-        }
-        if (isClubLeadRole(getRoleName(target.getRoleId()))) {
-            throw new AccessDeniedException(CHAIRMAN_CANNOT_RESET_CLUB_LEAD);
+        boolean ownAccount = target.getId().equals(caller.userId());
+        // The target's role is read only when it matters, as before (own account and ADMIN never need it).
+        ClubRole targetRole = ownAccount || caller.role() != ClubRole.CHAIRMAN
+                ? null
+                : ClubRole.fromName(getRoleName(target.getRoleId()));
+        switch (RolePolicy.resetPassword(caller.role(), ownAccount, targetRole)) {
+            case ALLOWED -> {
+                return;
+            }
+            case OWN_ACCOUNT -> throw new AccessDeniedException(CANNOT_RESET_OWN_PASSWORD);
+            case CLUB_LEAD_ROLE -> throw new AccessDeniedException(CHAIRMAN_CANNOT_RESET_CLUB_LEAD);
+            default -> throw new AccessDeniedException("Only ADMIN or CHAIRMAN can reset passwords");
         }
     }
 

@@ -1,3 +1,7 @@
+// Jest runs in Node. Only this test reads a file (the table shared with the API).
+/// <reference types="node" />
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   assignableRoles,
   canChangeRole,
@@ -60,7 +64,7 @@ const table: {
     role: 'COACH',
     clubWide: false,
     teams: [1],
-    assignable: [],
+    assignable: ['PLAYER'],
     changeRole: false,
     makeCoach: false,
     editAlfa: true,
@@ -125,6 +129,79 @@ describe.each(table)('$role', (row) => {
   test('canEditOrDeleteUser is false for anyone who is not a player', () => {
     expect(canEditOrDeleteUser(me, coach)).toBe(false);
     expect(canEditOrDeleteUser(me, parent)).toBe(false);
+  });
+});
+
+/**
+ * The same table as the API's RolePolicyTest (issue #252). This test reads the "app" column.
+ * The columns differ on one rule only: ADMIN may change their own role in the API,
+ * but the app hides it so an admin cannot lock themselves out.
+ */
+type RuleRow = {
+  action: 'create' | 'changeRole' | 'resetPassword';
+  caller: ClubRoleName;
+  target: string;
+  newRole: string;
+  ownAccount: boolean;
+  api: boolean;
+  app: boolean;
+};
+
+function readRoleRules(): RuleRow[] {
+  const csv = readFileSync(join(__dirname, '../../../docs/testing/role-rules.csv'), 'utf8');
+  const [, ...lines] = csv.trim().split(/\r?\n/);
+  return lines.map((line) => {
+    const [action, caller, target, newRole, ownAccount, api, app] = line.split(',');
+    return {
+      action: action as RuleRow['action'],
+      caller: caller as ClubRoleName,
+      target,
+      newRole,
+      ownAccount: ownAccount === 'true',
+      api: api === 'true',
+      app: app === 'true',
+    };
+  });
+}
+
+/** What the app shows: the role picker (ADMIN) or "Gör till tränare" (PLAYER to COACH). */
+function appAllows(row: RuleRow): boolean {
+  const me = viewer(row.caller);
+  const target: TargetUser = {
+    id: row.ownAccount ? me.userId : 1,
+    roleName: row.target,
+    teamId: ALFA.id,
+  };
+  const assignable = assignableRoles(row.caller) as readonly string[];
+  switch (row.action) {
+    case 'create':
+      return assignable.includes(row.newRole);
+    case 'changeRole':
+      return (
+        (canChangeRole(me, target) && assignable.includes(row.newRole)) ||
+        (canMakeCoach(me, target) && row.newRole === 'COACH')
+      );
+    case 'resetPassword':
+      return canResetPassword(me, target);
+  }
+}
+
+describe('shared role table (docs/testing/role-rules.csv)', () => {
+  const rows = readRoleRules();
+
+  test('covers every action', () => {
+    expect(rows.length).toBe(205);
+  });
+
+  test.each(rows)('$action $caller on $target to $newRole (own: $ownAccount)', (row) => {
+    expect(appAllows(row)).toBe(row.app);
+  });
+
+  test('app and API differ only on ADMIN changing their own role', () => {
+    const differ = rows.filter((row) => row.api !== row.app);
+    expect(differ.every((row) => row.action === 'changeRole' && row.caller === 'ADMIN' && row.ownAccount)).toBe(
+      true,
+    );
   });
 });
 
