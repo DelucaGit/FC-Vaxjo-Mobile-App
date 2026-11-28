@@ -26,6 +26,7 @@ import {
   Segmented,
   SkeletonList,
   useRefresh,
+  useScreenData,
   WeekLabel,
 } from '../components/ui';
 import {
@@ -52,6 +53,11 @@ import { colors, fonts, radii, sizes, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Activities'>;
 
+/** The banner is extra information: if the call fails the page works without it. */
+function loadPendingLeave(): Promise<number> {
+  return listLeaveRequests({ status: 'PENDING' }).then((list) => list.length);
+}
+
 /** Key for the attendance counts: a training and a match may share an id. */
 const countKey = (item: Aktivitet) => `${item.kind}-${item.id}`;
 
@@ -74,12 +80,7 @@ type HomeData = { entries: HomeEntry[]; now: Date };
 export default function ActivitiesScreen({ navigation }: Props) {
   const { session } = useAuth();
   const role = session?.roleName;
-  const [teams, setTeams] = useState<Team[] | null>(null);
   const [choice, setChoice] = useState<TeamChoice>('all');
-  const [data, setData] = useState<HomeData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** How many leave requests wait for an answer. null until known (or when the call fails). */
-  const [pendingLeave, setPendingLeave] = useState<number | null>(null);
   // "Visa fler" counts per team choice, so a new choice starts at one week again.
   const [more, setMore] = useState<{ choice: TeamChoice; weeks: number }>({
     choice: 'all',
@@ -89,63 +90,39 @@ export default function ActivitiesScreen({ navigation }: Props) {
 
   // Teams: a coach only sees their own. /my/teams answers 403 for CHAIRMAN, so club-wide roles
   // use /teams. Then the upcoming trainings and matches of every team, all at once.
-  // Written with .then (not async/await) so the lint rule can see that setState runs later.
-  const loadActivities = useCallback(
-    (isActive: () => boolean = () => true) =>
-      (isClubWide(role) ? listTeams() : listMyTeams())
-        .then((list) =>
-          Promise.all(
-            list.map((team) =>
-              Promise.all([listTrainings(team.id, 'upcoming'), listMatches(team.id, 'upcoming')]).then(
-                ([trainings, matches]): HomeEntry[] => [
-                  ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
-                  ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
-                ],
-              ),
-            ),
-          ).then((perTeam) => {
-            if (!isActive()) return;
-            setTeams(list);
-            setData({ entries: perTeam.flat(), now: new Date() });
-            setError(null);
-          }),
-        )
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        }),
-    [role],
-  );
+  const loadActivities = useCallback(async () => {
+    const list = await (isClubWide(role) ? listTeams() : listMyTeams());
+    const perTeam = await Promise.all(
+      list.map(async (team): Promise<HomeEntry[]> => {
+        const [trainings, matches] = await Promise.all([
+          listTrainings(team.id, 'upcoming'),
+          listMatches(team.id, 'upcoming'),
+        ]);
+        return [
+          ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
+          ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
+        ];
+      }),
+    );
+    return { teams: list, home: { entries: perTeam.flat(), now: new Date() } };
+  }, [role]);
 
-  // The banner is extra information: if the call fails the page works without it.
-  const loadPendingLeave = useCallback(
-    (isActive: () => boolean = () => true) =>
-      listLeaveRequests({ status: 'PENDING' })
-        .then((list) => {
-          if (isActive()) setPendingLeave(list.length);
-        })
-        .catch(() => {
-          if (isActive()) setPendingLeave(null);
-        }),
-    [],
-  );
+  // Both load every time the screen gets focus, so a new or changed activity shows up on the
+  // way back. Two hooks: the banner loads on its own, so its error never hides the list.
+  const activities = useScreenData(loadActivities);
+  const leave = useScreenData(loadPendingLeave);
 
-  const load = useCallback(
-    (isActive: () => boolean = () => true) =>
-      Promise.all([loadActivities(isActive), loadPendingLeave(isActive)]),
-    [loadActivities, loadPendingLeave],
-  );
+  const teams: Team[] | null = activities.data?.teams ?? null;
+  const data: HomeData | null = activities.data?.home ?? null;
+  const error = activities.error;
+  /** How many leave requests wait for an answer. null until known (or when the call fails). */
+  const pendingLeave = leave.error ? null : leave.data;
 
-  // Runs every time the screen gets focus, so a new or changed activity shows up on the way back.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void load(() => active);
-      return () => {
-        active = false;
-      };
-    }, [load]),
+  const reloadActivities = activities.reload;
+  const reloadLeave = leave.reload;
+  const refresh = useRefresh(
+    useCallback(() => Promise.all([reloadActivities(), reloadLeave()]), [reloadActivities, reloadLeave]),
   );
-  const refresh = useRefresh(load);
 
   const shown = data
     ? data.entries.filter((entry) => choice === 'all' || entry.teamId === choice)

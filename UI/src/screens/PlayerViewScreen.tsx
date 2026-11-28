@@ -1,9 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyTeams } from '../api/teams';
-import { getUser, type ClubUser } from '../api/users';
+import { getUser } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import { canEditOrDeleteUser } from '../auth/permissions';
 import {
@@ -15,8 +14,9 @@ import {
   SectionLabel,
   SkeletonList,
   TelLink,
+  useScreenData,
 } from '../components/ui';
-import { errorText, viewerFromSession } from '../components/users/userHelpers';
+import { viewerFromSession } from '../components/users/userHelpers';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing } from '../theme';
 
@@ -30,34 +30,20 @@ export default function PlayerViewScreen({ navigation, route }: Props) {
   const { userId } = route.params;
   const session = useAuth().session;
 
-  const [player, setPlayer] = useState<ClubUser | null>(null);
-  // Teams the logged-in coach trains. Only fetched for a COACH.
-  const [myTeamIds, setMyTeamIds] = useState<number[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
   const isCoach = session?.roleName === 'COACH';
 
-  const load = useCallback(() => {
-    let active = true;
+  const load = useCallback(async () => {
     // If this fails the coach just sees no "Redigera"; the details still show.
     const myTeams = isCoach ? listMyTeams().catch(() => []) : Promise.resolve([]);
-    Promise.all([getUser(userId), myTeams])
-      .then(([user, teams]) => {
-        if (!active) return;
-        setPlayer(user);
-        setMyTeamIds(teams.map((team) => team.id));
-        setError(null);
-      })
-      .catch((e) => {
-        if (active) setError(errorText(e));
-      });
-    return () => {
-      active = false;
-    };
+    const [user, teams] = await Promise.all([getUser(userId), myTeams]);
+    // Teams the logged-in coach trains. Only fetched for a COACH.
+    return { player: user, myTeamIds: teams.map((team) => team.id) };
   }, [userId, isCoach]);
 
-  // Reload when coming back from Spelarprofil, where the player may have been edited.
-  useFocusEffect(load);
+  // Reloads when coming back from Spelarprofil, where the player may have been edited.
+  const { data, error } = useScreenData(load);
+  const player = data?.player ?? null;
+  const myTeamIds = data?.myTeamIds ?? [];
 
   const viewer = viewerFromSession(session);
   const canEdit =

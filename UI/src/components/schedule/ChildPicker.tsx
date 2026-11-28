@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { listMyChildren, type MyChild } from '../../api/my';
 import { spacing } from '../../theme';
-import { Segmented } from '../ui';
+import { Segmented, useScreenDataOnMount } from '../ui';
 
 /** "Elsa Lind" -> "Elsa". The picker only has room for first names (spec section 7). */
 export function firstName(name: string): string {
@@ -28,36 +28,30 @@ export type ChildPickerState = {
  */
 export function useChildPicker(roleName: string | undefined): ChildPickerState {
   const isParent = roleName === 'PARENT';
-  const [children, setChildren] = useState<MyChild[]>([]);
+  // null until the parent picks one; then the first child counts as chosen.
   const [childId, setChildId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(isParent);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isParent) {
-      return;
-    }
-    let active = true;
-    listMyChildren()
-      .then((list) => {
-        if (!active) return;
-        setChildren(list);
-        setChildId(list[0]?.id ?? null);
-      })
-      .catch((e: unknown) => {
-        if (active) setError(e instanceof Error ? e.message : 'Något gick fel');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isParent]);
+  // Loaded once (not on every focus), and only for a parent.
+  const screen = useScreenDataOnMount(isParent ? loadChildren : null);
+  const children = screen.data ?? NO_CHILDREN;
 
-  const child = children.find((c) => c.id === childId) ?? null;
-  return { loading, error, children, child, setChildId };
+  const chosenId = childId ?? children[0]?.id ?? null;
+  const child = children.find((c) => c.id === chosenId) ?? null;
+  return {
+    loading: isParent && screen.loading,
+    error: screen.error,
+    children,
+    child,
+    setChildId,
+  };
 }
+
+/** Wrapped so the hook gets the same function every render. */
+function loadChildren(): Promise<MyChild[]> {
+  return listMyChildren();
+}
+
+const NO_CHILDREN: MyChild[] = [];
 
 /** Segmented picker with first names. Draws nothing for one child or none. */
 export function ChildPicker({ state }: { state: ChildPickerState }) {

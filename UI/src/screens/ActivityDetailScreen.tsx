@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AttendanceRow } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
@@ -15,6 +14,8 @@ import {
   Screen,
   SectionLabel,
   SkeletonList,
+  errorMessage,
+  useScreenData,
   useToast,
 } from '../components/ui';
 import {
@@ -32,58 +33,64 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ActivityDetail'>;
 
+type Detail = {
+  item: Aktivitet;
+  /** "Spelare (N)": the players on the attendance list. null when not shown. */
+  players: AttendanceRow[] | null;
+  count: AttendanceCount | null;
+  attendanceError: string | null;
+};
+
 /** "Aktivitetsdetalj" (spec section 7) for one training or one match. */
 export default function ActivityDetailScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { kind, id } = route.params;
   const { session } = useAuth();
-  const [data, setData] = useState<Aktivitet | null>(null);
-  const [count, setCount] = useState<AttendanceCount | null>(null);
-  /** "Spelare (N)": the players on the attendance list. null when not shown. */
-  const [players, setPlayers] = useState<AttendanceRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** An error from "Återaktivera". The load's own error comes from the hook. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const adapter = activityAdapter(kind);
   const canManage = adapter.canManage(session?.roleName);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Detail> => {
+    const item = await adapter.load(id);
+    // The attendance list is also the list of players. The API refuses it while cancelled
+    // and for PLAYER/PARENT, so it is only loaded for staff on an active activity.
+    if (!canManage || item.cancelled) {
+      return { item, players: null, count: null, attendanceError: null };
+    }
     try {
-      const item = await adapter.load(id);
-      setData(item);
-      setError(null);
-
-      // The attendance list is also the list of players. The API refuses it while cancelled
-      // and for PLAYER/PARENT, so it is only loaded for staff on an active activity.
-      if (canManage && !item.cancelled) {
-        const rows = await adapter.listAttendance(id);
+      const rows = await adapter.listAttendance(id);
+      return {
+        item,
         // A locked list only holds saved rows; unmarked players were left out when it locked.
-        setPlayers(item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows);
-        setCount(needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null);
-      } else {
-        setPlayers(null);
-        setCount(null);
-      }
+        players: item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows,
+        count: needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null,
+        attendanceError: null,
+      };
     } catch (e) {
-      setError((e as Error).message);
+      // The activity itself still shows when only the attendance list fails.
+      return { item, players: null, count: null, attendanceError: errorMessage(e) };
     }
   }, [adapter, id, canManage]);
 
-  // Reload on focus, so the screen is up to date after "Redigera" or "Ställ in".
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  // Reloads on focus, so the screen is up to date after "Redigera" or "Ställ in".
+  const screen = useScreenData(load);
+  const data = screen.data?.item ?? null;
+  const players = screen.data?.players ?? null;
+  const count = screen.data?.count ?? null;
+  const error = actionError ?? screen.error ?? screen.data?.attendanceError ?? null;
 
   const reactivate = async () => {
     setBusy(true);
+    setActionError(null);
     try {
       await adapter.setCancelled(id, false);
       toast.show(adapter.reactivatedMessage);
-      await load();
+      await screen.reload();
     } catch (e) {
-      setError((e as Error).message);
+      setActionError(errorMessage(e));
     } finally {
       setBusy(false);
     }
