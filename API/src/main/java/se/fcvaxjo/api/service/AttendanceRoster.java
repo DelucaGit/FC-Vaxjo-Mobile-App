@@ -21,7 +21,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 /**
  * Närvaro for any Aktivitet (issue #245): the live list, marking, "Spara" and lock,
  * auto-freeze, and keeping Ledig for approved leave. The rules are in ADR 0010.
- * It replaces the two copies that were in TrainingAttendanceRoster and MatchAttendanceRoster.
+ * It replaces the two copies that were once in the training and match services.
  *
  * Open activity: the active players on the team right now, with their saved status.
  * Frozen activity: exactly the saved rows, nothing else.

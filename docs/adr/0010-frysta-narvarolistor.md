@@ -53,4 +53,4 @@ Tidigare kopierades lagets spelare till närvarolistan när träningen skapades 
 2. `AttendanceRoster` arbetar bara mot gränssnittet `Activity` (Aktivitet i `GLOSSARY.md`). Det har två adaptrar: `TrainingActivity` och `MatchActivity`. Adaptern känner till entiteten och dess tabeller, reglerna gör det inte.
 3. Frysgränsen kommer från adaptern. En träning fryses 6 timmar efter slut. En match fryses 6 timmar efter slut om den har en sluttid, annars 8 timmar efter avspark. Det är den enda regel som skiljer.
 4. API:t, svarskoderna och feltexterna är oförändrade. Behörigheten kontrolleras fortfarande i `TrainingService` och `MatchService` (via `CallerAccess`) innan modulen anropas.
-5. `TrainingAttendanceRoster` och `MatchAttendanceRoster` finns kvar som tunna broar med bara `freezeIfDue`, eftersom `MyScheduleService` fortfarande anropar dem. De tas bort när `MyScheduleService` går över till `AttendanceRoster`.
+5. `MyScheduleService` anropar också `AttendanceRoster` direkt, med `TrainingActivity` och `MatchActivity`. De tunna broarna `TrainingAttendanceRoster` och `MatchAttendanceRoster` är borttagna.

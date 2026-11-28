@@ -14,6 +14,8 @@ import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.model.Training;
+import se.fcvaxjo.api.repository.LeaveRequestRepository;
+import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
@@ -32,8 +34,9 @@ public class MyScheduleService {
     private final MatchRepository matchRepository;
     private final TeamCoachRepository teamCoachRepository;
     private final TeamService teamService;
-    private final TrainingAttendanceRoster roster;
-    private final MatchAttendanceRoster matchRoster;
+    private final MatchAttendanceRepository matchAttendanceRepository;
+    private final LeaveRequestRepository leaveRequestRepository;
+    private final AttendanceRoster attendance;
     private final ClubTime clubTime;
     private final CallerAccess callerAccess;
 
@@ -42,20 +45,22 @@ public class MyScheduleService {
             TrainingRepository trainingRepository,
             TrainingAttendanceRepository attendanceRepository,
             MatchRepository matchRepository,
+            MatchAttendanceRepository matchAttendanceRepository,
+            LeaveRequestRepository leaveRequestRepository,
             TeamCoachRepository teamCoachRepository,
             TeamService teamService,
-            TrainingAttendanceRoster roster,
-            MatchAttendanceRoster matchRoster,
+            AttendanceRoster attendance,
             ClubTime clubTime,
             CallerAccess callerAccess) {
         this.userRepository = userRepository;
         this.trainingRepository = trainingRepository;
         this.attendanceRepository = attendanceRepository;
         this.matchRepository = matchRepository;
+        this.matchAttendanceRepository = matchAttendanceRepository;
+        this.leaveRequestRepository = leaveRequestRepository;
         this.teamCoachRepository = teamCoachRepository;
         this.teamService = teamService;
-        this.roster = roster;
-        this.matchRoster = matchRoster;
+        this.attendance = attendance;
         this.clubTime = clubTime;
         this.callerAccess = callerAccess;
     }
@@ -96,7 +101,10 @@ public class MyScheduleService {
                 trainingRepository.listForTeam(target.getTeamId(), when, clubTime);
         List<ScheduleRow> rows = new ArrayList<>();
         for (Training listed : trainings) {
-            Training training = roster.freezeIfDue(listed);
+            TrainingActivity activity = new TrainingActivity(
+                    listed, trainingRepository, attendanceRepository, leaveRequestRepository);
+            attendance.freezeIfDue(activity);
+            Training training = activity.training();
             String status = null;
             var attendance = attendanceRepository.findByTrainingIdAndPlayerUserId(
                     training.getId(), target.getId());
@@ -124,7 +132,10 @@ public class MyScheduleService {
         }
         List<Match> matches = new ArrayList<>();
         for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clubTime)) {
-            matches.add(matchRoster.freezeIfDue(listed));
+            MatchActivity activity = new MatchActivity(
+                    listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
+            attendance.freezeIfDue(activity);
+            matches.add(activity.match());
         }
         return matches;
     }
