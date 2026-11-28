@@ -29,35 +29,36 @@ import {
   WeekLabel,
 } from '../components/ui';
 import {
-  cancelledLabel,
   countAttendance,
-  fromMatch,
-  fromTraining,
-  groupByWeek,
-  homeFromTeamMatch,
-  homeFromTeamTraining,
   isPartlyMarked,
   needsAttendanceCount,
   unmarkedLabel,
-  type ActivityItem,
   type AttendanceCount,
-} from '../components/activities/activityItems';
+} from '../components/activities/attendanceCount';
 import { ErrorText } from '../components/activities/TrainingForm';
-import { HomeTimelineView, type HomeActivity } from '../components/home';
+import { HomeTimelineView } from '../components/home';
+import {
+  cancelledLabel,
+  fromMatch,
+  fromTraining,
+  groupByWeek,
+  placeLabel,
+  type Aktivitet,
+} from '../lib/activities/aktivitet';
 import { homeTimeline } from '../lib/activities/homeTimeline';
-import type { ActivityKind, AppStackParamList } from '../navigation/types';
+import type { AppStackParamList } from '../navigation/types';
 import { colors, fonts, radii, sizes, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Activities'>;
 
 /** Key for the attendance counts: a training and a match may share an id. */
-const countKey = (item: ActivityItem) => `${item.kind}-${item.id}`;
+const countKey = (item: Aktivitet) => `${item.kind}-${item.id}`;
 
 /** Which teams the start page shows: all the user's teams, or one picked team. */
 type TeamChoice = 'all' | number;
 
-/** One card on the start page, with what a tap and the team filter need. */
-type HomeEntry = { teamId: number; kind: ActivityKind; id: number; activity: HomeActivity };
+/** One card on the start page, with the team the filter needs. */
+type HomeEntry = { teamId: number; activity: Aktivitet };
 
 /** The upcoming activities of the user's teams, and when they arrived. */
 type HomeData = { entries: HomeEntry[]; now: Date };
@@ -96,18 +97,8 @@ export default function ActivitiesScreen({ navigation }: Props) {
             list.map((team) =>
               Promise.all([listTrainings(team.id, 'upcoming'), listMatches(team.id, 'upcoming')]).then(
                 ([trainings, matches]): HomeEntry[] => [
-                  ...trainings.map((t) => ({
-                    teamId: team.id,
-                    kind: 'training' as const,
-                    id: t.id,
-                    activity: homeFromTeamTraining(t),
-                  })),
-                  ...matches.map((m) => ({
-                    teamId: team.id,
-                    kind: 'match' as const,
-                    id: m.id,
-                    activity: homeFromTeamMatch(m),
-                  })),
+                  ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
+                  ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
                 ],
               ),
             ),
@@ -158,7 +149,6 @@ export default function ActivitiesScreen({ navigation }: Props) {
   const shown = data
     ? data.entries.filter((entry) => choice === 'all' || entry.teamId === choice)
     : [];
-  const byKey = new Map(shown.map((entry) => [entry.activity.key, entry]));
   const timeline = data
     ? homeTimeline(
         shown.map((entry) => entry.activity),
@@ -170,9 +160,8 @@ export default function ActivitiesScreen({ navigation }: Props) {
   // The create screens need one team: the only one, or the one picked.
   const createTeamId = teams?.length === 1 ? teams[0].id : choice === 'all' ? null : choice;
 
-  const open = (activity: HomeActivity) => {
-    const entry = byKey.get(activity.key);
-    if (entry) navigation.navigate('ActivityDetail', { kind: entry.kind, id: entry.id });
+  const open = (activity: Aktivitet) => {
+    navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id });
   };
 
   return (
@@ -264,7 +253,7 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
   const role = session?.roleName;
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [teamId, setTeamId] = useState<number | null>(null);
-  const [items, setItems] = useState<ActivityItem[] | null>(null);
+  const [items, setItems] = useState<Aktivitet[] | null>(null);
   const [counts, setCounts] = useState<Record<string, AttendanceCount>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -426,12 +415,13 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
 }
 
 type RowProps = {
-  item: ActivityItem;
+  item: Aktivitet;
   count: AttendanceCount | undefined;
   onPress: () => void;
 };
 
 function ActivityRow({ item, count, onPress }: RowProps) {
+  const place = placeLabel(item);
   return (
     <Row
       onPress={onPress}
@@ -440,7 +430,7 @@ function ActivityRow({ item, count, onPress }: RowProps) {
     >
       <RowTitle style={item.cancelled ? styles.struck : undefined}>{item.title}</RowTitle>
       <DateText start={item.startsAt} end={item.endsAt} />
-      {item.place ? <RowMeta>{item.place}</RowMeta> : null}
+      {place ? <RowMeta>{place}</RowMeta> : null}
       {item.cancelled ? (
         <RowMeta style={styles.warning}>{cancelledLabel(item.cancelReason)}</RowMeta>
       ) : item.attendanceLockedAt ? (

@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Calendar, MapPin } from 'lucide-react-native';
-import { cancelledLabel } from '../activities/activityItems';
+import { cancelledLabel, placeLabel, type Aktivitet } from '../../lib/activities/aktivitet';
 import { activityDateLabel } from '../../lib/dates';
 import { colors, fonts, radii, spacing } from '../../theme';
-import { placeLine, type HomeActivity } from './homeActivity';
 
 type Props = {
-  activity: HomeActivity;
+  activity: Aktivitet;
   /** Shown after the venue, e.g. on the coach start page with several teams. */
   teamName?: string;
   /** A parent sees whose activity it is: "Nästa aktivitet för Elsa". */
@@ -24,7 +23,7 @@ type Props = {
  */
 export function NextActivityCard({ activity, teamName, forName, onPress, action }: Props) {
   const isMatch = activity.kind === 'match';
-  const place = placeLine(activity, teamName);
+  const place = placeLabel(activity, teamName ?? activity.teamName);
   const style = [styles.card, isMatch ? styles.match : styles.training];
   const content = (
     <>
@@ -44,7 +43,7 @@ export function NextActivityCard({ activity, teamName, forName, onPress, action 
       </View>
       {activity.cancelled ? (
         <View style={styles.pill}>
-          <Text style={styles.pillText}>{cancelledLabel(activity.cancelReason ?? null)}</Text>
+          <Text style={styles.pillText}>{cancelledLabel(activity.cancelReason)}</Text>
         </View>
       ) : null}
       {action}

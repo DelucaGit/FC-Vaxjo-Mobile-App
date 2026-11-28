@@ -11,7 +11,7 @@ import { MonthCalendar } from '../components/ui/MonthCalendar';
 import { TimeWheel } from '../components/ui/TimeWheel';
 import { ErrorText } from '../components/activities/TrainingForm';
 import { venueGuideStep } from '../components/activities/VenueStep';
-import { homeAwayLabel } from '../components/activities/activityItems';
+import { homeAwayLabel } from '../lib/activities/aktivitet';
 import { PAST_START_MESSAGE, isPastStart } from '../lib/activities/startTime';
 import { toKickoffAt } from '../lib/matches/kickoff';
 import { loadVisibleTeams } from '../lib/players/teams';

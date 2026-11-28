@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { cancelledLabel } from '../activities/activityItems';
+import { cancelledLabel, placeLabel, type Aktivitet } from '../../lib/activities/aktivitet';
 import { timeLabel, toDate } from '../../lib/dates';
 import { colors, fonts, radii, spacing, type } from '../../theme';
-import { placeLine, type HomeActivity } from './homeActivity';
 
 const DAYS = ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'];
 
 type Props = {
-  activity: HomeActivity;
+  activity: Aktivitet;
   /** Shown after the venue, e.g. on the coach start page with several teams. */
   teamName?: string;
   /** Makes the card a button, e.g. to open the activity's detail page. */
@@ -27,7 +26,7 @@ export function ActivityCard({ activity, teamName, onPress, action }: Props) {
   const time = activity.endsAt
     ? `${timeLabel(activity.startsAt)}–${timeLabel(activity.endsAt)}`
     : timeLabel(activity.startsAt);
-  const place = placeLine(activity, teamName);
+  const place = placeLabel(activity, teamName ?? activity.teamName);
   const content = (
     <>
       <View style={[styles.day, isMatch && styles.dayMatch]}>
@@ -39,7 +38,7 @@ export function ActivityCard({ activity, teamName, onPress, action }: Props) {
         <Text style={type.meta}>{place ? `${time} · ${place}` : time}</Text>
         {activity.cancelled ? (
           <Text style={[type.meta, styles.warning]}>
-            {cancelledLabel(activity.cancelReason ?? null)}
+            {cancelledLabel(activity.cancelReason)}
           </Text>
         ) : null}
         {action}
