@@ -20,12 +20,17 @@ import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Users'>;
 
+/** A module-level function, so useScreenData gets the same load on every render. */
+function loadUsers() {
+  return listUsers();
+}
+
 /** "Användare" (spec section 7): Ordförande, Admin. The search filters the loaded list. */
 export default function UsersScreen({ navigation }: Props) {
   const [query, setQuery] = useState('');
 
   // Reloads each time the tab comes back into view, so a changed role shows up.
-  const { data: users, error, refresh } = useScreenData(listUsers);
+  const { data: users, error, refresh } = useScreenData(loadUsers);
 
   const needle = query.trim().toLowerCase();
   const shown = (users ?? []).filter((u) => u.name.toLowerCase().includes(needle));
