@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapPin, X } from 'lucide-react-native';
 import {
@@ -7,7 +7,15 @@ import {
   listSavedVenues,
   type SavedVenue,
 } from '../../api/savedVenues';
-import { Button, Confirm, Field, SkeletonList, useToast } from '../ui';
+import {
+  Button,
+  Confirm,
+  Field,
+  SkeletonList,
+  errorMessage,
+  useScreenDataOnMount,
+  useToast,
+} from '../ui';
 import { GuideOption, type GuideStep } from '../ui/Guide';
 import { colors, fonts, radius, sizes, spacing, type } from '../../theme';
 import { ErrorText } from './TrainingForm';
@@ -54,8 +62,8 @@ type Props = {
  */
 export function VenueStep({ value, onChange, editing, onEditingChange, addressField }: Props) {
   const toast = useToast();
-  const [venues, setVenues] = useState<SavedVenue[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** An error from adding or removing. The load's own error comes from the hook. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,22 +73,16 @@ export function VenueStep({ value, onChange, editing, onEditingChange, addressFi
 
   // Read once: coming back to the step shows a typed answer in the field again.
   const firstValue = useRef(value);
-  useEffect(() => {
-    let active = true;
-    listSavedVenues()
-      .then((list) => {
-        if (!active) return;
-        setVenues(list);
-        const start = firstValue.current;
-        if (start && !list.some((v) => v.name === start)) setTyped(start);
-      })
-      .catch((e: Error) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
+  const load = useCallback(async () => {
+    const list = await listSavedVenues();
+    const start = firstValue.current;
+    if (start && !list.some((v) => v.name === start)) setTyped(start);
+    return list;
   }, []);
+  const screen = useScreenDataOnMount(load);
+  const venues = screen.data;
+  const setVenues = screen.setData;
+  const error = actionError ?? screen.error;
 
   // The prototype leaves edit mode when the guide moves to another step.
   const endEditing = useRef(onEditingChange);
@@ -102,7 +104,7 @@ export function VenueStep({ value, onChange, editing, onEditingChange, addressFi
     const trimmed = name.trim();
     if (!trimmed || busy) return;
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       const created = await createSavedVenue({ name: trimmed, address: address.trim() || null });
       setVenues((list) => [...(list ?? []), created].sort(byName));
@@ -112,7 +114,7 @@ export function VenueStep({ value, onChange, editing, onEditingChange, addressFi
       setAddress('');
       toast.show('Platsen är tillagd');
     } catch (e) {
-      setError((e as Error).message);
+      setActionError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -121,14 +123,14 @@ export function VenueStep({ value, onChange, editing, onEditingChange, addressFi
   const remove = async (venue: SavedVenue) => {
     setRemoving(null);
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       await deleteSavedVenue(venue.id);
       setVenues((list) => (list ?? []).filter((v) => v.id !== venue.id));
       if (value === venue.name) onChange('');
       toast.show('Platsen är borttagen');
     } catch (e) {
-      setError((e as Error).message);
+      setActionError(errorMessage(e));
     } finally {
       setBusy(false);
     }
