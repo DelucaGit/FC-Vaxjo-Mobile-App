@@ -1,7 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -70,7 +68,7 @@ public class LeaveRequestService {
     private final ActivityLookup activities;
     private final AttendanceRoster attendance;
     private final ActivityStartRule startRule;
-    private final Clock clock;
+    private final ClubTime clubTime;
     private final CallerAccess callerAccess;
 
     public LeaveRequestService(
@@ -81,7 +79,7 @@ public class LeaveRequestService {
             ActivityLookup activities,
             AttendanceRoster attendance,
             ActivityStartRule startRule,
-            Clock clock,
+            ClubTime clubTime,
             CallerAccess callerAccess) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.userRepository = userRepository;
@@ -90,7 +88,7 @@ public class LeaveRequestService {
         this.activities = activities;
         this.attendance = attendance;
         this.startRule = startRule;
-        this.clock = clock;
+        this.clubTime = clubTime;
         this.callerAccess = callerAccess;
     }
 
@@ -134,7 +132,7 @@ public class LeaveRequestService {
         row.setReasonType(reasonType);
         row.setReasonText(reasonText);
         row.setStatus(LeaveRequestStatus.PENDING);
-        row.setCreatedAt(now());
+        row.setCreatedAt(clubTime.now());
         return toResponse(leaveRequestRepository.save(row));
     }
 
@@ -287,7 +285,7 @@ public class LeaveRequestService {
         row.setStatus(status);
         row.setCoachNote(note);
         row.setDecidedByUserId(callerAccess.current().userId());
-        row.setDecidedAt(now());
+        row.setDecidedAt(clubTime.now());
         return leaveRequestRepository.save(row);
     }
 
@@ -397,10 +395,6 @@ public class LeaveRequestService {
                     row.getCreatedAt()));
         }
         return responses;
-    }
-
-    private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), ActivityStartRule.CLUB_ZONE);
     }
 
     /**

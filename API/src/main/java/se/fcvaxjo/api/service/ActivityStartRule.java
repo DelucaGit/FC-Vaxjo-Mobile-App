@@ -1,7 +1,6 @@
 package se.fcvaxjo.api.service;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 import org.springframework.stereotype.Component;
 
@@ -22,12 +21,6 @@ import se.fcvaxjo.api.model.ClubRole;
  */
 @Component
 public class ActivityStartRule {
-
-    /**
-     * Kept only for LeaveRequestService until it moves to ClubTime (issue #247).
-     * New code uses ClubTime.ZONE.
-     */
-    static final ZoneId CLUB_ZONE = ClubTime.ZONE;
 
     static final String START_IN_PAST =
             "Starttiden har redan passerat. Välj en tid som inte har varit.";
