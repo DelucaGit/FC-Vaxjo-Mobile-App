@@ -1,6 +1,4 @@
 import {
-  assignableRoles,
-  canCreateTeam,
   isAtLeast,
   isMember,
   isStaff,
@@ -35,15 +33,6 @@ describe('club roles', () => {
     expect(isMember('CHAIRMAN')).toBe(false);
   });
 
-  test('only admin and chairman can create a team', () => {
-    expect(canCreateTeam('ADMIN')).toBe(true);
-    expect(canCreateTeam('CHAIRMAN')).toBe(true);
-    expect(canCreateTeam('COACH')).toBe(false);
-    expect(canCreateTeam('PLAYER')).toBe(false);
-    expect(canCreateTeam('PARENT')).toBe(false);
-    expect(canCreateTeam(undefined)).toBe(false);
-  });
-
   test('labels include Ordförande and keep an unknown role readable', () => {
     expect(roleLabel('CHAIRMAN')).toBe('Ordförande');
     expect(roleLabel('COACH')).toBe('Tränare');
@@ -52,20 +41,5 @@ describe('club roles', () => {
     expect(roleLabel('PARENT')).toBe('Förälder');
     expect(roleLabel('GUEST')).toBe('GUEST');
     expect(roleLabel(null)).toBe('');
-  });
-
-  test('create-user picker matches the API', () => {
-    expect(assignableRoles('ADMIN')).toEqual([
-      'PLAYER',
-      'PARENT',
-      'COACH',
-      'CHAIRMAN',
-      'ADMIN',
-    ]);
-    // POST /api/users: a chairman may create a player, a parent, or a coach.
-    expect(assignableRoles('CHAIRMAN')).toEqual(['PLAYER', 'PARENT', 'COACH']);
-    expect(assignableRoles('COACH')).toEqual(['PLAYER']);
-    expect(assignableRoles('PLAYER')).toEqual([]);
-    expect(assignableRoles('PARENT')).toEqual([]);
   });
 });

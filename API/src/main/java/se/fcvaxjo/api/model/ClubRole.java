@@ -27,6 +27,16 @@ public enum ClubRole {
         return rank;
     }
 
+    /** The role with this name (as in JSON and the roles table), or null when the name is unknown. */
+    public static ClubRole fromName(String roleName) {
+        for (ClubRole role : values()) {
+            if (role.name().equals(roleName)) {
+                return role;
+            }
+        }
+        return null;
+    }
+
     /** Same rank is not above. PLAYER does not outrank PARENT. */
     public boolean outranks(ClubRole other) {
         return rank > other.rank;
