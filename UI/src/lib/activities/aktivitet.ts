@@ -3,7 +3,7 @@ import type { MyMatch, MyTraining } from '../../api/mySchedule';
 import type { AttendanceStatus, Training } from '../../api/trainings';
 import { trainingTypeName } from '../../api/trainingTypes';
 import type { ActivityKind } from '../../navigation/types';
-import { isoWeek, isoWeekYear, toDate, type DateInput } from '../dates';
+import { toDate, weekKey } from '../dates';
 
 /**
  * An Aktivitet (GLOSSARY: a training or a match) in the one shape every screen uses:
@@ -142,13 +142,7 @@ function matchFields(m: MyMatch): Omit<Aktivitet, 'teamName'> {
   };
 }
 
-/**
- * "2026-46": the ISO week-year and week. The week-year (not the calendar year) keeps a week
- * that spans New Year together, and still keeps week 1 of two years apart (#241).
- */
-export function weekKey(value: DateInput): string {
-  return `${isoWeekYear(value)}-${isoWeek(value)}`;
-}
+export { weekKey };
 
 export type WeekGroup = { key: string; items: Aktivitet[] };
 

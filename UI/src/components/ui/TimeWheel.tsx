@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { colors, fonts, radii, sizes, type } from '../../theme';
+import { pad2 } from '../../lib/dates';
 import {
   END_BEFORE_START_MESSAGE,
   HOURS,
@@ -125,7 +126,7 @@ function WheelColumn({ label, testID, values, selected, onSelect }: ColumnProps)
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
-      accessibilityValue={{ text: String(values[index]).padStart(2, '0') }}
+      accessibilityValue={{ text: pad2(values[index]) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => {
         const step = e.nativeEvent.actionName === 'increment' ? 1 : -1;
@@ -153,7 +154,7 @@ function WheelColumn({ label, testID, values, selected, onSelect }: ColumnProps)
         }}
       >
         {values.map((v, i) => {
-          const text = String(v).padStart(2, '0');
+          const text = pad2(v);
           return (
             <Pressable
               key={v}

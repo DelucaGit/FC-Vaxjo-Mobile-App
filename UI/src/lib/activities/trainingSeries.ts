@@ -1,4 +1,5 @@
 import type { Weekday } from '../../api/trainings';
+import { parseClock, parseDay } from '../dates';
 
 /**
  * Issue #132: "Upprepa varje vecka" on "Ny träning".
@@ -32,18 +33,6 @@ const BY_JS_DAY: Weekday[] = [
   'SATURDAY',
 ];
 
-/** "2026-11-12" as a local date at midnight, or null when it is not a date like that. */
-function parseDate(value: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-}
-
-/** "17:30" as [17, 30], or null. */
-function parseTime(value: string): [number, number] | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  return m ? [Number(m[1]), Number(m[2])] : null;
-}
-
 /**
  * How many trainings the series would create.
  * Counting stops at MAX_SERIES_TRAININGS + 1, so a typo like year 9999 stays fast.
@@ -54,9 +43,9 @@ export function countSeriesTrainings(
   series: { fromDate: string; toDate: string; weekdays: readonly Weekday[]; startTime: string },
   now: Date = new Date(),
 ): number {
-  const from = parseDate(series.fromDate);
-  const to = parseDate(series.toDate);
-  const time = parseTime(series.startTime);
+  const from = parseDay(series.fromDate);
+  const to = parseDay(series.toDate);
+  const time = parseClock(series.startTime);
   if (!from || !to || !time || series.weekdays.length === 0) {
     return 0;
   }
@@ -65,7 +54,7 @@ export function countSeriesTrainings(
     if (!series.weekdays.includes(BY_JS_DAY[day.getDay()])) {
       continue;
     }
-    const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), time[0], time[1]);
+    const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hour, time.minute);
     if (startsAt.getTime() < now.getTime()) {
       continue;
     }

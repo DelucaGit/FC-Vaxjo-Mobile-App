@@ -1,10 +1,21 @@
 import {
   activityDateLabel,
+  clockLabel,
+  dayKey,
+  dayKeyOf,
   dayLabel,
   isoWeek,
+  isValidDay,
+  localDateTime,
   lockedLabel,
+  pad2,
+  parseClock,
+  parseDay,
   stampLabel,
+  startInstant,
+  timeLabel,
   toDate,
+  weekKey,
   weekLabel,
 } from './dates';
 
@@ -46,5 +57,73 @@ describe('date labels', () => {
     expect(isoWeek('2027-01-04')).toBe(1);
     // 29 Dec 2025 is a Monday in week 1 of 2026.
     expect(isoWeek('2025-12-29')).toBe(1);
+  });
+});
+
+describe('club time rules (#250)', () => {
+  test('pad2 and clockLabel', () => {
+    expect(pad2(5)).toBe('05');
+    expect(clockLabel(7, 5)).toBe('07:05');
+  });
+
+  test('parseDay reads local midnight and rejects other text', () => {
+    const d = parseDay(' 2026-11-12 ');
+    expect([d?.getFullYear(), d?.getMonth(), d?.getDate(), d?.getHours()]).toEqual([2026, 10, 12, 0]);
+    expect(parseDay('12/11/2026')).toBeNull();
+    expect(parseDay('2026-11-12T17:30:00')).toBeNull();
+  });
+
+  test('isValidDay rejects days that do not exist', () => {
+    expect(isValidDay('2026-02-28')).toBe(true);
+    expect(isValidDay('2026-02-31')).toBe(false);
+    expect(isValidDay('2028-02-29')).toBe(true);
+    expect(isValidDay('2026-2-1')).toBe(false);
+  });
+
+  test('parseClock', () => {
+    expect(parseClock('17:30')).toEqual({ hour: 17, minute: 30 });
+    expect(parseClock('7:05')).toEqual({ hour: 7, minute: 5 });
+    expect(parseClock('24:00')).toBeNull();
+    expect(parseClock('10:60')).toBeNull();
+    expect(parseClock('7:5')).toBeNull();
+    expect(parseClock('7:5', true)).toEqual({ hour: 7, minute: 5 });
+  });
+
+  test('localDateTime combines a day with minutes after midnight', () => {
+    expect(localDateTime('2026-11-12', 17 * 60 + 30)).toBe('2026-11-12T17:30:00');
+    expect(localDateTime('2026-03-29', 5)).toBe('2026-03-29T00:05:00');
+  });
+
+  test('startInstant ignores seconds and rejects other text', () => {
+    expect(startInstant('2026-11-12T17:30:00')).toBe(new Date(2026, 10, 12, 17, 30).getTime());
+    expect(startInstant('2026-11-12T17:30:45')).toBe(startInstant('2026-11-12T17:30:00'));
+    expect(startInstant('2026-11-12')).toBeNull();
+    expect(startInstant('nonsense')).toBeNull();
+  });
+
+  test('day keys', () => {
+    expect(dayKey(2026, 10, 2)).toBe('2026-11-02');
+    expect(dayKeyOf(new Date(2026, 2, 29, 23, 59))).toBe('2026-03-29');
+  });
+
+  // Daylight saving in Sweden: 2026-03-29 has 23 hours, 2026-10-25 has 25.
+  test.each([
+    ['2026-03-29', 13, 'mar'],
+    ['2026-10-25', 43, 'okt'],
+  ])('labels and week do not move on the DST change day %s', (day, week, month) => {
+    const [y, m, d] = day.split('-').map(Number);
+    expect(dayKeyOf(parseDay(day)!)).toBe(day);
+    expect(timeLabel(`${day}T17:30:00`)).toBe('17:30');
+    expect(dayLabel(day)).toBe(`Sön ${d} ${month}`);
+    expect(isoWeek(day)).toBe(week);
+    expect(weekKey(day)).toBe(`${y}-${week}`);
+    // The Monday after is the next week.
+    expect(weekKey(new Date(y, m - 1, d + 1))).not.toBe(weekKey(day));
+  });
+
+  test('weekKey keeps New Year weeks together', () => {
+    expect(weekKey('2025-12-29')).toBe(weekKey('2026-01-02'));
+    expect(weekKey('2025-12-29')).toBe('2026-1');
+    expect(weekKey('2027-01-01')).toBe('2026-53');
   });
 });
