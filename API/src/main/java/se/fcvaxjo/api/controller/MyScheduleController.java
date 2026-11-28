@@ -39,18 +39,19 @@ public class MyScheduleController {
         this.teamService = teamService;
     }
 
-    /** COACH: teams linked in team_coaches. ADMIN: all teams. */
+    /** COACH: teams linked in team_coaches. ADMIN and CHAIRMAN: all teams (ADR 0006). */
     @GetMapping("/teams")
-    @PreAuthorize("hasAnyRole('COACH', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('COACH', 'CHAIRMAN', 'ADMIN')")
     public List<TeamResponse> listMyTeams() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof Long userId)) {
             throw new AccessDeniedException("Not logged in");
         }
-        boolean isAdmin = auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        boolean seesEveryTeam = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_CHAIRMAN".equals(a.getAuthority()));
 
-        List<Team> teams = isAdmin
+        List<Team> teams = seesEveryTeam
                 ? teamService.getAllTeams()
                 : teamService.listTeamsForCoach(userId);
 

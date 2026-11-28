@@ -19,7 +19,7 @@ class MyScheduleAccessTest extends ClubApiTest {
 
     @Test
     void admin_seesEveryTeamOnMyTeams() throws Exception {
-        // x-roles for GET /api/my/teams is COACH and ADMIN. ADMIN is not limited to team_coaches.
+        // x-roles for GET /api/my/teams is COACH, CHAIRMAN and ADMIN. ADMIN is not limited to team_coaches.
         get(Actor.ADMIN, "/api/my/teams")
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(ClubFixture.TEAM_ALFA)))
@@ -43,8 +43,17 @@ class MyScheduleAccessTest extends ClubApiTest {
     }
 
     @Test
-    void chairman_cannotListMyTeams() throws Exception {
-        get(Actor.CHAIRMAN, "/api/my/teams").andExpect(status().isForbidden());
+    void chairman_seesEveryTeamOnMyTeams() throws Exception {
+        // ADR 0006: CHAIRMAN sees every team, like ADMIN. Not limited to team_coaches.
+        get(Actor.CHAIRMAN, "/api/my/teams")
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(ClubFixture.TEAM_ALFA)))
+                .andExpect(content().string(containsString(ClubFixture.TEAM_BETA)));
+    }
+
+    @Test
+    void anonymous_cannotListMyTeams() throws Exception {
+        get(Actor.ANON, "/api/my/teams").andExpect(status().isUnauthorized());
     }
 
     @Test
