@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -28,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import se.fcvaxjo.api.DTO.LoginResponse;
 import se.fcvaxjo.api.exception.UnauthorizedException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
 
@@ -48,6 +51,10 @@ class AuthServiceTest {
 
     @Mock
     private LoginAttemptLimiter loginLimiter;
+
+    /** Real caller access, so the service reads the test's security context. No team-scope checks here. */
+    @Spy
+    private CallerAccess callerAccess = new CallerAccess(Mockito.mock(TeamCoachRepository.class));
 
     @InjectMocks
     private AuthService authService;

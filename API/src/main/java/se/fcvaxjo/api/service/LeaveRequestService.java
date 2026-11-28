@@ -8,9 +8,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +17,7 @@ import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.AttendanceStatus;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.LeaveReasonType;
 import se.fcvaxjo.api.model.LeaveRequest;
 import se.fcvaxjo.api.model.LeaveRequestStatus;
@@ -79,6 +77,7 @@ public class LeaveRequestService {
     private final MatchAttendanceRepository matchAttendanceRepository;
     private final TeamCoachRepository teamCoachRepository;
     private final Clock clock;
+    private final CallerAccess callerAccess;
 
     public LeaveRequestService(
             LeaveRequestRepository leaveRequestRepository,
@@ -92,7 +91,8 @@ public class LeaveRequestService {
             TrainingAttendanceRepository trainingAttendanceRepository,
             MatchAttendanceRepository matchAttendanceRepository,
             TeamCoachRepository teamCoachRepository,
-            Clock clock) {
+            Clock clock,
+            CallerAccess callerAccess) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.userRepository = userRepository;
         this.trainingRepository = trainingRepository;
@@ -105,6 +105,7 @@ public class LeaveRequestService {
         this.matchAttendanceRepository = matchAttendanceRepository;
         this.teamCoachRepository = teamCoachRepository;
         this.clock = clock;
+        this.callerAccess = callerAccess;
     }
 
     @Transactional
@@ -122,8 +123,8 @@ public class LeaveRequestService {
             throw new BadRequestException(OTHER_NEEDS_TEXT);
         }
 
-        Long me = currentUserId();
-        AppUser player = resolvePlayerForCreate(me, request.getPlayerUserId());
+        Caller caller = callerAccess.current();
+        AppUser player = resolvePlayerForCreate(caller, request.getPlayerUserId());
 
         Long activityTeamId;
         LocalDateTime startsAt;
@@ -160,7 +161,7 @@ public class LeaveRequestService {
 
         LeaveRequest row = new LeaveRequest();
         row.setPlayerUserId(player.getId());
-        row.setRequestedByUserId(me);
+        row.setRequestedByUserId(caller.userId());
         row.setTrainingId(request.getTrainingId());
         row.setMatchId(request.getMatchId());
         row.setReasonType(reasonType);
@@ -172,14 +173,15 @@ public class LeaveRequestService {
 
     /** PLAYER: own requests (no childId). PARENT: all own children, or only childId. */
     public List<LeaveRequestResponse> listMine(Long childId) {
-        Long me = currentUserId();
+        Caller caller = callerAccess.current();
+        Long me = caller.userId();
         List<Long> playerIds = new ArrayList<>();
-        if (hasRole("PLAYER")) {
+        if (caller.role() == ClubRole.PLAYER) {
             if (childId != null) {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
             playerIds.add(me);
-        } else if (hasRole("PARENT")) {
+        } else if (caller.role() == ClubRole.PARENT) {
             for (AppUser child : myChildren(me)) {
                 if (childId == null || childId.equals(child.getId())) {
                     playerIds.add(child.getId());
@@ -204,10 +206,10 @@ public class LeaveRequestService {
     /** Deletes a PENDING request for self or own child. Someone else's request looks like a missing one (404). */
     @Transactional
     public void withdraw(Long id) {
-        Long me = currentUserId();
+        Caller caller = callerAccess.current();
         LeaveRequest row = leaveRequestRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND));
-        if (!mayAct(me, row.getPlayerUserId())) {
+        if (!mayAct(caller, row.getPlayerUserId())) {
             throw new NotFoundException(NOT_FOUND);
         }
         if (row.getStatus() != LeaveRequestStatus.PENDING) {
@@ -223,12 +225,13 @@ public class LeaveRequestService {
     public List<LeaveRequestResponse> listForStaff(String statusName, Long teamId) {
         LeaveRequestStatus status = parseStatus(statusName);
         Set<Long> coachTeams = null;
-        if (!hasRole("ADMIN") && !hasRole("CHAIRMAN")) {
-            if (!hasRole("COACH")) {
+        Caller caller = callerAccess.current();
+        if (!callerAccess.managesEveryTeam(caller)) {
+            if (caller.role() != ClubRole.COACH) {
                 throw new AccessDeniedException(TEAM_DENIED);
             }
             coachTeams = new HashSet<>();
-            for (TeamCoach link : teamCoachRepository.findByUserId(currentUserId())) {
+            for (TeamCoach link : teamCoachRepository.findByUserId(caller.userId())) {
                 coachTeams.add(link.getTeamId());
             }
             if (teamId != null && !coachTeams.contains(teamId)) {
@@ -331,7 +334,7 @@ public class LeaveRequestService {
     private LeaveRequest decide(LeaveRequest row, LeaveRequestStatus status, String note) {
         row.setStatus(status);
         row.setCoachNote(note);
-        row.setDecidedByUserId(currentUserId());
+        row.setDecidedByUserId(callerAccess.current().userId());
         row.setDecidedAt(now());
         return leaveRequestRepository.save(row);
     }
@@ -347,12 +350,12 @@ public class LeaveRequestService {
         }
     }
 
-    private boolean mayAct(Long me, Long playerUserId) {
-        if (hasRole("PLAYER")) {
-            return me.equals(playerUserId);
+    private boolean mayAct(Caller caller, Long playerUserId) {
+        if (caller.role() == ClubRole.PLAYER) {
+            return caller.userId().equals(playerUserId);
         }
-        if (hasRole("PARENT")) {
-            for (AppUser child : myChildren(me)) {
+        if (caller.role() == ClubRole.PARENT) {
+            for (AppUser child : myChildren(caller.userId())) {
                 if (child.getId().equals(playerUserId)) {
                     return true;
                 }
@@ -361,8 +364,9 @@ public class LeaveRequestService {
         return false;
     }
 
-    private AppUser resolvePlayerForCreate(Long me, Long playerUserId) {
-        if (hasRole("PLAYER")) {
+    private AppUser resolvePlayerForCreate(Caller caller, Long playerUserId) {
+        Long me = caller.userId();
+        if (caller.role() == ClubRole.PLAYER) {
             if (playerUserId != null && !playerUserId.equals(me)) {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
@@ -373,7 +377,7 @@ public class LeaveRequestService {
             }
             return self;
         }
-        if (hasRole("PARENT")) {
+        if (caller.role() == ClubRole.PARENT) {
             if (playerUserId == null) {
                 throw new BadRequestException(NEED_PLAYER);
             }
@@ -454,27 +458,5 @@ public class LeaveRequestService {
 
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant(), ActivityStartRule.CLUB_ZONE);
-    }
-
-    private boolean hasRole(String roleName) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return false;
-        }
-        String expected = "ROLE_" + roleName;
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            if (expected.equals(authority.getAuthority())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 }

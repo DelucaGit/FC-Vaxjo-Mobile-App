@@ -75,7 +75,8 @@ class UserServiceTest {
         // Built by hand so the service gets a fixed clock (#85).
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         userService = new UserService(
-                userRepository, roleRepository, teamRepository, teamCoachRepository, passwordEncoder, clock);
+                userRepository, roleRepository, teamRepository, teamCoachRepository, passwordEncoder, clock,
+                new CallerAccess(teamCoachRepository));
         login(1L, "ADMIN");
     }
 
