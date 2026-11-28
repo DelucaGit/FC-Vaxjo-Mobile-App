@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +34,7 @@ public class MyScheduleService {
     private final TeamService teamService;
     private final TrainingAttendanceRoster roster;
     private final MatchAttendanceRoster matchRoster;
-    private final Clock clock;
+    private final ClubTime clubTime;
     private final CallerAccess callerAccess;
 
     public MyScheduleService(
@@ -47,7 +46,7 @@ public class MyScheduleService {
             TeamService teamService,
             TrainingAttendanceRoster roster,
             MatchAttendanceRoster matchRoster,
-            Clock clock,
+            ClubTime clubTime,
             CallerAccess callerAccess) {
         this.userRepository = userRepository;
         this.trainingRepository = trainingRepository;
@@ -57,7 +56,7 @@ public class MyScheduleService {
         this.teamService = teamService;
         this.roster = roster;
         this.matchRoster = matchRoster;
-        this.clock = clock;
+        this.clubTime = clubTime;
         this.callerAccess = callerAccess;
     }
 
@@ -94,7 +93,7 @@ public class MyScheduleService {
         }
 
         List<Training> trainings =
-                trainingRepository.listForTeam(target.getTeamId(), when, clock);
+                trainingRepository.listForTeam(target.getTeamId(), when, clubTime);
         List<ScheduleRow> rows = new ArrayList<>();
         for (Training listed : trainings) {
             Training training = roster.freezeIfDue(listed);
@@ -124,7 +123,7 @@ public class MyScheduleService {
             return List.of();
         }
         List<Match> matches = new ArrayList<>();
-        for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clock)) {
+        for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clubTime)) {
             matches.add(matchRoster.freezeIfDue(listed));
         }
         return matches;

@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -24,8 +23,11 @@ import se.fcvaxjo.api.model.ClubRole;
 @Component
 public class ActivityStartRule {
 
-    /** Activity times are club wall-clock times in Sweden, stored without a zone. */
-    static final ZoneId CLUB_ZONE = ZoneId.of("Europe/Stockholm");
+    /**
+     * Kept only for LeaveRequestService until it moves to ClubTime (issue #247).
+     * New code uses ClubTime.ZONE.
+     */
+    static final ZoneId CLUB_ZONE = ClubTime.ZONE;
 
     static final String START_IN_PAST =
             "Starttiden har redan passerat. Välj en tid som inte har varit.";
@@ -36,10 +38,10 @@ public class ActivityStartRule {
     static final String ATTENDANCE_NOT_OPEN =
             "Närvaron öppnar 30 minuter före start.";
 
-    private final Clock clock;
+    private final ClubTime clubTime;
 
-    public ActivityStartRule(Clock clock) {
-        this.clock = clock;
+    public ActivityStartRule(ClubTime clubTime) {
+        this.clubTime = clubTime;
     }
 
     public void assertNotInPast(ClubRole callerRole, LocalDateTime startsAt) {
@@ -53,7 +55,7 @@ public class ActivityStartRule {
 
     /** True when startsAt is before now in Swedish time. The training series uses it to skip old dates. */
     public boolean isInPast(LocalDateTime startsAt) {
-        return startsAt.isBefore(now());
+        return clubTime.isPast(startsAt);
     }
 
     /**
@@ -62,12 +64,8 @@ public class ActivityStartRule {
      */
     public void assertAttendanceOpen(LocalDateTime startsAt) {
         LocalDateTime opensAt = startsAt.minusMinutes(ATTENDANCE_OPENS_MINUTES_BEFORE_START);
-        if (now().isBefore(opensAt)) {
+        if (clubTime.now().isBefore(opensAt)) {
             throw new BadRequestException(ATTENDANCE_NOT_OPEN);
         }
-    }
-
-    private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), CLUB_ZONE);
     }
 }

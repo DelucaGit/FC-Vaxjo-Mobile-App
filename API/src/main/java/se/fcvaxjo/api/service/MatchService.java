@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +40,7 @@ public class MatchService {
     private final MatchAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final AttendanceRoster attendance;
-    private final Clock clock;
+    private final ClubTime clubTime;
     private final ActivityStartRule startRule;
     private final LeaveRequestRepository leaveRequestRepository;
 
@@ -52,7 +51,7 @@ public class MatchService {
             MatchAttendanceRepository attendanceRepository,
             UserRepository userRepository,
             AttendanceRoster attendance,
-            Clock clock,
+            ClubTime clubTime,
             ActivityStartRule startRule,
             LeaveRequestRepository leaveRequestRepository) {
         this.matchRepository = matchRepository;
@@ -61,7 +60,7 @@ public class MatchService {
         this.attendanceRepository = attendanceRepository;
         this.userRepository = userRepository;
         this.attendance = attendance;
-        this.clock = clock;
+        this.clubTime = clubTime;
         this.startRule = startRule;
         this.leaveRequestRepository = leaveRequestRepository;
     }
@@ -141,7 +140,7 @@ public class MatchService {
         assertCanManageTeam(teamId);
         teamService.getTeamById(teamId);
         List<Match> matches = new ArrayList<>();
-        for (Match match : matchRepository.listForTeam(teamId, when, clock)) {
+        for (Match match : matchRepository.listForTeam(teamId, when, clubTime)) {
             matches.add(freezeIfDue(match));
         }
         return matches;
