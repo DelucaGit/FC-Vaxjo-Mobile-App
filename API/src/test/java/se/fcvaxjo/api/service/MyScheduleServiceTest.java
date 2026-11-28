@@ -3,8 +3,6 @@ package se.fcvaxjo.api.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -61,7 +59,7 @@ class MyScheduleServiceTest {
     private TeamService teamService;
 
     @Mock
-    private TrainingAttendanceRoster roster;
+    private AttendanceRoster attendance;
 
     private MyScheduleService myScheduleService;
 
@@ -70,11 +68,9 @@ class MyScheduleServiceTest {
         // Real caller access on the same mocked tables, so the person rule (#244) runs for real.
         CallerAccess callerAccess = new CallerAccess(teamCoachRepository, userRepository, roleRepository);
         myScheduleService = new MyScheduleService(
-                userRepository, trainingRepository, attendanceRepository, matchRepository,
-                teamCoachRepository, teamService, roster, null, null, callerAccess);
-        // The auto-freeze rule is tested over HTTP with a controllable clock.
-        lenient().when(roster.freezeIfDue(any(Training.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                userRepository, trainingRepository, attendanceRepository, matchRepository, null, null,
+                teamCoachRepository, teamService, attendance, null, callerAccess);
+        // The mocked AttendanceRoster does nothing. Auto-freeze is tested in AttendanceRosterTest and over HTTP.
     }
 
     @AfterEach

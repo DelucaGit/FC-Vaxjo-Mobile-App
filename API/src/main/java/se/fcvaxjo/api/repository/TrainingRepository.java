@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.repository;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -8,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import se.fcvaxjo.api.model.Training;
 import se.fcvaxjo.api.service.ActivityWhen;
+import se.fcvaxjo.api.service.ClubTime;
 
 public interface TrainingRepository extends JpaRepository<Training, Long> {
 
@@ -25,11 +25,11 @@ public interface TrainingRepository extends JpaRepository<Training, Long> {
      * PAST: before the start of today, newest first.
      * A default method, so Spring does not try to build a query from its name.
      */
-    default List<Training> listForTeam(Long teamId, ActivityWhen when, Clock clock) {
+    default List<Training> listForTeam(Long teamId, ActivityWhen when, ClubTime clubTime) {
         if (when == null) {
             return findByTeamIdOrderByStartsAtDesc(teamId);
         }
-        LocalDateTime startOfToday = ActivityWhen.startOfToday(clock);
+        LocalDateTime startOfToday = clubTime.startOfToday();
         return switch (when) {
             case UPCOMING -> findByTeamIdAndStartsAtGreaterThanEqualOrderByStartsAtAsc(teamId, startOfToday);
             case PAST -> findByTeamIdAndStartsAtBeforeOrderByStartsAtDesc(teamId, startOfToday);

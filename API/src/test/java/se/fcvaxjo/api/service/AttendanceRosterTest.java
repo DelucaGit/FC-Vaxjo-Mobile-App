@@ -80,7 +80,8 @@ class AttendanceRosterTest {
         when(users.findByTeamIdAndActiveTrue(TEAM)).thenAnswer(call -> List.copyOf(team));
         team.add(player(PLAYER_A));
         team.add(player(PLAYER_B));
-        roster = new AttendanceRoster(users, roles, new ActivityStartRule(clock), clock);
+        ClubTime clubTime = new ClubTime(clock);
+        roster = new AttendanceRoster(users, roles, new ActivityStartRule(clubTime), clubTime);
         moveClockTo(START);
     }
 
@@ -304,7 +305,7 @@ class AttendanceRosterTest {
     // ---- helpers ----
 
     private void moveClockTo(LocalDateTime swedishTime) {
-        Instant instant = swedishTime.atZone(AttendanceRoster.CLUB_ZONE).toInstant();
+        Instant instant = ClubTime.toInstant(swedishTime);
         clock.set(instant);
     }
 

@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -34,6 +33,7 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
+import se.fcvaxjo.api.service.ClubTime;
 
 /**
  * The login filter looks the person up. Each token uses a real active user,
@@ -225,7 +225,7 @@ class TrainingAuthorizationTest {
      * attendance is already open (it opens 30 minutes before start, issue #124).
      */
     private String trainingJson(long teamId, String label) {
-        LocalDateTime startsAt = LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Europe/Stockholm"))
+        LocalDateTime startsAt = ClubTime.toClubTime(clock.instant())
                 .plusMinutes(10)
                 .truncatedTo(ChronoUnit.SECONDS);
         return "{"

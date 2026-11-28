@@ -1,8 +1,6 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,7 +21,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 /**
  * Närvaro for any Aktivitet (issue #245): the live list, marking, "Spara" and lock,
  * auto-freeze, and keeping Ledig for approved leave. The rules are in ADR 0010.
- * It replaces the two copies that were in TrainingAttendanceRoster and MatchAttendanceRoster.
+ * It replaces the two copies that were once in the training and match services.
  *
  * Open activity: the active players on the team right now, with their saved status.
  * Frozen activity: exactly the saved rows, nothing else.
@@ -41,23 +39,20 @@ public class AttendanceRoster {
     static final String SOMEONE_UNMARKED =
             "All players must be marked before the attendance list can be frozen";
 
-    /** Activity times are club wall-clock times in Sweden, stored without a zone. */
-    static final ZoneId CLUB_ZONE = ZoneId.of("Europe/Stockholm");
-
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final ActivityStartRule startRule;
-    private final Clock clock;
+    private final ClubTime clubTime;
 
     public AttendanceRoster(
             UserRepository userRepository,
             RoleRepository roleRepository,
             ActivityStartRule startRule,
-            Clock clock) {
+            ClubTime clubTime) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.startRule = startRule;
-        this.clock = clock;
+        this.clubTime = clubTime;
     }
 
     /**
@@ -71,7 +66,7 @@ public class AttendanceRoster {
         if (activity.attendanceLockedAt() != null || activity.isCancelled()) {
             return;
         }
-        LocalDateTime now = now();
+        LocalDateTime now = clubTime.now();
         if (now.isAfter(activity.autoFreezeAt())) {
             activity.lockAttendance(now);
         }
@@ -163,7 +158,7 @@ public class AttendanceRoster {
                 activity.deleteRow(playerUserId);
             }
         }
-        activity.lockAttendance(now());
+        activity.lockAttendance(clubTime.now());
     }
 
     private void assertNotCancelled(Activity activity) {
@@ -209,9 +204,5 @@ public class AttendanceRoster {
             }
         }
         return players;
-    }
-
-    private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), CLUB_ZONE);
     }
 }
