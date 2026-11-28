@@ -40,21 +40,12 @@ class ClubRoleTest {
     }
 
     @Test
-    void onlyAdminAndChairmanCanManageTrainingsOnEveryTeam() {
-        assertTrue(ClubRole.ADMIN.canManageAllTrainings());
-        assertTrue(ClubRole.CHAIRMAN.canManageAllTrainings());
-        assertFalse(ClubRole.COACH.canManageAllTrainings());
-        assertFalse(ClubRole.PLAYER.canManageAllTrainings());
-        assertFalse(ClubRole.PARENT.canManageAllTrainings());
-    }
-
-    @Test
-    void onlyAdminAndChairmanCanManageMatchesOnEveryTeam() {
-        assertTrue(ClubRole.ADMIN.canManageAllMatches());
-        assertTrue(ClubRole.CHAIRMAN.canManageAllMatches());
-        assertFalse(ClubRole.COACH.canManageAllMatches());
-        assertFalse(ClubRole.PLAYER.canManageAllMatches());
-        assertFalse(ClubRole.PARENT.canManageAllMatches());
+    void onlyAdminAndChairmanCanManageEveryTeam() {
+        assertTrue(ClubRole.ADMIN.canManageEveryTeam());
+        assertTrue(ClubRole.CHAIRMAN.canManageEveryTeam());
+        assertFalse(ClubRole.COACH.canManageEveryTeam());
+        assertFalse(ClubRole.PLAYER.canManageEveryTeam());
+        assertFalse(ClubRole.PARENT.canManageEveryTeam());
     }
 
     @Test

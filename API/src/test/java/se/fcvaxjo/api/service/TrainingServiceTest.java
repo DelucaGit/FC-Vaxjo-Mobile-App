@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -67,11 +66,21 @@ class TrainingServiceTest {
     @Mock
     private LeaveRequestRepository leaveRequestRepository;
 
-    @InjectMocks
     private TrainingService trainingService;
 
     @BeforeEach
     void setAdminAuth() {
+        // A real CallerAccess over the mocked team_coaches table (issue #242).
+        trainingService = new TrainingService(
+                trainingRepository,
+                attendanceRepository,
+                teamService,
+                new CallerAccess(teamCoachRepository),
+                userRepository,
+                roster,
+                null,
+                startRule,
+                leaveRequestRepository);
         setAuth(1L, "ADMIN");
         // The clock rules are tested over HTTP. Here a training is never due for auto-freeze.
         lenient().when(roster.freezeIfDue(any(Training.class)))

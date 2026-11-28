@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -60,11 +59,21 @@ class MatchServiceTest {
     @Mock
     private ActivityStartRule startRule;
 
-    @InjectMocks
     private MatchService matchService;
 
     @BeforeEach
     void setCoachAuth() {
+        // A real CallerAccess over the mocked team_coaches table (issue #242).
+        matchService = new MatchService(
+                matchRepository,
+                teamService,
+                new CallerAccess(teamCoachRepository),
+                attendanceRepository,
+                userRepository,
+                roster,
+                null,
+                startRule,
+                null);
         setAuth(5L, "COACH");
         // Auto-freeze is tested in MatchAttendanceFreezeTest. Here it just hands the match back.
         lenient().when(roster.freezeIfDue(any(Match.class)))
