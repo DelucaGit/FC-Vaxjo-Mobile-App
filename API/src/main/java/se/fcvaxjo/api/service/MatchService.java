@@ -12,11 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.AttendanceStatus;
-import se.fcvaxjo.api.model.LeaveRequestStatus;
 import se.fcvaxjo.api.model.HomeAway;
 import se.fcvaxjo.api.model.Match;
-import se.fcvaxjo.api.model.MatchAttendance;
 import se.fcvaxjo.api.model.MatchStatus;
 import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
@@ -31,10 +28,6 @@ import se.fcvaxjo.api.repository.UserRepository;
 @Service
 public class MatchService {
 
-    /** Issue #213: an approved leave request keeps the player EXCUSED. */
-    static final String APPROVED_LEAVE_KEEPS_EXCUSED =
-            "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.";
-
     /**
      * One sentence for "not your team" and for "no such match" when the caller
      * is a coach. Two different texts would tell the coach that the id exists.
@@ -47,7 +40,7 @@ public class MatchService {
     private final CallerAccess callerAccess;
     private final MatchAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
-    private final MatchAttendanceRoster roster;
+    private final AttendanceRoster attendance;
     private final Clock clock;
     private final ActivityStartRule startRule;
     private final LeaveRequestRepository leaveRequestRepository;
@@ -58,7 +51,7 @@ public class MatchService {
             CallerAccess callerAccess,
             MatchAttendanceRepository attendanceRepository,
             UserRepository userRepository,
-            MatchAttendanceRoster roster,
+            AttendanceRoster attendance,
             Clock clock,
             ActivityStartRule startRule,
             LeaveRequestRepository leaveRequestRepository) {
@@ -67,7 +60,7 @@ public class MatchService {
         this.callerAccess = callerAccess;
         this.attendanceRepository = attendanceRepository;
         this.userRepository = userRepository;
-        this.roster = roster;
+        this.attendance = attendance;
         this.clock = clock;
         this.startRule = startRule;
         this.leaveRequestRepository = leaveRequestRepository;
@@ -149,7 +142,7 @@ public class MatchService {
         teamService.getTeamById(teamId);
         List<Match> matches = new ArrayList<>();
         for (Match match : matchRepository.listForTeam(teamId, when, clock)) {
-            matches.add(roster.freezeIfDue(match));
+            matches.add(freezeIfDue(match));
         }
         return matches;
     }
@@ -158,11 +151,23 @@ public class MatchService {
      * ADMIN and CHAIRMAN get 404 when the id is missing. They may see every team,
      * so 404 does not hide a match from them.
      * A coach gets the same 403 for a missing id and for another team's match.
-     * The match is auto-frozen first if its time has come (see MatchAttendanceRoster).
+     * The match is auto-frozen first if its time has come (see AttendanceRoster).
      */
     @Transactional
     public Match getById(Long id) {
-        return roster.freezeIfDue(findAllowed(id));
+        return freezeIfDue(findAllowed(id));
+    }
+
+    /** Lazy auto-freeze (ADR 0010). The rule lives in AttendanceRoster and MatchActivity. */
+    private Match freezeIfDue(Match match) {
+        MatchActivity activity = activity(match);
+        attendance.freezeIfDue(activity);
+        return activity.match();
+    }
+
+    /** The Match adapter for the Närvaro module (issue #245). */
+    private MatchActivity activity(Match match) {
+        return new MatchActivity(match, matchRepository, attendanceRepository, leaveRequestRepository);
     }
 
     private Match findAllowed(Long id) {
@@ -261,31 +266,20 @@ public class MatchService {
      * Frozen: only the saved rows (a player who has left stays, a new player is not shown).
      */
     @Transactional
-    public List<MatchAttendance> listAttendance(Long matchId) {
-        Match match = getById(matchId);
-        return roster.currentList(match);
+    public List<AttendanceRow> listAttendance(Long matchId) {
+        return attendance.currentList(activity(getById(matchId)));
     }
 
     /**
      * "Klar": freezes the attendance list. Calling it again changes nothing (200).
      * Every player on the live list must be marked first, otherwise 400.
-     * A team with no players can be frozen right away (nobody to mark).
+     * The rules live in AttendanceRoster (issue #245).
      */
     @Transactional
     public Match lockAttendance(Long matchId) {
-        Match match = getById(matchId);
-        assertNotCancelled(match);
-        if (match.getAttendanceLockedAt() != null) {
-            return match;
-        }
-        startRule.assertAttendanceOpen(match.getKickoffAt());
-        boolean someoneUnmarked = roster.currentList(match).stream()
-                .anyMatch(row -> row.getStatus() == null);
-        if (someoneUnmarked) {
-            throw new BadRequestException(
-                    "All players must be marked before the attendance list can be frozen");
-        }
-        return roster.freezeNow(match);
+        MatchActivity activity = activity(getById(matchId));
+        attendance.lock(activity);
+        return activity.match();
     }
 
     /**
@@ -294,44 +288,8 @@ public class MatchService {
      * and never learns anything about the player.
      */
     @Transactional
-    public MatchAttendance updateAttendance(Long matchId, Long playerUserId, String statusName) {
-        Match match = getById(matchId);
-        assertNotCancelled(match);
-        if (match.getAttendanceLockedAt() != null) {
-            throw new BadRequestException(
-                    "The attendance list for this match is frozen and can no longer be changed");
-        }
-        startRule.assertAttendanceOpen(match.getKickoffAt());
-
-        if (statusName == null || statusName.isBlank()) {
-            throw new BadRequestException("status is required (PRESENT, ABSENT, or EXCUSED)");
-        }
-        AttendanceStatus status;
-        try {
-            status = AttendanceStatus.valueOf(statusName.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("status must be PRESENT, ABSENT, or EXCUSED");
-        }
-
-        if (!roster.isLivePlayer(match.getTeamId(), playerUserId)) {
-            throw new BadRequestException(
-                    "This player is not on the attendance list for this match");
-        }
-        if (status != AttendanceStatus.EXCUSED
-                && leaveRequestRepository.existsByPlayerUserIdAndMatchIdAndStatus(
-                        playerUserId, match.getId(), LeaveRequestStatus.APPROVED)) {
-            throw new BadRequestException(APPROVED_LEAVE_KEEPS_EXCUSED);
-        }
-        MatchAttendance row = attendanceRepository
-                .findByMatchIdAndPlayerUserId(match.getId(), playerUserId)
-                .orElseGet(() -> {
-                    MatchAttendance created = new MatchAttendance();
-                    created.setMatchId(match.getId());
-                    created.setPlayerUserId(playerUserId);
-                    return created;
-                });
-        row.setStatus(status);
-        return attendanceRepository.save(row);
+    public AttendanceRow updateAttendance(Long matchId, Long playerUserId, String statusName) {
+        return attendance.mark(activity(getById(matchId)), playerUserId, statusName);
     }
 
     public AppUser getPlayer(Long playerUserId) {

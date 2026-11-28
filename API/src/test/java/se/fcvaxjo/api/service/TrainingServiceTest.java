@@ -1,10 +1,9 @@
 package se.fcvaxjo.api.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,8 +54,9 @@ class TrainingServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    /** The Närvaro rules are tested in AttendanceRosterTest. Here it only answers. */
     @Mock
-    private TrainingAttendanceRoster roster;
+    private AttendanceRoster attendance;
 
     /** The past-start rule is tested over HTTP (ActivityStartInPastTest). */
     @Mock
@@ -77,14 +77,11 @@ class TrainingServiceTest {
                 teamService,
                 new CallerAccess(teamCoachRepository),
                 userRepository,
-                roster,
+                attendance,
                 null,
                 startRule,
                 leaveRequestRepository);
         setAuth(1L, "ADMIN");
-        // The clock rules are tested over HTTP. Here a training is never due for auto-freeze.
-        lenient().when(roster.freezeIfDue(any(Training.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     private void setAuth(long userId, String roleName) {
@@ -126,69 +123,12 @@ class TrainingServiceTest {
     }
 
     @Test
-    void updateAttendance_setsStatusForSnapshottedPlayer() {
-        Training training = new Training();
-        training.setId(100L);
-        training.setTeamId(10L);
-
-        TrainingAttendance row = new TrainingAttendance();
-        row.setId(1L);
-        row.setTrainingId(100L);
-        row.setPlayerUserId(30L);
-        row.setStatus(null);
-
-        when(trainingRepository.findById(100L)).thenReturn(Optional.of(training));
-        when(roster.isLivePlayer(10L, 30L)).thenReturn(true);
-        when(attendanceRepository.findByTrainingIdAndPlayerUserId(100L, 30L))
-                .thenReturn(Optional.of(row));
-        when(attendanceRepository.save(any(TrainingAttendance.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        TrainingAttendance updated = trainingService.updateAttendance(100L, 30L, "PRESENT");
-
-        assertEquals(AttendanceStatus.PRESENT, updated.getStatus());
-    }
-
-    @Test
-    void updateAttendance_rejectsPlayerNotInSnapshot() {
-        Training training = new Training();
-        training.setId(100L);
-        training.setTeamId(10L);
-
-        when(trainingRepository.findById(100L)).thenReturn(Optional.of(training));
-        when(roster.isLivePlayer(10L, 99L)).thenReturn(false);
-
-        assertThrows(BadRequestException.class,
-                () -> trainingService.updateAttendance(100L, 99L, "ABSENT"));
-    }
-
-    @Test
     void createTraining_rejectsEndsBeforeStart() {
         LocalDateTime start = LocalDateTime.of(2026, 10, 27, 16, 0);
         LocalDateTime end = LocalDateTime.of(2026, 10, 27, 15, 0);
 
         assertThrows(BadRequestException.class,
                 () -> trainingService.createTraining(10L, start, end, "FOOTBALL"));
-    }
-
-    @Test
-    void listAttendance_returnsSnapshotRows() {
-        Training training = new Training();
-        training.setId(100L);
-        training.setTeamId(10L);
-
-        TrainingAttendance row = new TrainingAttendance();
-        row.setTrainingId(100L);
-        row.setPlayerUserId(30L);
-        row.setStatus(null);
-
-        when(trainingRepository.findById(100L)).thenReturn(Optional.of(training));
-        when(roster.currentList(training)).thenReturn(List.of(row));
-
-        List<TrainingAttendance> rows = trainingService.listAttendance(100L);
-
-        assertEquals(1, rows.size());
-        assertNull(rows.get(0).getStatus());
     }
 
     @Test
@@ -223,20 +163,13 @@ class TrainingServiceTest {
         training.setId(100L);
         training.setTeamId(10L);
 
-        TrainingAttendance row = new TrainingAttendance();
-        row.setTrainingId(100L);
-        row.setPlayerUserId(30L);
-
         when(trainingRepository.findById(100L)).thenReturn(Optional.of(training));
-        when(roster.isLivePlayer(10L, 30L)).thenReturn(true);
-        when(attendanceRepository.findByTrainingIdAndPlayerUserId(100L, 30L))
-                .thenReturn(Optional.of(row));
-        when(attendanceRepository.save(any(TrainingAttendance.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(attendance.mark(any(TrainingActivity.class), eq(30L), eq("ABSENT")))
+                .thenReturn(new AttendanceRow(30L, AttendanceStatus.ABSENT));
 
-        TrainingAttendance updated = trainingService.updateAttendance(100L, 30L, "ABSENT");
+        AttendanceRow updated = trainingService.updateAttendance(100L, 30L, "ABSENT");
 
-        assertEquals(AttendanceStatus.ABSENT, updated.getStatus());
+        assertEquals(AttendanceStatus.ABSENT, updated.status());
         verify(teamCoachRepository, never()).existsByTeamIdAndUserId(any(), any());
     }
 
@@ -271,21 +204,14 @@ class TrainingServiceTest {
         training.setId(101L);
         training.setTeamId(10L);
 
-        TrainingAttendance row = new TrainingAttendance();
-        row.setTrainingId(101L);
-        row.setPlayerUserId(30L);
-
         when(teamCoachRepository.existsByTeamIdAndUserId(10L, 80L)).thenReturn(true);
         when(trainingRepository.findById(101L)).thenReturn(Optional.of(training));
-        when(roster.isLivePlayer(10L, 30L)).thenReturn(true);
-        when(attendanceRepository.findByTrainingIdAndPlayerUserId(101L, 30L))
-                .thenReturn(Optional.of(row));
-        when(attendanceRepository.save(any(TrainingAttendance.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(attendance.mark(any(TrainingActivity.class), eq(30L), eq("PRESENT")))
+                .thenReturn(new AttendanceRow(30L, AttendanceStatus.PRESENT));
 
-        TrainingAttendance updated = trainingService.updateAttendance(101L, 30L, "PRESENT");
+        AttendanceRow updated = trainingService.updateAttendance(101L, 30L, "PRESENT");
 
-        assertEquals(AttendanceStatus.PRESENT, updated.getStatus());
+        assertEquals(AttendanceStatus.PRESENT, updated.status());
     }
 
     @Test

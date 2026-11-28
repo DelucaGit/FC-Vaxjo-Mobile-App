@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,8 +51,9 @@ class MatchServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    /** The Närvaro rules are tested in AttendanceRosterTest. Here it does nothing. */
     @Mock
-    private MatchAttendanceRoster roster;
+    private AttendanceRoster attendance;
 
     /** The past-start rule is tested over HTTP (ActivityStartInPastTest). */
     @Mock
@@ -70,14 +70,11 @@ class MatchServiceTest {
                 new CallerAccess(teamCoachRepository),
                 attendanceRepository,
                 userRepository,
-                roster,
+                attendance,
                 null,
                 startRule,
                 null);
         setAuth(5L, "COACH");
-        // Auto-freeze is tested in MatchAttendanceFreezeTest. Here it just hands the match back.
-        lenient().when(roster.freezeIfDue(any(Match.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @AfterEach

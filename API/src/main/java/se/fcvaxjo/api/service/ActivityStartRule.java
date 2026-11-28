@@ -19,7 +19,7 @@ import se.fcvaxjo.api.model.ClubRole;
  *
  * It also holds the opening of the attendance window (issue #124): attendance
  * may be marked or frozen ("Klar") only from 30 minutes before start. The window
- * closes by the auto-freeze in TrainingAttendanceRoster / MatchAttendanceRoster.
+ * closes by the auto-freeze in AttendanceRoster.
  */
 @Component
 public class ActivityStartRule {

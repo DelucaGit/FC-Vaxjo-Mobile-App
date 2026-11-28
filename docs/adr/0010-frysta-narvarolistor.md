@@ -40,10 +40,17 @@ Tidigare kopierades lagets spelare till närvarolistan när träningen skapades 
 3. **Automatisk frysning 8 timmar efter avspark** (`kickoffAt`, Europe/Stockholm). Matcher har ingen sluttid, så vi räknar med ungefär 2 timmars match plus samma 6 timmar som för träningar. Frysningen sker lat när en enskild match läses eller ändras, när lagets matchlista hämtas och i `GET /api/my/matches`.
 4. Markering på en öppen lista kräver att spelaren finns på den levande listan, annars 400. Raden skapas första gången spelaren markeras. På en fryst lista ger markering 400 "The attendance list for this match is frozen and can no longer be changed".
 5. Ny tabell `match_attendance` med unik nyckel (`match_id`, `player_user_id`). `attendanceLockedAt` finns i `MatchResponse` och `MyMatchResponse`. `MatchAttendanceFreezeTest` låser reglerna.
-6. **Två separata klasser.** `MatchAttendanceRoster` är en nära kopia av `TrainingAttendanceRoster`, inte en gemensam generisk klass. Skälet är att varje klass blir lätt att läsa. Kostnaden är att en regeländring måste göras på två ställen.
+6. ~~**Två separata klasser.**~~ Ersatt av issue #245, se avsnittet "En Närvaro-modul bakom Aktivitet" nedan.
 
 ## En knapp "Spara" i appen (issue #209)
 1. Appen har inte längre en "Klar"-knapp och sparar inte varje markering direkt. Närvarolistan öppnar med alla omarkerade spelare som Närvarande, och tränaren trycker på dem som inte kom (Närvarande och Frånvarande växlar). Inget skickas förrän tränaren trycker "Spara".
 2. "Spara" frågar först: "Spara och låsa närvaron? Den går inte att ändra efteråt." Avbryter tränaren skickas ingenting. Bekräftar tränaren skriver appen PRESENT eller ABSENT för varje spelare med de befintliga anropen och låser sedan listan med `.../attendance/lock`. Ledig (EXCUSED) skrivs inte och kan inte ändras med ett tryck.
 3. Listan låses bara om alla skrivningar lyckades. Misslyckas någon visas ett fel, listan är fortfarande öppen och tränarens markeringar finns kvar så att hen kan försöka igen.
 4. API:t är oförändrat. Den automatiska frysningen (6 timmar efter träningens slut, 8 timmar efter avspark) gäller som förut.
+
+## En Närvaro-modul bakom Aktivitet (issue #245)
+1. Reglerna ovan finns nu på ett ställe, `AttendanceRoster`: levande lista, markering, "Spara" och lås, automatisk frysning och att godkänd ledighet behåller Ledig.
+2. `AttendanceRoster` arbetar bara mot gränssnittet `Activity` (Aktivitet i `GLOSSARY.md`). Det har två adaptrar: `TrainingActivity` och `MatchActivity`. Adaptern känner till entiteten och dess tabeller, reglerna gör det inte.
+3. Frysgränsen kommer från adaptern. En träning fryses 6 timmar efter slut. En match fryses 6 timmar efter slut om den har en sluttid, annars 8 timmar efter avspark. Det är den enda regel som skiljer.
+4. API:t, svarskoderna och feltexterna är oförändrade. Behörigheten kontrolleras fortfarande i `TrainingService` och `MatchService` (via `CallerAccess`) innan modulen anropas.
+5. `TrainingAttendanceRoster` och `MatchAttendanceRoster` finns kvar som tunna broar med bara `freezeIfDue`, eftersom `MyScheduleService` fortfarande anropar dem. De tas bort när `MyScheduleService` går över till `AttendanceRoster`.
