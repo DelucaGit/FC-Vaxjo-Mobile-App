@@ -302,6 +302,43 @@ class AttendanceRosterTest {
         assertNull(k.lockedAt());
     }
 
+    // ---- approved leave (issue #247) ----
+
+    @ParameterizedTest
+    @ValueSource(strings = { "training", "match" })
+    void excuseForApprovedLeave_createsTheRowBeforeTheWindowOpens(String kind) {
+        Kind k = kind(kind);
+        moveClockTo(START.minusDays(2));
+
+        AttendanceRow row = roster.excuseForApprovedLeave(k.activity(), PLAYER_A);
+
+        assertEquals(new AttendanceRow(PLAYER_A, AttendanceStatus.EXCUSED), row);
+        assertEquals(AttendanceStatus.EXCUSED, k.rows.get(PLAYER_A));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "training", "match" })
+    void excuseForApprovedLeave_overwritesAnEarlierMark(String kind) {
+        Kind k = kind(kind);
+        roster.mark(k.activity(), PLAYER_A, "ABSENT");
+
+        roster.excuseForApprovedLeave(k.activity(), PLAYER_A);
+
+        assertEquals(AttendanceStatus.EXCUSED, k.rows.get(PLAYER_A));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "training", "match" })
+    void excuseForApprovedLeave_neverWritesToALockedList(String kind) {
+        Kind k = kind(kind);
+        roster.mark(k.activity(), PLAYER_A, "PRESENT");
+        roster.mark(k.activity(), PLAYER_B, "PRESENT");
+        roster.lock(k.activity());
+
+        assertThrows(IllegalStateException.class, () -> roster.excuseForApprovedLeave(k.activity(), PLAYER_A));
+        assertEquals(AttendanceStatus.PRESENT, k.rows.get(PLAYER_A));
+    }
+
     // ---- helpers ----
 
     private void moveClockTo(LocalDateTime swedishTime) {

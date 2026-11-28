@@ -121,6 +121,11 @@ public class MatchActivity implements Activity {
     }
 
     @Override
+    public boolean hasLeaveRequest(Long playerUserId) {
+        return leaveRequestRepository.existsByPlayerUserIdAndMatchId(playerUserId, match.getId());
+    }
+
+    @Override
     public void lockAttendance(LocalDateTime at) {
         match.setAttendanceLockedAt(at);
         match = matchRepository.save(match);
