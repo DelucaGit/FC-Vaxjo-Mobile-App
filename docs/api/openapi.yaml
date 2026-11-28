@@ -1686,8 +1686,8 @@ paths:
       tags: [MySchedule]
       operationId: listMyTeams
       summary: Mina lag
-      description: COACH får lagen i `team_coaches`; ADMIN får alla lag.
-      x-roles: [COACH, ADMIN]
+      description: COACH får lagen i `team_coaches`; ADMIN och CHAIRMAN får alla lag.
+      x-roles: [COACH, CHAIRMAN, ADMIN]
       x-source: MyScheduleController.listMyTeams
       responses:
         '200':

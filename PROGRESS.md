@@ -865,3 +865,7 @@ Open: which header Render uses for the client IP is not verified (the docs page 
 Decision (Marcel): we keep Neon Free as the database and run Render on `plan: free` in `render.yaml` until the app launches. Before launch the plan is changed to `starter` (always on, about 7 USD/month). Supabase was considered and dropped: its free project pauses after about a week without database activity and has to be resumed by hand, while Neon wakes by itself in under a second.
 
 Why: no cost while only the developer tests. Cost: Render Free sleeps after 15 minutes without traffic and waking takes about one minute (Render's own figure; users report 30 s to 2.5 min), so the first call of the day is slow. ADR 0011 and `docs/deploy-render.md` are updated. Nothing is created on Render or Neon yet.
+
+## CHAIRMAN may list teams in Mina lag (#240)
+
+Decision (proposed, to be confirmed by Marcel in #240): `GET /api/my/teams` gives ADMIN and CHAIRMAN every team and COACH only the teams in `team_coaches`. PLAYER and PARENT stay 403. This follows ADR 0006 (Ordförande sees every Lag) and replaces the earlier contract gap noted above. The app still sends club-wide roles to `GET /teams` on its team-picker screens, which is not wrong, only no longer needed.
