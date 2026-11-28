@@ -1,6 +1,5 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { listMyMatches, listMyTrainings } from '../api/my';
@@ -18,7 +17,8 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useRefresh,
+  useScreenData,
+  useScreenDataOnMount,
   WeekLabel,
 } from '../components/ui';
 import {
@@ -69,8 +69,6 @@ export default function ScheduleScreen({ navigation }: Props) {
   const isParent = session?.roleName === 'PARENT';
   const childId = picker.child?.id;
 
-  const [data, setData] = useState<HomeData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   // "Visa fler" counts per child, so a new child starts at one week again.
   const [more, setMore] = useState<{ childId: number | undefined; weeks: number }>({
     childId: undefined,
@@ -80,45 +78,29 @@ export default function ScheduleScreen({ navigation }: Props) {
 
   const noChild = isParent && !picker.loading && childId == null;
 
-  const load = useCallback(
-    (isActive: () => boolean = () => true) => {
-      if (picker.loading || noChild) {
-        return Promise.resolve();
-      }
-      // The requests load together with the schedule, so the page knows which
-      // activities already have one. A parent gets only the selected child's.
-      return Promise.all([
+  /** null while the picker loads or there is no child to ask about. */
+  const load = useMemo(() => {
+    if (picker.loading || noChild) {
+      return null;
+    }
+    // The requests load together with the schedule, so the page knows which
+    // activities already have one. A parent gets only the selected child's.
+    return async (): Promise<HomeData> => {
+      const [trainings, matches, requests] = await Promise.all([
         listMyTrainings(childId, 'upcoming'),
         listMyMatches(childId, 'upcoming'),
         listMyLeaveRequests(childId),
-      ])
-        .then(([trainings, matches, requests]) => {
-          if (!isActive()) return;
-          setData({
-            activities: [...trainings.map(fromMyTraining), ...matches.map(fromMyMatch)],
-            requests: new Map(requests.map((r) => [requestKey(r), r])),
-            now: new Date(),
-          });
-          setError(null);
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        });
-    },
-    [picker.loading, noChild, childId],
-  );
+      ]);
+      return {
+        activities: [...trainings.map(fromMyTraining), ...matches.map(fromMyMatch)],
+        requests: new Map(requests.map((r) => [requestKey(r), r])),
+        now: new Date(),
+      };
+    };
+  }, [picker.loading, noChild, childId]);
 
   // Reload on focus, so a request sent from "Begär ledigt" shows its status at once.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void load(() => active);
-      return () => {
-        active = false;
-      };
-    }, [load]),
-  );
-  const refresh = useRefresh(load);
+  const { data, error, refresh } = useScreenData(load);
 
   const shownError = picker.error ?? error;
   const loaded = noChild || data != null;
@@ -193,46 +175,30 @@ export function MyActivityList({ title, when, onBack }: ListProps) {
   const isParent = session?.roleName === 'PARENT';
   const childId = picker.child?.id;
 
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   // A parent without children has nothing to ask for (the API would answer an empty list).
   const noChild = isParent && !picker.loading && childId == null;
 
-  /**
-   * `isActive` lets the effect ignore an answer for a child that is no longer chosen.
-   * Written with .then (not async/await) so the lint rule can see that setState runs later.
-   */
-  const load = useCallback(
-    (isActive: () => boolean = () => true) => {
-      if (picker.loading || noChild) {
-        return Promise.resolve();
-      }
-      return Promise.all([listMyTrainings(childId, when), listMyMatches(childId, when)])
-        .then(([trainings, matches]) => {
-          if (!isActive()) return;
-          setData({
-            activities: [...trainings.map(fromMyTraining), ...matches.map(fromMyMatch)],
-            now: Date.now(),
-          });
-          setError(null);
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        });
-    },
-    [picker.loading, noChild, childId, when],
-  );
-
-  useEffect(() => {
-    let active = true;
-    void load(() => active);
-    return () => {
-      active = false;
+  /** null while the picker loads or there is no child to ask about. */
+  const load = useMemo(() => {
+    if (picker.loading || noChild) {
+      return null;
+    }
+    return async (): Promise<Data> => {
+      const [trainings, matches] = await Promise.all([
+        listMyTrainings(childId, when),
+        listMyMatches(childId, when),
+      ]);
+      return {
+        activities: [...trainings.map(fromMyTraining), ...matches.map(fromMyMatch)],
+        now: Date.now(),
+      };
     };
-  }, [load]);
+  }, [picker.loading, noChild, childId, when]);
+
+  // An answer for a child that is no longer chosen is ignored.
   // Pulling the list down runs the same load again.
-  const refresh = useRefresh(load);
+  const { data, error, refresh } = useScreenDataOnMount(load);
 
   const shownError = picker.error ?? error;
   const groups = data && !noChild ? groupByWeek(data.activities, when === 'past') : [];

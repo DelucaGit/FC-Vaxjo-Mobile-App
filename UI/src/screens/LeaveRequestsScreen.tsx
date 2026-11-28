@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   approveLeaveRequest,
   denyLeaveRequest,
@@ -12,6 +11,7 @@ import { LeaveAction } from '../components/home';
 import {
   Button,
   Empty,
+  errorMessage,
   Field,
   List,
   Row,
@@ -19,15 +19,16 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useRefresh,
+  useScreenData,
   useToast,
 } from '../components/ui';
 import { activityDateLabel } from '../lib/dates';
 import { LEAVE_REASONS } from '../lib/leave/leaveLabels';
 import { colors, radii, shadows, spacing, type } from '../theme';
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'Något gick fel';
+/** Only the requests that still wait for an answer. */
+function loadPending(): Promise<LeaveRequest[]> {
+  return listLeaveRequests({ status: 'PENDING' });
 }
 
 /** "Orsak: Sjuk", or the own text for Annat: "Orsak: Annat – Kalas hos mormor". */
@@ -56,39 +57,13 @@ function firstName(request: LeaveRequest): string {
  */
 export default function LeaveRequestsScreen() {
   const toast = useToast();
-  const [requests, setRequests] = useState<LeaveRequest[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Reload on focus, so a request sent meanwhile shows up when the page is opened again.
+  const { data: requests, error, refresh, setData: setRequests } = useScreenData(loadPending);
   const [actionError, setActionError] = useState<string | null>(null);
   /** The request being answered, so its buttons cannot be pressed twice. */
   const [busyId, setBusyId] = useState<number | null>(null);
   const [toDeny, setToDeny] = useState<LeaveRequest | null>(null);
   const [note, setNote] = useState('');
-
-  const load = useCallback(
-    (isActive: () => boolean = () => true) =>
-      listLeaveRequests({ status: 'PENDING' })
-        .then((list) => {
-          if (!isActive()) return;
-          setRequests(list);
-          setError(null);
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setError(messageOf(e));
-        }),
-    [],
-  );
-
-  // Reload on focus, so a request sent meanwhile shows up when the page is opened again.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void load(() => active);
-      return () => {
-        active = false;
-      };
-    }, [load]),
-  );
-  const refresh = useRefresh(load);
 
   /** Sends one answer. On success the request leaves the list; on error the server's message shows. */
   const answer = async (request: LeaveRequest, send: () => Promise<unknown>, done: string) => {
@@ -99,7 +74,7 @@ export default function LeaveRequestsScreen() {
       setRequests((list) => list?.filter((r) => r.id !== request.id) ?? null);
       toast.show(done);
     } catch (e) {
-      setActionError(messageOf(e));
+      setActionError(errorMessage(e));
     } finally {
       setBusyId(null);
     }
