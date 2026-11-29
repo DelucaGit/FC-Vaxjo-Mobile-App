@@ -8,6 +8,8 @@
  * hour or the next day.
  */
 
+import { clockLabel, parseClock, type Clock } from '../dates';
+
 export const MINUTE_STEP = 5;
 
 /** 0–23 */
@@ -18,28 +20,13 @@ export const MINUTES: readonly number[] = Array.from({ length: 60 / MINUTE_STEP 
 
 export const END_BEFORE_START_MESSAGE = 'Sluttiden måste vara efter starttiden';
 
-type Clock = { hour: number; minute: number };
-
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
 function parse(text: string): Clock | null {
-  const m = /^(\d{1,2}):(\d{1,2})$/.exec(text);
-  if (!m) {
-    return null;
-  }
-  const hour = Number(m[1]);
-  const minute = Number(m[2]);
-  if (hour > 23 || minute > 59) {
-    return null;
-  }
-  return { hour, minute };
+  return parseClock(text, true);
 }
 
 function format(hour: number, minute: number): string {
   const snapped = Math.floor(minute / MINUTE_STEP) * MINUTE_STEP;
-  return `${pad(hour)}:${pad(snapped)}`;
+  return clockLabel(hour, snapped);
 }
 
 /** "10:03" -> "10:00". Text that is not a time gives null. */

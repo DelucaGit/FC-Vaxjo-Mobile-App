@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { listMyCoaches, type MyCoach } from '../api/my';
 import { getUserById } from '../api/users';
@@ -14,7 +14,7 @@ import {
   SectionLabel,
   SkeletonList,
   TelLink,
-  useRefresh,
+  useScreenDataOnMount,
 } from '../components/ui';
 import { colors, spacing, type } from '../theme';
 
@@ -31,21 +31,15 @@ export default function CoachesScreen() {
   const userId = session?.userId;
   const child = picker.child;
 
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // A parent without children has no team to ask about.
   const noChild = isParent && !picker.loading && child == null;
 
-  /**
-   * `isActive` lets the effect ignore an answer for a child that is no longer chosen.
-   * Written with .then (not async/await) so the lint rule can see that setState runs later.
-   */
-  const load = useCallback(
-    (isActive: () => boolean = () => true) => {
-      if (picker.loading || noChild) {
-        return Promise.resolve();
-      }
+  /** null while the picker is still loading, or when there is no child to ask about. */
+  const load = useMemo(() => {
+    if (picker.loading || noChild) {
+      return null;
+    }
+    return async (): Promise<Data> => {
       // /api/my/coaches has no team name. A parent has it on the child; a player
       // reads it from their own user (GET /api/users/{own id} is allowed).
       const teamName: Promise<string | null> = isParent
@@ -56,28 +50,14 @@ export default function CoachesScreen() {
               .then((me) => me.teamName)
               .catch(() => null)
           : Promise.resolve(null);
-      return Promise.all([teamName, listMyCoaches(child?.id)])
-        .then(([name, coaches]) => {
-          if (!isActive()) return;
-          setData({ teamName: name, coaches });
-          setError(null);
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        });
-    },
-    [picker.loading, noChild, isParent, child, userId],
-  );
-
-  useEffect(() => {
-    let active = true;
-    void load(() => active);
-    return () => {
-      active = false;
+      const [name, coaches] = await Promise.all([teamName, listMyCoaches(child?.id)]);
+      return { teamName: name, coaches };
     };
-  }, [load]);
+  }, [picker.loading, noChild, isParent, child, userId]);
+
+  // Loads again when the chosen child changes; an answer for an earlier child is ignored.
   // Pulling the list down runs the same load again.
-  const refresh = useRefresh(load);
+  const { data, error, refresh } = useScreenDataOnMount(load);
 
   const shownError = picker.error ?? error;
   const coaches = noChild ? [] : data?.coaches;

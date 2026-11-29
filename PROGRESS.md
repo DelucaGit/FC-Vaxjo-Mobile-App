@@ -865,3 +865,19 @@ Open: which header Render uses for the client IP is not verified (the docs page 
 Decision (Marcel): we keep Neon Free as the database and run Render on `plan: free` in `render.yaml` until the app launches. Before launch the plan is changed to `starter` (always on, about 7 USD/month). Supabase was considered and dropped: its free project pauses after about a week without database activity and has to be resumed by hand, while Neon wakes by itself in under a second.
 
 Why: no cost while only the developer tests. Cost: Render Free sleeps after 15 minutes without traffic and waking takes about one minute (Render's own figure; users report 30 s to 2.5 min), so the first call of the day is slow. ADR 0011 and `docs/deploy-render.md` are updated. Nothing is created on Render or Neon yet.
+
+## CHAIRMAN may list teams in Mina lag (#240)
+
+Decision (confirmed by Marcel in #240, 2026-11-29): `GET /api/my/teams` gives ADMIN and CHAIRMAN every team and COACH only the teams in `team_coaches`. PLAYER and PARENT stay 403. This follows ADR 0006 (Ordförande sees every Lag) and replaces the earlier contract gap noted above. The app still sends club-wide roles to `GET /teams` on its team-picker screens, which is not wrong, only no longer needed.
+
+## Person scope for a Förälder (#244)
+
+Decision (confirmed by Marcel in #244, 2026-11-29): (1) a Förälder who leaves out `childId` gets 400 on the schedule (`/my/trainings`, `/my/matches`) and on `/my/coaches`, as before. (2) `GET /my/leave-requests` follows the same rule: 400 "childId is required for parents" instead of listing every own child. (3) A `childId` that is not the Förälder's own child, or does not exist, is 403 "That child is not linked to you" everywhere (the schedule and `/my/coaches` used to answer 404 for an unknown id).
+
+The rule lives in one place, `CallerAccess.childToActFor`; the services no longer decide it. The app needs no change: it already sends `childId` for a Förälder. A Förälder with no children and no `childId` still gets an empty schedule.
+
+## Club time zone is Stockholm, sent as an offset (#250, #253)
+
+Decision (Marcel in #250): the club's time zone is Europe/Stockholm. Implemented in #253: every time the API sends in a response carries Sweden's UTC offset at that moment, for example `2026-03-30T17:30:00+02:00` in summer and `2026-11-06T18:00:00+01:00` in winter. The wall-clock part is unchanged, so dates and times on screen stay the same. Requests still send wall-clock time without an offset; a time with an offset is also accepted and turned into Swedish time. One Jackson component (`config/ClubTimeJson`, using `ClubTime`) does this for every `LocalDateTime`. In the app, `startInstant` in `lib/dates.ts` reads the moment from the offset, so a phone in another time zone gets the right "has it started" and "attendance open". Labels keep showing the wall clock as written.
+
+Why: Hermes cannot be trusted to convert time zones on iOS, while Java has complete, up-to-date zone rules, so the server says which moment it means.

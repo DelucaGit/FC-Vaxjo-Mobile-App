@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,7 +16,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -53,22 +51,30 @@ class MatchServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    /** The Närvaro rules are tested in AttendanceRosterTest. Here it does nothing. */
     @Mock
-    private MatchAttendanceRoster roster;
+    private AttendanceRoster attendance;
 
     /** The past-start rule is tested over HTTP (ActivityStartInPastTest). */
     @Mock
     private ActivityStartRule startRule;
 
-    @InjectMocks
     private MatchService matchService;
 
     @BeforeEach
     void setCoachAuth() {
+        // A real CallerAccess over the mocked team_coaches table (issue #242).
+        matchService = new MatchService(
+                matchRepository,
+                teamService,
+                new CallerAccess(teamCoachRepository),
+                attendanceRepository,
+                userRepository,
+                attendance,
+                null,
+                startRule,
+                null);
         setAuth(5L, "COACH");
-        // Auto-freeze is tested in MatchAttendanceFreezeTest. Here it just hands the match back.
-        lenient().when(roster.freezeIfDue(any(Match.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @AfterEach

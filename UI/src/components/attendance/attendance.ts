@@ -1,13 +1,5 @@
-import { getMatch, listMatchAttendance, lockMatchAttendance, markMatchAttendance } from '../../api/matches';
-import {
-  getTraining,
-  listTrainingAttendance,
-  lockTrainingAttendance,
-  markTrainingAttendance,
-  type AttendanceRow,
-  type AttendanceStatus,
-} from '../../api/trainings';
-import { trainingTypeName } from '../../api/trainingTypes';
+import type { AttendanceRow, AttendanceStatus } from '../../api/trainings';
+import { activityAdapter } from '../../lib/activities/activityAdapter';
 import type { ActivityKind } from '../../navigation/types';
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -68,8 +60,8 @@ export type ActivityHeader = {
 };
 
 /**
- * The same calls exist for training and match, with different URLs.
- * This picks the right set once, so the screen never has to ask "training or match?".
+ * The attendance screen's calls for one activity, built on its kind's activity adapter,
+ * so the screen never has to ask "training or match?".
  */
 export type AttendanceApi = {
   loadHeader: () => Promise<ActivityHeader>;
@@ -80,29 +72,14 @@ export type AttendanceApi = {
 };
 
 export function attendanceApi(kind: ActivityKind, id: number): AttendanceApi {
-  if (kind === 'training') {
-    return {
-      loadHeader: async () => {
-        const t = await getTraining(id);
-        return { start: t.startsAt, end: t.endsAt, title: trainingTypeName(t.type), lockedAt: t.attendanceLockedAt };
-      },
-      list: () => listTrainingAttendance(id),
-      mark: (playerId, status) => markTrainingAttendance(id, playerId, status),
-      lock: async () => (await lockTrainingAttendance(id)).attendanceLockedAt,
-    };
-  }
+  const adapter = activityAdapter(kind);
   return {
     loadHeader: async () => {
-      const m = await getMatch(id);
-      return {
-        start: m.kickoffAt,
-        end: m.endsAt ?? null,
-        title: `Match mot ${m.opponent}`,
-        lockedAt: m.attendanceLockedAt,
-      };
+      const a = await adapter.load(id);
+      return { start: a.startsAt, end: a.endsAt, title: a.title, lockedAt: a.attendanceLockedAt };
     },
-    list: () => listMatchAttendance(id),
-    mark: (playerId, status) => markMatchAttendance(id, playerId, status),
-    lock: async () => (await lockMatchAttendance(id)).attendanceLockedAt,
+    list: () => adapter.listAttendance(id),
+    mark: (playerId, status) => adapter.markAttendance(id, playerId, status),
+    lock: () => adapter.lockAttendance(id),
   };
 }

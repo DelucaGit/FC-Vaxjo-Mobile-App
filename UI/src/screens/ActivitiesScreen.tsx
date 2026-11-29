@@ -7,10 +7,10 @@ import type {
 } from '@react-navigation/native-stack';
 import { ChevronRight, Mail } from 'lucide-react-native';
 import { listLeaveRequests } from '../api/leaveRequests';
-import { listMatchAttendance, listMatches } from '../api/matches';
+import { listMatches } from '../api/matches';
 import type { ActivityWhen } from '../api/request';
 import { listMyTeams, listTeams, type Team } from '../api/teams';
-import { listTrainingAttendance, listTrainings } from '../api/trainings';
+import { listTrainings } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
 import { isClubWide } from '../auth/permissions';
 import {
@@ -26,38 +26,46 @@ import {
   Segmented,
   SkeletonList,
   useRefresh,
+  useScreenData,
   WeekLabel,
 } from '../components/ui';
 import {
-  cancelledLabel,
   countAttendance,
-  fromMatch,
-  fromTraining,
-  groupByWeek,
-  homeFromTeamMatch,
-  homeFromTeamTraining,
   isPartlyMarked,
   needsAttendanceCount,
   unmarkedLabel,
-  type ActivityItem,
   type AttendanceCount,
-} from '../components/activities/activityItems';
+} from '../components/activities/attendanceCount';
 import { ErrorText } from '../components/activities/TrainingForm';
-import { HomeTimelineView, type HomeActivity } from '../components/home';
+import { HomeTimelineView } from '../components/home';
+import {
+  cancelledLabel,
+  fromMatch,
+  fromTraining,
+  groupByWeek,
+  placeLabel,
+  type Aktivitet,
+} from '../lib/activities/aktivitet';
+import { activityAdapter } from '../lib/activities/activityAdapter';
 import { homeTimeline } from '../lib/activities/homeTimeline';
-import type { ActivityKind, AppStackParamList } from '../navigation/types';
+import type { AppStackParamList } from '../navigation/types';
 import { colors, fonts, radii, sizes, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Activities'>;
 
+/** The banner is extra information: if the call fails the page works without it. */
+function loadPendingLeave(): Promise<number> {
+  return listLeaveRequests({ status: 'PENDING' }).then((list) => list.length);
+}
+
 /** Key for the attendance counts: a training and a match may share an id. */
-const countKey = (item: ActivityItem) => `${item.kind}-${item.id}`;
+const countKey = (item: Aktivitet) => `${item.kind}-${item.id}`;
 
 /** Which teams the start page shows: all the user's teams, or one picked team. */
 type TeamChoice = 'all' | number;
 
-/** One card on the start page, with what a tap and the team filter need. */
-type HomeEntry = { teamId: number; kind: ActivityKind; id: number; activity: HomeActivity };
+/** One card on the start page, with the team the filter needs. */
+type HomeEntry = { teamId: number; activity: Aktivitet };
 
 /** The upcoming activities of the user's teams, and when they arrived. */
 type HomeData = { entries: HomeEntry[]; now: Date };
@@ -72,12 +80,7 @@ type HomeData = { entries: HomeEntry[]; now: Date };
 export default function ActivitiesScreen({ navigation }: Props) {
   const { session } = useAuth();
   const role = session?.roleName;
-  const [teams, setTeams] = useState<Team[] | null>(null);
   const [choice, setChoice] = useState<TeamChoice>('all');
-  const [data, setData] = useState<HomeData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** How many leave requests wait for an answer. null until known (or when the call fails). */
-  const [pendingLeave, setPendingLeave] = useState<number | null>(null);
   // "Visa fler" counts per team choice, so a new choice starts at one week again.
   const [more, setMore] = useState<{ choice: TeamChoice; weeks: number }>({
     choice: 'all',
@@ -87,78 +90,43 @@ export default function ActivitiesScreen({ navigation }: Props) {
 
   // Teams: a coach only sees their own. /my/teams answers 403 for CHAIRMAN, so club-wide roles
   // use /teams. Then the upcoming trainings and matches of every team, all at once.
-  // Written with .then (not async/await) so the lint rule can see that setState runs later.
-  const loadActivities = useCallback(
-    (isActive: () => boolean = () => true) =>
-      (isClubWide(role) ? listTeams() : listMyTeams())
-        .then((list) =>
-          Promise.all(
-            list.map((team) =>
-              Promise.all([listTrainings(team.id, 'upcoming'), listMatches(team.id, 'upcoming')]).then(
-                ([trainings, matches]): HomeEntry[] => [
-                  ...trainings.map((t) => ({
-                    teamId: team.id,
-                    kind: 'training' as const,
-                    id: t.id,
-                    activity: homeFromTeamTraining(t),
-                  })),
-                  ...matches.map((m) => ({
-                    teamId: team.id,
-                    kind: 'match' as const,
-                    id: m.id,
-                    activity: homeFromTeamMatch(m),
-                  })),
-                ],
-              ),
-            ),
-          ).then((perTeam) => {
-            if (!isActive()) return;
-            setTeams(list);
-            setData({ entries: perTeam.flat(), now: new Date() });
-            setError(null);
-          }),
-        )
-        .catch((e: unknown) => {
-          if (isActive()) setError(e instanceof Error ? e.message : 'Något gick fel');
-        }),
-    [role],
-  );
+  const loadActivities = useCallback(async () => {
+    const list = await (isClubWide(role) ? listTeams() : listMyTeams());
+    const perTeam = await Promise.all(
+      list.map(async (team): Promise<HomeEntry[]> => {
+        const [trainings, matches] = await Promise.all([
+          listTrainings(team.id, 'upcoming'),
+          listMatches(team.id, 'upcoming'),
+        ]);
+        return [
+          ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
+          ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
+        ];
+      }),
+    );
+    return { teams: list, home: { entries: perTeam.flat(), now: new Date() } };
+  }, [role]);
 
-  // The banner is extra information: if the call fails the page works without it.
-  const loadPendingLeave = useCallback(
-    (isActive: () => boolean = () => true) =>
-      listLeaveRequests({ status: 'PENDING' })
-        .then((list) => {
-          if (isActive()) setPendingLeave(list.length);
-        })
-        .catch(() => {
-          if (isActive()) setPendingLeave(null);
-        }),
-    [],
-  );
+  // Both load every time the screen gets focus, so a new or changed activity shows up on the
+  // way back. Two hooks: the banner loads on its own, so its error never hides the list.
+  const activities = useScreenData(loadActivities);
+  const leave = useScreenData(loadPendingLeave);
 
-  const load = useCallback(
-    (isActive: () => boolean = () => true) =>
-      Promise.all([loadActivities(isActive), loadPendingLeave(isActive)]),
-    [loadActivities, loadPendingLeave],
-  );
+  const teams: Team[] | null = activities.data?.teams ?? null;
+  const data: HomeData | null = activities.data?.home ?? null;
+  const error = activities.error;
+  /** How many leave requests wait for an answer. null until known (or when the call fails). */
+  const pendingLeave = leave.error ? null : leave.data;
 
-  // Runs every time the screen gets focus, so a new or changed activity shows up on the way back.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void load(() => active);
-      return () => {
-        active = false;
-      };
-    }, [load]),
+  const reloadActivities = activities.reload;
+  const reloadLeave = leave.reload;
+  const refresh = useRefresh(
+    useCallback(() => Promise.all([reloadActivities(), reloadLeave()]), [reloadActivities, reloadLeave]),
   );
-  const refresh = useRefresh(load);
 
   const shown = data
     ? data.entries.filter((entry) => choice === 'all' || entry.teamId === choice)
     : [];
-  const byKey = new Map(shown.map((entry) => [entry.activity.key, entry]));
   const timeline = data
     ? homeTimeline(
         shown.map((entry) => entry.activity),
@@ -170,9 +138,8 @@ export default function ActivitiesScreen({ navigation }: Props) {
   // The create screens need one team: the only one, or the one picked.
   const createTeamId = teams?.length === 1 ? teams[0].id : choice === 'all' ? null : choice;
 
-  const open = (activity: HomeActivity) => {
-    const entry = byKey.get(activity.key);
-    if (entry) navigation.navigate('ActivityDetail', { kind: entry.kind, id: entry.id });
+  const open = (activity: Aktivitet) => {
+    navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id });
   };
 
   return (
@@ -264,7 +231,7 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
   const role = session?.roleName;
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [teamId, setTeamId] = useState<number | null>(null);
-  const [items, setItems] = useState<ActivityItem[] | null>(null);
+  const [items, setItems] = useState<Aktivitet[] | null>(null);
   const [counts, setCounts] = useState<Record<string, AttendanceCount>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -313,9 +280,7 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
             .filter((item) => needsAttendanceCount(item, now))
             .map(async (item) => {
               try {
-                const rows = await (item.kind === 'training'
-                  ? listTrainingAttendance(item.id)
-                  : listMatchAttendance(item.id));
+                const rows = await activityAdapter(item.kind).listAttendance(item.id);
                 return [countKey(item), countAttendance(rows)] as const;
               } catch {
                 // The status line is extra information; the list still works without it.
@@ -426,12 +391,13 @@ export function TeamActivityList({ title, when, navigation, canCreate = false, o
 }
 
 type RowProps = {
-  item: ActivityItem;
+  item: Aktivitet;
   count: AttendanceCount | undefined;
   onPress: () => void;
 };
 
 function ActivityRow({ item, count, onPress }: RowProps) {
+  const place = placeLabel(item);
   return (
     <Row
       onPress={onPress}
@@ -440,7 +406,7 @@ function ActivityRow({ item, count, onPress }: RowProps) {
     >
       <RowTitle style={item.cancelled ? styles.struck : undefined}>{item.title}</RowTitle>
       <DateText start={item.startsAt} end={item.endsAt} />
-      {item.place ? <RowMeta>{item.place}</RowMeta> : null}
+      {place ? <RowMeta>{place}</RowMeta> : null}
       {item.cancelled ? (
         <RowMeta style={styles.warning}>{cancelledLabel(item.cancelReason)}</RowMeta>
       ) : item.attendanceLockedAt ? (

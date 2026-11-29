@@ -45,8 +45,13 @@ info:
     - Övriga fel (felaktig JSON, fel typ på path/query-parameter, DB-constraint-fel) hanteras **inte** av
       `ApiExceptionHandler` och får Springs standardsvar (400/500); formatet är inte verifierat, se öppna frågor.
 
-    **Tid.** `startsAt`/`endsAt` är Java `LocalDateTime` utan tidszon, serialiserade som ISO-8601
-    (`2026-11-06T18:00:00`). Därför används inte `format: date-time` (RFC 3339 kräver offset).
+    **Tid.** Klubbens tidszon är Europe/Stockholm (#250). Alla tider (`startsAt`, `endsAt`, `kickoffAt`,
+    `attendanceLockedAt`, `createdAt` m.fl.) är klubbens väggklocka. I svar skickas de med Sveriges
+    UTC-offset för just det ögonblicket (#253): `2026-11-06T18:00:00+01:00` på vintern,
+    `2026-03-30T17:30:00+02:00` på sommaren. Klockslaget i texten är alltså samma som förut.
+    I anrop räcker väggklocka utan offset (`2026-11-06T18:00:00`), som förut. En tid med offset
+    (t.ex. en som appen fått i ett svar) godtas också och räknas om till svensk tid.
+    Därför används inte `format: date-time` (RFC 3339 kräver offset i anrop).
 servers:
   - url: http://localhost:8080
     description: Lokal utveckling (V1). Produktion (Railway) finns ännu inte.
@@ -1399,7 +1404,7 @@ paths:
       summary: Mina (eller mina barns) ledighetsbegäranden
       description: |
         - PLAYER: egna begäranden. `childId` får inte skickas (403).
-        - PARENT: utan `childId` alla egna (aktiva) barns begäranden; med `childId` bara det barnet, som måste vara eget (403 annars).
+        - PARENT: `childId` krävs (400 "Välj vilket barn det gäller."); barnet måste vara förälderns eget, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn.", även för ett id som inte finns). Samma regel som schemat (#244).
         Senast skapade först. Orsaken visas bara för spelaren och spelarens förälder.
       x-roles: [PLAYER, PARENT]
       x-scope: PLAYER endast sig själv; PARENT endast egna (länkade, aktiva) barn.
@@ -1408,7 +1413,7 @@ paths:
         - name: childId
           in: query
           required: false
-          description: Barnets användar-id (valfritt för PARENT, förbjudet för PLAYER).
+          description: Barnets användar-id (krävs för PARENT, förbjudet för PLAYER).
           schema: { type: integer, format: int64 }
       responses:
         '200':
@@ -1418,6 +1423,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/LeaveRequestResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -1620,8 +1626,8 @@ paths:
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
         - PLAYER: eget lags matcher. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Förälder utan barn får tom lista.
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Svaret har motståndare, tid, plats, hemma/borta och resultat. Ingen e-post, ingen telefon, inget `createdByUserId`.
       x-roles: [PLAYER, PARENT]
       x-scope: PARENT endast egna (länkade, aktiva) barn; PLAYER endast sig själv.
@@ -1654,8 +1660,8 @@ paths:
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
         - PLAYER: aktiva tränare (`team_coaches`) i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Okänt id ger 404 "Player not found".
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Ett id som inte finns ger samma 403 (#244).
           Förälder utan barn får tom lista.
         Svaret har bara id, namn, e-post och telefon, så att familjen kan nå tränaren (ADR 0009).
         Inaktiva tränare och tränare i andra lag är aldrig med. `GET /api/teams/{id}/coaches` är oförändrad (PLAYER och PARENT får 403).
@@ -1686,8 +1692,8 @@ paths:
       tags: [MySchedule]
       operationId: listMyTeams
       summary: Mina lag
-      description: COACH får lagen i `team_coaches`; ADMIN får alla lag.
-      x-roles: [COACH, ADMIN]
+      description: COACH får lagen i `team_coaches`; ADMIN och CHAIRMAN får alla lag.
+      x-roles: [COACH, CHAIRMAN, ADMIN]
       x-source: MyScheduleController.listMyTeams
       responses:
         '200':
@@ -1726,12 +1732,12 @@ paths:
       summary: Mitt (eller mitt barns) träningsschema med närvarostatus
       description: |
         - PLAYER: eget lags träningar + egen status. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Förälder utan barn får tom lista.
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Samma frysregler som personalens närvarolista: en träning som har passerat `endsAt` + 6 timmar fryses
         först. `status` är spelarens sparade status, eller null om spelaren inte är markerad eller inte finns
         på den frysta listan.
-        Fel: "User not found", "Player not found" (404).
+        Fel: "User not found" (404). Ett barn-id som inte finns eller inte är förälderns ger 403 (#244).
       x-roles: [PLAYER, PARENT]
       x-scope: PARENT endast egna (länkade, aktiva) barn; PLAYER endast sig själv.
       x-source: MyScheduleController.listTrainings → MyScheduleService.listMyTrainings
@@ -2007,9 +2013,12 @@ components:
       x-pii: true
     LocalDateTime:
       type: string
-      description: Lokal tid utan tidszon (Java `LocalDateTime`), ISO-8601.
-      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
-      examples: ['2026-11-06T18:00:00']
+      description: >-
+        Klubbens väggklocka i Europe/Stockholm (Java `LocalDateTime`), ISO-8601 (#253).
+        I svar alltid med Sveriges offset: `+01:00` på vintern, `+02:00` på sommaren.
+        I anrop är offset valfri; utan offset läses tiden som svensk tid, med offset räknas den om till svensk tid.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$'
+      examples: ['2026-11-06T18:00:00+01:00', '2026-03-30T17:30:00+02:00', '2026-11-06T18:00:00']
 
     ErrorResponse:
       type: object
@@ -2550,7 +2559,6 @@ components:
 x-open-questions:
   - Felformat för fel som inte går via ApiExceptionHandler (felaktig JSON, typfel i path/query, saknad query-parameter, DB-constraint, 500). Spring Boot 4:s standardsvar och om /error-dispatch kräver autentisering i SecurityConfig är inte verifierat.
   - "POST /api/users/search tar exakt ett av name, playerNumber och phone i JSON-kroppen (F1). GET /api/users/search är 405."
-  - Vilken tidszon gäller för startsAt/endsAt (LocalDateTime utan offset)? Förmodligen Europe/Stockholm, men det står ingenstans.
   - Unikhet för playerNumber kontrolleras före insert (F10). ADMIN och CHAIRMAN får 400 "Shirt number already in use". En tränare får "Could not create the user". En DataIntegrityViolation som ändå slinker igenom ger 400 "Could not save the user", utan SQL.
   - "GET /api/users/{id} för en inaktiv användare: ADMIN och CHAIRMAN får 404 \"User not found\" (S1-13). PLAYER, PARENT och COACH får 403, samma som för ett saknat id (F3). Återaktivering är en senare endpoint."
   - "Publika GET under /api/public: lag, kommande matcher och historik. Ingen spelardata, ingen trupp (ADR 0007). Träningsschema och tränarkontakt är kvar som planerade. Rate limit (429) och CORS för fcvaxjo.se är inte byggda. Team har inget aktivt-fält."

@@ -20,14 +20,17 @@ public class PublicClubService {
     private final TeamRepository teamRepository;
     private final TeamService teamService;
     private final MatchRepository matchRepository;
+    private final ClubTime clubTime;
 
     public PublicClubService(
             TeamRepository teamRepository,
             TeamService teamService,
-            MatchRepository matchRepository) {
+            MatchRepository matchRepository,
+            ClubTime clubTime) {
         this.teamRepository = teamRepository;
         this.teamService = teamService;
         this.matchRepository = matchRepository;
+        this.clubTime = clubTime;
     }
 
     /**
@@ -37,10 +40,10 @@ public class PublicClubService {
         return teamRepository.findAll();
     }
 
-    /** Kickoff now or later. Earliest first. A teamId that is missing is 404. */
+    /** Kickoff now or later (club time, from the Clock). Earliest first. A teamId that is missing is 404. */
     public List<Match> upcomingMatches(Long teamId) {
         requireTeamIfAsked(teamId);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = clubTime.now();
         if (teamId == null) {
             return matchRepository.findByKickoffAtGreaterThanEqualOrderByKickoffAtAsc(now);
         }
@@ -53,7 +56,7 @@ public class PublicClubService {
      */
     public List<Match> matchHistory(Long teamId) {
         requireTeamIfAsked(teamId);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = clubTime.now();
         if (teamId == null) {
             return matchRepository.findByKickoffAtBeforeOrderByKickoffAtDesc(now);
         }

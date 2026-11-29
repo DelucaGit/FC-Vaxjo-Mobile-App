@@ -1,8 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,18 +35,21 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginAttemptLimiter loginLimiter;
+    private final CallerAccess callerAccess;
 
     public AuthService(
             UserRepository userRepository,
             UserService userService,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            LoginAttemptLimiter loginLimiter) {
+            LoginAttemptLimiter loginLimiter,
+            CallerAccess callerAccess) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginLimiter = loginLimiter;
+        this.callerAccess = callerAccess;
     }
 
     /**
@@ -89,7 +89,7 @@ public class AuthService {
             throw new BadRequestException("New password must be at least 8 characters");
         }
 
-        Long userId = currentUserId();
+        Long userId = callerAccess.current().userId();
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
@@ -117,7 +117,7 @@ public class AuthService {
      * Requires a still-valid Bearer token.
      */
     public LoginResponse refresh() {
-        Long userId = currentUserId();
+        Long userId = callerAccess.current().userId();
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
@@ -170,17 +170,5 @@ public class AuthService {
         return user != null
                 && user.getPasswordHash() != null
                 && !user.getPasswordHash().isBlank();
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getPrincipal() == null) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        Object principal = auth.getPrincipal();
-        if (principal instanceof Long id) {
-            return id;
-        }
-        throw new AccessDeniedException("Not logged in");
     }
 }

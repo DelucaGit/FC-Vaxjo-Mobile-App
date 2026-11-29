@@ -1,9 +1,6 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listTeamCoaches, listTeamPlayers, listTeams, type Team } from '../api/teams';
 import { ErrorText } from '../components/teams/ErrorText';
-import { errorMessage } from '../components/teams/errors';
 import {
   Button,
   Empty,
@@ -13,7 +10,7 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useRefresh,
+  useScreenData,
 } from '../components/ui';
 import type { AppStackParamList } from '../navigation/types';
 
@@ -50,25 +47,8 @@ function teamMeta(team: TeamSummary): string {
 
 /** Lag (Ordförande, Admin; spec section 7): every team in the club. */
 export default function TeamsScreen({ navigation }: Props) {
-  const [teams, setTeams] = useState<TeamSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setTeams(await loadSummaries());
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }, []);
-
   // Runs every time the screen gets focus, and again when the list is pulled down.
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-  const refresh = useRefresh(load);
+  const { data: teams, error, refresh } = useScreenData(loadSummaries);
 
   return (
     <Screen

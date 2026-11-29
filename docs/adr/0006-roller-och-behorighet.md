@@ -108,3 +108,8 @@ S1-11 hade ingen URL för att byta titel eller tid. Den finns nu.
 ## Genomförande (F6, beslut c)
 - En spelare ser inget av `parentName`, `parentEmail` och `parentMobilePhoneNumber`. Det gäller den egna raden och varje svar spelaren kan läsa. Kontrollen sitter på anroparens roll.
 - Tränaren i laget, ADMIN och CHAIRMAN ser fälten när föräldern är aktiv.
+
+## Genomförande (#242, Caller access)
+- Lagkontrollen för träningar och matcher ligger nu i en modul, `CallerAccess` i `service/`. Den svarar på vem som anropar (`current()`) och om anroparen får hantera ett lag (`canManageTeam`). ADMIN och CHAIRMAN får alla lag. COACH bara lag i `team_coaches`.
+- `ClubRole.canManageAllTrainings()` och `canManageAllMatches()` är ersatta av en metod, `canManageEveryTeam()`. Beslutet från sprint 2 att hålla dem isär är därmed ändrat: samma regel gäller båda. Behöver matcher en egen regel senare läggs den i `CallerAccess`.
+- Ingen ändring av statuskoder eller texter. Varje service behåller sin egen 403-text.

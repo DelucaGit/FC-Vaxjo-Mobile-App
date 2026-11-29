@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Lock } from 'lucide-react-native';
@@ -20,7 +20,7 @@ import {
   List,
   Screen,
   SkeletonList,
-  useRefresh,
+  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
 import {
@@ -33,9 +33,15 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Attendance'>;
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'Något gick fel';
-}
+type Loaded = {
+  header: ActivityHeader;
+  rows: AttendanceRow[];
+  /**
+   * Issue #124: marking opens 30 min before start. The API has the same rule and decides.
+   * Checked once when the screen loads; reopening the screen checks again.
+   */
+  windowOpen: boolean;
+};
 
 /**
  * Närvaro (spec section 7). Every player starts as Närvarande; the coach taps those who
@@ -46,47 +52,25 @@ export default function AttendanceScreen({ navigation, route }: Props) {
   const { kind, id } = route.params;
   const api = useMemo(() => attendanceApi(kind, id), [kind, id]);
 
-  const [header, setHeader] = useState<ActivityHeader | null>(null);
-  const [rows, setRows] = useState<AttendanceRow[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  /**
-   * Issue #124: marking opens 30 min before start. The API has the same rule and decides.
-   * Checked once when the screen loads; reopening the screen checks again.
-   */
-  const [windowOpen, setWindowOpen] = useState(true);
 
-  /** `isActive` lets the effect ignore an answer that comes after the screen is gone. */
-  // Written with .then (not async/await) so the lint rule can see that setState runs later, not inside the effect.
-  const load = useCallback(
-    (isActive: () => boolean = () => true) =>
-      Promise.all([api.loadHeader(), api.list()])
-        .then(([loadedHeader, loadedRows]) => {
-          if (isActive()) {
-            setHeader(loadedHeader);
-            // Open list: unmarked players are shown (and later saved) as Närvarande.
-            setRows(loadedHeader.lockedAt == null ? withDefaultPresent(loadedRows) : loadedRows);
-            setWindowOpen(isAttendanceOpen(loadedHeader.start));
-            setLoadError(null);
-          }
-        })
-        .catch((e: unknown) => {
-          if (isActive()) setLoadError(messageOf(e));
-        }),
-    [api],
-  );
-
-  useEffect(() => {
-    let active = true;
-    void load(() => active);
-    return () => {
-      active = false;
+  const load = useCallback(async (): Promise<Loaded> => {
+    const [header, loadedRows] = await Promise.all([api.loadHeader(), api.list()]);
+    return {
+      header,
+      // Open list: unmarked players are shown (and later saved) as Närvarande.
+      rows: header.lockedAt == null ? withDefaultPresent(loadedRows) : loadedRows,
+      windowOpen: isAttendanceOpen(header.start),
     };
-  }, [load]);
+  }, [api]);
+
   // Pulling down loads the list again, e.g. to see marks another coach just made.
-  const refresh = useRefresh(load);
+  const { data, error: loadError, refresh, setData } = useScreenDataOnMount(load);
+  const header = data?.header ?? null;
+  const rows = data?.rows ?? [];
+  const windowOpen = data?.windowOpen ?? true;
 
   const locked = header?.lockedAt != null;
   // A locked list only holds saved rows. After an automatic lock, unmarked players are left out.
@@ -96,10 +80,15 @@ export default function AttendanceScreen({ navigation, route }: Props) {
   /** Local only. Nothing is sent until "Spara". */
   function toggle(playerId: number) {
     setError(null);
-    setRows((current) =>
-      current.map((row) =>
-        row.playerUserId === playerId ? { ...row, status: toggled(row.status) } : row,
-      ),
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            rows: current.rows.map((row) =>
+              row.playerUserId === playerId ? { ...row, status: toggled(row.status) } : row,
+            ),
+          }
+        : current,
     );
   }
 
@@ -120,7 +109,9 @@ export default function AttendanceScreen({ navigation, route }: Props) {
       }
       try {
         const lockedAt = await api.lock();
-        setHeader((current) => (current ? { ...current, lockedAt } : current));
+        setData((current) =>
+          current ? { ...current, header: { ...current.header, lockedAt } } : current,
+        );
         toast.show('Närvaron är sparad och låst');
       } catch {
         setError('Närvaron kunde inte låsas. Försök igen.');

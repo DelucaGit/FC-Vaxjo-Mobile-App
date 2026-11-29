@@ -97,6 +97,8 @@ Status nedan är målet. "Kod idag" är kort. Där målet redan stämmer är tes
 | `PUT /api/users/{id}/role` | 200 vilken roll som helst | 200 bara PLAYER till COACH, inte egen roll, inte ADMIN/CHAIRMAN | 403 | 403 | 403 | 403 | 403 | Stämmer efter S1-8 |
 | `POST /api/users/{id}/password-reset` | 200 alla utom sig själv (403) | 200 utom ADMIN, CHAIRMAN och sig själv (403) | 403 | 403 | 403 | 403 | 403 | Nytt tillfälligt lösenord visas en gång, `mustChangePassword` blir true, gammal token ger 401. Saknat eller inaktivt id är 404. #128 |
 
+Rollreglerna för skapa, byta roll och återställa lösenord står på ett ställe i varje del (#252): `RolePolicy` i API:t och `UI/src/auth/permissions.ts` i appen. Båda testas mot samma tabell, `docs/testing/role-rules.csv`, med alla par av roller. Kolumnen `api` är vad API:t svarar, `app` är vad appen visar. De skiljer sig bara på en rad: ADMIN får byta sin egen roll i API:t, men appen döljer det så att admin inte låser ute sig själv.
+
 Beslut (b), stängt: en tränare får skapa en förälder bara tillsammans med en aktiv spelare i ett lag hen tränar (`newParent` på den spelaren). Allt annat om den föräldern är 400, inklusive en fristående `PARENT`. ADMIN och CHAIRMAN får skapa en förälder utan barn. En inaktiv förälder syns inte i `parentName`, `parentEmail` eller `parentMobilePhoneNumber`. Att koppla en spelare till en inaktiv förälder, eller till någon som inte är PARENT, är 400.
 
 F7: när en tränare skapar en användare och e-post eller telefon redan finns, är svaret 400 `Could not create the user`. Samma text i eget lag och i ett annat lag, och samma text för båda fälten. ADMIN och CHAIRMAN behåller de exakta texterna. Ett tröjnummer som redan finns är samma 400 för tränaren, och `Shirt number already in use` för ADMIN och CHAIRMAN (F10).
@@ -200,14 +202,14 @@ Kod idag: stämmer. Anonymt anrop är 401.
 
 | Anrop | Mål | Kod idag |
 |---|---|---|
-| `GET /api/my/teams` | ADMIN alla lag. COACH bara sina. Övriga 403 | Stämmer |
+| `GET /api/my/teams` | ADMIN och CHAIRMAN alla lag. COACH bara sina. Övriga 403 (#240) | Stämmer |
 | `GET /api/my/children` | PARENT, bara egna aktiva barn, namn och lag. Ingen e-post, ingen telefon. Övriga 403 | Stämmer |
-| `GET /api/my/trainings` | PLAYER bara sig själv (childId är 403). PARENT måste skicka sitt eget barn (annat barn 403, saknad childId 400). Ingen e-post. `trainingStatus` visar CANCELLED när träningen är inställd | Stämmer |
+| `GET /api/my/trainings` | PLAYER bara sig själv (childId är 403). PARENT måste skicka sitt eget barn (annat barn eller okänt id 403, saknad childId 400; beslut #244). Ingen e-post. `trainingStatus` visar CANCELLED när träningen är inställd | Stämmer |
 | `GET /api/my/matches` | Samma personregler som träningarna. Motståndare, tid, plats, hemma/borta och resultat. Ingen e-post | Stämmer |
 | `?when=upcoming\|past` på `GET /api/my/trainings`, `/api/my/matches`, `/api/trainings`, `/api/matches` | Filtret smalnar bara av listan. Samma lag- och personregler som utan filter (tränare för annat lag 403, annat barn 403). `upcoming` från midnatt idag (Europe/Stockholm), `past` före. Annat värde 400 | Stämmer (`ActivityWhenFilterTest`) |
-| `GET /api/my/coaches` | PLAYER och PARENT, samma personregler som träningarna (okänt barn 404). Bara de aktiva tränarna i det egna (barnets) laget, med id, namn, e-post och telefon (ADR 0009). Inte andra lags tränare. ADMIN, CHAIRMAN och COACH 403 | Stämmer (`MyCoachesAccessTest`) |
+| `GET /api/my/coaches` | PLAYER och PARENT, samma personregler som träningarna (saknad childId 400, annat eller okänt barn 403; beslut #244). Bara de aktiva tränarna i det egna (barnets) laget, med id, namn, e-post och telefon (ADR 0009). Inte andra lags tränare. ADMIN, CHAIRMAN och COACH 403 | Stämmer (`MyCoachesAccessTest`) |
 | `POST /api/my/leave-requests` | PLAYER för sig själv (annat `playerUserId` 403). PARENT för eget aktivt barn (`playerUserId` krävs, 400; annat eller okänt barn 403). Spelaren måste höra till aktivitetens lag (403). Exakt en av träning och match, orsak SICK/SCHOOL/FAMILY/INJURY/OTHER, OTHER kräver minst 5 tecken efter trim, inställd aktivitet, vid eller efter start och dubblett ger 400. Okänd aktivitet 404. Ny begäran är PENDING. ADMIN, CHAIRMAN och COACH 403, ANON 401 | Stämmer (`LeaveRequestAccessTest`) |
-| `GET /api/my/leave-requests` | PLAYER bara sina egna (childId 403). PARENT alla egna barns, eller ett eget barn med `childId` (annat barn 403). Orsaken (x-pii) syns aldrig för en annan förälder. ADMIN, CHAIRMAN och COACH 403, ANON 401 | Stämmer (`LeaveRequestAccessTest`) |
+| `GET /api/my/leave-requests` | PLAYER bara sina egna (childId 403). PARENT måste skicka `childId` för ett eget barn (saknad childId 400, annat eller okänt barn 403; beslut #244). Orsaken (x-pii) syns aldrig för en annan förälder. ADMIN, CHAIRMAN och COACH 403, ANON 401 | Stämmer (`LeaveRequestAccessTest`) |
 | `DELETE /api/my/leave-requests/{id}` | PLAYER egen, PARENT eget barns begäran, bara PENDING (besvarad 400). Någon annans eller okänt id 404. ADMIN, CHAIRMAN och COACH 403, ANON 401 | Stämmer (`LeaveRequestAccessTest`) |
 
 #### Personalen svarar på ledighet (issue #213)
@@ -272,7 +274,7 @@ Nyckeln i testerna är testprofilens `app.jwt.secret`, plus en uppenbart påhitt
 |---|---|---|
 | Spelare byter `users/{id}` till en annan person eller ett okänt id | 403, så svaret inte säger om id:t finns | Stämmer |
 | Förälder byter `childId` till ett annat barn | 403 | Stämmer |
-| Förälder byter `childId` till ett id som inte finns | 404, kontraktet säger "Player not found" | Stämmer |
+| Förälder byter `childId` till ett id som inte finns | 403, samma som ett annat barn (beslut #244) | Stämmer |
 | Tränare byter `teamId` på träningar till ett annat lag eller ett okänt lag | 403, även när laget inte finns | Stämmer |
 | Tränare byter tränings-id till ett annat lag | 403 | Stämmer |
 | Tränare byter tränings-id till ett id som inte finns | 404 för alla, kontraktet skiljer på saknad rad | Stämmer |
@@ -299,13 +301,13 @@ Beslut (F8): en tränare får 403 både när id saknas och när spelaren ligger 
 
 **COACH, eget lag.** Får förälderns telefon på den egna laglistan, och det ska de. `GET /api/users` är 403. Sök ger bara träffar i egna lag (S1-10).
 
-**COACH, annat lag.** `GET /api/users/{id}`, lagets spelare och lagets tränare svarar 403 (S1-10). Skapa, ändra och mjukradera i det andra laget är 403 (S1-3). Ett id som saknas är samma 403 på ändra och mjukradera (F8). Träningar med ett annat lag-id är 403, även om laget inte finns. `/api/my/teams` är redan spärrat.
+**COACH, annat lag.** `GET /api/users/{id}`, lagets spelare och lagets tränare svarar 403 (S1-10). Skapa, ändra och mjukradera i det andra laget är 403 (S1-3). Ett id som saknas är samma 403 på ändra och mjukradera (F8). Träningar med ett annat lag-id är 403, även om laget inte finns.
 
 **PLAYER.** Katalog, sök och andras id är 403. Eget schema läcker inte förälderns telefon. Den egna användarraden döljer `parentName`, `parentEmail` och `parentMobilePhoneNumber` (F6, beslut c). En inaktiv rad ger samma 403 som ett saknat id (F3). `/api/my/coaches` visar namn, e-post och telefon till de aktiva tränarna i det egna laget, inga andra (ADR 0009). `/api/teams/{id}/coaches` är fortfarande 403.
 
 **PARENT, eget barn.** `/api/my` visar bara det egna barnet, utan e-post och telefon. Undantaget är `/api/my/coaches`, som visar namn, e-post och telefon till de aktiva tränarna i barnets lag (ADR 0009). Katalogen och `/api/teams/{id}/coaches` är 403.
 
-**PARENT, annat barn.** `childId` för det andra barnet är 403. Ett id som inte finns är 404, som kontraktet säger. Laglistan är 403.
+**PARENT, annat barn.** `childId` för det andra barnet är 403. Ett id som inte finns är också 403 (beslut #244). Saknad `childId` är 400 på schemat, Mina tränare och ledighetslistan. Laglistan är 403.
 
 **Inaktiv spelare.** Login är 401 med samma text som fel lösenord, `Invalid email or password` (S1-9). En redan utfärdad token stoppas av filtret (S1-4). `GET /api/users/{id}` är 404 "User not found" för ADMIN och CHAIRMAN, och 403 för PLAYER, PARENT och COACH (F3). Listor och sök tar inte med raden.
 

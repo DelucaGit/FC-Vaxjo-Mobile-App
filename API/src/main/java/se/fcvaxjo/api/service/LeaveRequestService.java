@@ -1,16 +1,14 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,23 +17,15 @@ import se.fcvaxjo.api.DTO.LeaveRequestResponse;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.AttendanceStatus;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.LeaveReasonType;
 import se.fcvaxjo.api.model.LeaveRequest;
 import se.fcvaxjo.api.model.LeaveRequestStatus;
-import se.fcvaxjo.api.model.Match;
-import se.fcvaxjo.api.model.MatchAttendance;
-import se.fcvaxjo.api.model.MatchStatus;
+import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
-import se.fcvaxjo.api.model.Training;
-import se.fcvaxjo.api.model.TrainingAttendance;
-import se.fcvaxjo.api.model.TrainingStatus;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
-import se.fcvaxjo.api.repository.MatchAttendanceRepository;
-import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
-import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
-import se.fcvaxjo.api.repository.TrainingRepository;
+import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
 /**
@@ -43,6 +33,10 @@ import se.fcvaxjo.api.repository.UserRepository;
  * The controller only lets PLAYER and PARENT in; this class checks which player.
  * Staff (ADMIN, CHAIRMAN, COACH) list and answer requests, issue #213. Team scope is the same
  * as for trainings and matches: a coach only for teams in team_coaches (ADR 0006).
+ *
+ * Trainings and matches are handled the same way, through the Activity seam (issue #247).
+ * The only place that tells them apart is ActivityRef, which maps the stored ids to a kind.
+ * Approving writes Ledig through Närvaro (AttendanceRoster).
  */
 @Service
 public class LeaveRequestService {
@@ -69,42 +63,33 @@ public class LeaveRequestService {
 
     private final LeaveRequestRepository leaveRequestRepository;
     private final UserRepository userRepository;
-    private final TrainingRepository trainingRepository;
-    private final MatchRepository matchRepository;
-    private final UserService userService;
-    private final TeamService teamService;
-    private final TrainingService trainingService;
-    private final MatchService matchService;
-    private final TrainingAttendanceRepository trainingAttendanceRepository;
-    private final MatchAttendanceRepository matchAttendanceRepository;
+    private final TeamRepository teamRepository;
     private final TeamCoachRepository teamCoachRepository;
-    private final Clock clock;
+    private final ActivityLookup activities;
+    private final AttendanceRoster attendance;
+    private final ActivityStartRule startRule;
+    private final ClubTime clubTime;
+    private final CallerAccess callerAccess;
 
     public LeaveRequestService(
             LeaveRequestRepository leaveRequestRepository,
             UserRepository userRepository,
-            TrainingRepository trainingRepository,
-            MatchRepository matchRepository,
-            UserService userService,
-            TeamService teamService,
-            TrainingService trainingService,
-            MatchService matchService,
-            TrainingAttendanceRepository trainingAttendanceRepository,
-            MatchAttendanceRepository matchAttendanceRepository,
+            TeamRepository teamRepository,
             TeamCoachRepository teamCoachRepository,
-            Clock clock) {
+            ActivityLookup activities,
+            AttendanceRoster attendance,
+            ActivityStartRule startRule,
+            ClubTime clubTime,
+            CallerAccess callerAccess) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.userRepository = userRepository;
-        this.trainingRepository = trainingRepository;
-        this.matchRepository = matchRepository;
-        this.userService = userService;
-        this.teamService = teamService;
-        this.trainingService = trainingService;
-        this.matchService = matchService;
-        this.trainingAttendanceRepository = trainingAttendanceRepository;
-        this.matchAttendanceRepository = matchAttendanceRepository;
+        this.teamRepository = teamRepository;
         this.teamCoachRepository = teamCoachRepository;
-        this.clock = clock;
+        this.activities = activities;
+        this.attendance = attendance;
+        this.startRule = startRule;
+        this.clubTime = clubTime;
+        this.callerAccess = callerAccess;
     }
 
     @Transactional
@@ -122,92 +107,63 @@ public class LeaveRequestService {
             throw new BadRequestException(OTHER_NEEDS_TEXT);
         }
 
-        Long me = currentUserId();
-        AppUser player = resolvePlayerForCreate(me, request.getPlayerUserId());
+        Caller caller = callerAccess.current();
+        AppUser player = resolvePlayerForCreate(caller, request.getPlayerUserId());
+        Activity activity = find(ActivityRef.of(request.getTrainingId(), request.getMatchId()));
 
-        Long activityTeamId;
-        LocalDateTime startsAt;
-        boolean cancelled;
-        boolean duplicate;
-        if (request.getTrainingId() != null) {
-            Training training = trainingRepository.findById(request.getTrainingId())
-                    .orElseThrow(() -> new NotFoundException("Träningen hittades inte."));
-            activityTeamId = training.getTeamId();
-            startsAt = training.getStartsAt();
-            cancelled = training.statusOrScheduled() == TrainingStatus.CANCELLED;
-            duplicate = leaveRequestRepository.existsByPlayerUserIdAndTrainingId(player.getId(), training.getId());
-        } else {
-            Match match = matchRepository.findById(request.getMatchId())
-                    .orElseThrow(() -> new NotFoundException("Matchen hittades inte."));
-            activityTeamId = match.getTeamId();
-            startsAt = match.getKickoffAt();
-            cancelled = match.statusOrScheduled() == MatchStatus.CANCELLED;
-            duplicate = leaveRequestRepository.existsByPlayerUserIdAndMatchId(player.getId(), match.getId());
-        }
-
-        if (player.getTeamId() == null || !player.getTeamId().equals(activityTeamId)) {
+        if (player.getTeamId() == null || !player.getTeamId().equals(activity.teamId())) {
             throw new AccessDeniedException(WRONG_TEAM);
         }
-        if (cancelled) {
+        if (activity.isCancelled()) {
             throw new BadRequestException(CANCELLED);
         }
-        if (!now().isBefore(startsAt)) {
+        if (startRule.hasStarted(activity.startsAt())) {
             throw new BadRequestException(ALREADY_STARTED);
         }
-        if (duplicate) {
+        if (activity.hasLeaveRequest(player.getId())) {
             throw new BadRequestException(DUPLICATE);
         }
 
         LeaveRequest row = new LeaveRequest();
         row.setPlayerUserId(player.getId());
-        row.setRequestedByUserId(me);
+        row.setRequestedByUserId(caller.userId());
         row.setTrainingId(request.getTrainingId());
         row.setMatchId(request.getMatchId());
         row.setReasonType(reasonType);
         row.setReasonText(reasonText);
         row.setStatus(LeaveRequestStatus.PENDING);
-        row.setCreatedAt(now());
+        row.setCreatedAt(clubTime.now());
         return toResponse(leaveRequestRepository.save(row));
     }
 
-    /** PLAYER: own requests (no childId). PARENT: all own children, or only childId. */
+    /** PLAYER: own requests (no childId). PARENT: childId is required (400 without it, 403 if not an own child). */
     public List<LeaveRequestResponse> listMine(Long childId) {
-        Long me = currentUserId();
+        Caller caller = callerAccess.current();
+        Long me = caller.userId();
         List<Long> playerIds = new ArrayList<>();
-        if (hasRole("PLAYER")) {
+        if (caller.role() == ClubRole.PLAYER) {
             if (childId != null) {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
             playerIds.add(me);
-        } else if (hasRole("PARENT")) {
-            for (AppUser child : myChildren(me)) {
-                if (childId == null || childId.equals(child.getId())) {
-                    playerIds.add(child.getId());
-                }
-            }
-            if (childId != null && playerIds.isEmpty()) {
-                throw new AccessDeniedException(NOT_YOUR_PLAYER);
-            }
+        } else if (caller.role() == ClubRole.PARENT) {
+            playerIds.add(callerAccess.childToActFor(caller, childId).getId());
         } else {
             throw new AccessDeniedException(NOT_YOUR_PLAYER);
         }
         if (playerIds.isEmpty()) {
             return List.of();
         }
-        List<LeaveRequestResponse> responses = new ArrayList<>();
-        for (LeaveRequest row : leaveRequestRepository.findByPlayerUserIdInOrderByCreatedAtDescIdDesc(playerIds)) {
-            responses.add(toResponse(row));
-        }
-        return responses;
+        return toResponses(leaveRequestRepository.findByPlayerUserIdInOrderByCreatedAtDescIdDesc(playerIds));
     }
 
     /** Deletes a PENDING request for self or own child. Someone else's request looks like a missing one (404). */
     @Transactional
     public void withdraw(Long id) {
-        Long me = currentUserId();
+        Caller caller = callerAccess.current();
         LeaveRequest row = leaveRequestRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND));
-        if (!mayAct(me, row.getPlayerUserId())) {
+        if (!mayAct(caller, row.getPlayerUserId())) {
             throw new NotFoundException(NOT_FOUND);
         }
         if (row.getStatus() != LeaveRequestStatus.PENDING) {
@@ -219,28 +175,32 @@ public class LeaveRequestService {
     /**
      * Staff list, newest first. ADMIN and CHAIRMAN see every team, a COACH only own teams.
      * teamId narrows the list; a coach asking for another team gets 403. status filters by status.
+     * The number of queries does not grow with the number of rows (see toResponses).
      */
     public List<LeaveRequestResponse> listForStaff(String statusName, Long teamId) {
         LeaveRequestStatus status = parseStatus(statusName);
         Set<Long> coachTeams = null;
-        if (!hasRole("ADMIN") && !hasRole("CHAIRMAN")) {
-            if (!hasRole("COACH")) {
+        Caller caller = callerAccess.current();
+        if (!callerAccess.managesEveryTeam(caller)) {
+            if (caller.role() != ClubRole.COACH) {
                 throw new AccessDeniedException(TEAM_DENIED);
             }
             coachTeams = new HashSet<>();
-            for (TeamCoach link : teamCoachRepository.findByUserId(currentUserId())) {
+            for (TeamCoach link : teamCoachRepository.findByUserId(caller.userId())) {
                 coachTeams.add(link.getTeamId());
             }
             if (teamId != null && !coachTeams.contains(teamId)) {
                 throw new AccessDeniedException(TEAM_DENIED);
             }
         }
-        List<LeaveRequestResponse> responses = new ArrayList<>();
+        List<LeaveRequest> rows = new ArrayList<>();
         for (LeaveRequest row : leaveRequestRepository.findAllByOrderByCreatedAtDescIdDesc()) {
-            if (status != null && row.getStatus() != status) {
-                continue;
+            if (status == null || row.getStatus() == status) {
+                rows.add(row);
             }
-            LeaveRequestResponse response = toResponse(row);
+        }
+        List<LeaveRequestResponse> responses = new ArrayList<>();
+        for (LeaveRequestResponse response : toResponses(rows)) {
             Long rowTeam = response.getTeamId();
             if (teamId != null && !teamId.equals(rowTeam)) {
                 continue;
@@ -261,40 +221,14 @@ public class LeaveRequestService {
     @Transactional
     public LeaveRequestResponse approve(Long id) {
         LeaveRequest row = findForStaff(id);
-        if (row.getTrainingId() != null) {
-            // getById checks the team scope (403) and auto-freezes a list whose time has come.
-            Training training = trainingService.getById(row.getTrainingId());
-            assertPending(row);
-            if (training.getAttendanceLockedAt() != null) {
-                throw new BadRequestException(ATTENDANCE_LOCKED);
-            }
-            TrainingAttendance attendance = trainingAttendanceRepository
-                    .findByTrainingIdAndPlayerUserId(training.getId(), row.getPlayerUserId())
-                    .orElseGet(() -> {
-                        TrainingAttendance created = new TrainingAttendance();
-                        created.setTrainingId(training.getId());
-                        created.setPlayerUserId(row.getPlayerUserId());
-                        return created;
-                    });
-            attendance.setStatus(AttendanceStatus.EXCUSED);
-            trainingAttendanceRepository.save(attendance);
-        } else {
-            Match match = matchService.getById(row.getMatchId());
-            assertPending(row);
-            if (match.getAttendanceLockedAt() != null) {
-                throw new BadRequestException(ATTENDANCE_LOCKED);
-            }
-            MatchAttendance attendance = matchAttendanceRepository
-                    .findByMatchIdAndPlayerUserId(match.getId(), row.getPlayerUserId())
-                    .orElseGet(() -> {
-                        MatchAttendance created = new MatchAttendance();
-                        created.setMatchId(match.getId());
-                        created.setPlayerUserId(row.getPlayerUserId());
-                        return created;
-                    });
-            attendance.setStatus(AttendanceStatus.EXCUSED);
-            matchAttendanceRepository.save(attendance);
+        Activity activity = activityForStaff(row);
+        // A list whose time has come is frozen first, so it counts as locked below.
+        attendance.freezeIfDue(activity);
+        assertPending(row);
+        if (activity.attendanceLockedAt() != null) {
+            throw new BadRequestException(ATTENDANCE_LOCKED);
         }
+        attendance.excuseForApprovedLeave(activity, row.getPlayerUserId());
         return toResponse(decide(row, LeaveRequestStatus.APPROVED, null));
     }
 
@@ -302,7 +236,7 @@ public class LeaveRequestService {
     @Transactional
     public LeaveRequestResponse deny(Long id, String note) {
         LeaveRequest row = findForStaff(id);
-        assertStaffScope(row);
+        activityForStaff(row);
         assertPending(row);
         String trimmed = note == null ? null : note.trim();
         return toResponse(decide(row, LeaveRequestStatus.DENIED,
@@ -313,13 +247,22 @@ public class LeaveRequestService {
         return leaveRequestRepository.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
     }
 
-    /** Same team check as the activity's own endpoints: 403 for a coach of another team. */
-    private void assertStaffScope(LeaveRequest row) {
-        if (row.getTrainingId() != null) {
-            trainingService.getById(row.getTrainingId());
-        } else {
-            matchService.getById(row.getMatchId());
+    /**
+     * The request's activity, if the caller may manage its team: the same team rule as the
+     * activity's own endpoints, with the same 403 text for a coach of another team.
+     */
+    private Activity activityForStaff(LeaveRequest row) {
+        ActivityRef ref = ActivityRef.of(row);
+        Activity activity = find(ref);
+        if (!callerAccess.canManageTeam(callerAccess.current(), activity.teamId())) {
+            throw new AccessDeniedException(ref.kind().manageDeniedMessage());
         }
+        return activity;
+    }
+
+    private Activity find(ActivityRef ref) {
+        return activities.find(ref.kind(), ref.id())
+                .orElseThrow(() -> new NotFoundException(ref.kind().notFoundMessage()));
     }
 
     private void assertPending(LeaveRequest row) {
@@ -331,8 +274,8 @@ public class LeaveRequestService {
     private LeaveRequest decide(LeaveRequest row, LeaveRequestStatus status, String note) {
         row.setStatus(status);
         row.setCoachNote(note);
-        row.setDecidedByUserId(currentUserId());
-        row.setDecidedAt(now());
+        row.setDecidedByUserId(callerAccess.current().userId());
+        row.setDecidedAt(clubTime.now());
         return leaveRequestRepository.save(row);
     }
 
@@ -347,59 +290,27 @@ public class LeaveRequestService {
         }
     }
 
-    private boolean mayAct(Long me, Long playerUserId) {
-        if (hasRole("PLAYER")) {
-            return me.equals(playerUserId);
-        }
-        if (hasRole("PARENT")) {
-            for (AppUser child : myChildren(me)) {
-                if (child.getId().equals(playerUserId)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    private boolean mayAct(Caller caller, Long playerUserId) {
+        return callerAccess.canActFor(caller, playerUserId);
     }
 
-    private AppUser resolvePlayerForCreate(Long me, Long playerUserId) {
-        if (hasRole("PLAYER")) {
-            if (playerUserId != null && !playerUserId.equals(me)) {
+    /** Person scope comes from Caller access (issue #244). */
+    private AppUser resolvePlayerForCreate(Caller caller, Long playerUserId) {
+        if (caller.role() == ClubRole.PLAYER) {
+            if (playerUserId != null && !playerUserId.equals(caller.userId())) {
                 throw new AccessDeniedException(NOT_YOUR_PLAYER);
             }
-            AppUser self = userRepository.findById(me)
-                    .orElseThrow(() -> new NotFoundException("Användaren hittades inte."));
-            if (!isActivePlayer(self)) {
-                throw new AccessDeniedException(NOT_YOUR_PLAYER);
-            }
-            return self;
+            return callerAccess.personToActFor(caller, caller.userId())
+                    .orElseThrow(() -> new AccessDeniedException(NOT_YOUR_PLAYER));
         }
-        if (hasRole("PARENT")) {
+        if (caller.role() == ClubRole.PARENT) {
             if (playerUserId == null) {
                 throw new BadRequestException(NEED_PLAYER);
             }
-            for (AppUser child : myChildren(me)) {
-                if (child.getId().equals(playerUserId)) {
-                    return child;
-                }
-            }
-            throw new AccessDeniedException(NOT_YOUR_PLAYER);
+            return callerAccess.personToActFor(caller, playerUserId)
+                    .orElseThrow(() -> new AccessDeniedException(NOT_YOUR_PLAYER));
         }
         throw new AccessDeniedException(NOT_YOUR_PLAYER);
-    }
-
-    /** Active children with the PLAYER role, same as GET /api/my/children. */
-    private List<AppUser> myChildren(Long parentId) {
-        List<AppUser> players = new ArrayList<>();
-        for (AppUser child : userRepository.findByParentIdAndActiveTrue(parentId)) {
-            if (isActivePlayer(child)) {
-                players.add(child);
-            }
-        }
-        return players;
-    }
-
-    private boolean isActivePlayer(AppUser user) {
-        return user.isActive() && "PLAYER".equals(userService.getRoleName(user.getRoleId()));
     }
 
     private LeaveReasonType parseReasonType(String value) {
@@ -414,67 +325,82 @@ public class LeaveRequestService {
     }
 
     private LeaveRequestResponse toResponse(LeaveRequest row) {
-        String kind;
-        Long activityId;
-        Long teamId = null;
-        LocalDateTime start = null;
-        if (row.getTrainingId() != null) {
-            kind = "TRAINING";
-            activityId = row.getTrainingId();
-            Training training = trainingRepository.findById(activityId).orElse(null);
-            if (training != null) {
-                teamId = training.getTeamId();
-                start = training.getStartsAt();
-            }
-        } else {
-            kind = "MATCH";
-            activityId = row.getMatchId();
-            Match match = matchRepository.findById(activityId).orElse(null);
-            if (match != null) {
-                teamId = match.getTeamId();
-                start = match.getKickoffAt();
-            }
-        }
-        String playerName = userRepository.findById(row.getPlayerUserId()).map(AppUser::getName).orElse(null);
-        return new LeaveRequestResponse(
-                row.getId(),
-                row.getPlayerUserId(),
-                playerName,
-                kind,
-                activityId,
-                start,
-                teamId,
-                teamId == null ? null : teamService.getTeamName(teamId),
-                row.getReasonType().name(),
-                row.getReasonText(),
-                row.getStatus().name(),
-                row.getCoachNote(),
-                row.getCreatedAt());
+        return toResponses(List.of(row)).get(0);
     }
 
-    private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), ActivityStartRule.CLUB_ZONE);
-    }
-
-    private boolean hasRole(String roleName) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return false;
+    /**
+     * Builds the responses with a fixed number of queries, whatever the number of rows:
+     * one per activity kind, one for the players and one for the teams (issue #247).
+     */
+    private List<LeaveRequestResponse> toResponses(List<LeaveRequest> rows) {
+        Map<ActivityKind, Set<Long>> idsByKind = new EnumMap<>(ActivityKind.class);
+        Set<Long> playerIds = new HashSet<>();
+        for (LeaveRequest row : rows) {
+            ActivityRef ref = ActivityRef.of(row);
+            idsByKind.computeIfAbsent(ref.kind(), kind -> new HashSet<>()).add(ref.id());
+            playerIds.add(row.getPlayerUserId());
         }
-        String expected = "ROLE_" + roleName;
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            if (expected.equals(authority.getAuthority())) {
-                return true;
+        Map<ActivityKind, Map<Long, Activity>> activitiesByKind = new EnumMap<>(ActivityKind.class);
+        Set<Long> teamIds = new HashSet<>();
+        for (Map.Entry<ActivityKind, Set<Long>> entry : idsByKind.entrySet()) {
+            Map<Long, Activity> found = activities.findAll(entry.getKey(), entry.getValue());
+            activitiesByKind.put(entry.getKey(), found);
+            for (Activity activity : found.values()) {
+                if (activity.teamId() != null) {
+                    teamIds.add(activity.teamId());
+                }
             }
         }
-        return false;
+        Map<Long, String> playerNames = new HashMap<>();
+        if (!playerIds.isEmpty()) {
+            for (AppUser user : userRepository.findAllById(playerIds)) {
+                playerNames.put(user.getId(), user.getName());
+            }
+        }
+        Map<Long, String> teamNames = new HashMap<>();
+        if (!teamIds.isEmpty()) {
+            for (Team team : teamRepository.findAllById(teamIds)) {
+                teamNames.put(team.getId(), team.getName());
+            }
+        }
+
+        List<LeaveRequestResponse> responses = new ArrayList<>();
+        for (LeaveRequest row : rows) {
+            ActivityRef ref = ActivityRef.of(row);
+            Activity activity = activitiesByKind.getOrDefault(ref.kind(), Map.of()).get(ref.id());
+            Long teamId = activity == null ? null : activity.teamId();
+            responses.add(new LeaveRequestResponse(
+                    row.getId(),
+                    row.getPlayerUserId(),
+                    playerNames.get(row.getPlayerUserId()),
+                    ref.kind().name(),
+                    ref.id(),
+                    activity == null ? null : activity.startsAt(),
+                    teamId,
+                    teamId == null ? null : teamNames.get(teamId),
+                    row.getReasonType().name(),
+                    row.getReasonText(),
+                    row.getStatus().name(),
+                    row.getCoachNote(),
+                    row.getCreatedAt()));
+        }
+        return responses;
     }
 
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
+    /**
+     * Which activity a request points to. A request stores either a training id or a
+     * match id. This is the only place that maps them to a kind (issue #247).
+     */
+    private record ActivityRef(ActivityKind kind, Long id) {
+
+        static ActivityRef of(LeaveRequest row) {
+            return of(row.getTrainingId(), row.getMatchId());
         }
-        return id;
+
+        static ActivityRef of(Long trainingId, Long matchId) {
+            return trainingId != null
+                    ? new ActivityRef(ActivityKind.TRAINING, trainingId)
+                    : new ActivityRef(ActivityKind.MATCH, matchId);
+        }
     }
 }

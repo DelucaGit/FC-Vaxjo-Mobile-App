@@ -27,6 +27,16 @@ public enum ClubRole {
         return rank;
     }
 
+    /** The role with this name (as in JSON and the roles table), or null when the name is unknown. */
+    public static ClubRole fromName(String roleName) {
+        for (ClubRole role : values()) {
+            if (role.name().equals(roleName)) {
+                return role;
+            }
+        }
+        return null;
+    }
+
     /** Same rank is not above. PLAYER does not outrank PARENT. */
     public boolean outranks(ClubRole other) {
         return rank > other.rank;
@@ -48,22 +58,12 @@ public enum ClubRole {
     }
 
     /**
-     * Trainings for every team, not one team.
-     * A coach is left out on purpose. A coach may only manage trainings
-     * on teams they are linked to, and that link lives in team_coaches.
-     * ClubRole does not know those rows, so the team check stays in TrainingService.
+     * Trainings and matches on every Lag, not one Lag.
+     * A coach is left out on purpose. A coach may only manage a Lag
+     * they are linked to, and that link lives in team_coaches.
+     * ClubRole does not know those rows, so the team check is in CallerAccess (#242).
      */
-    public boolean canManageAllTrainings() {
-        return this == ADMIN || this == CHAIRMAN;
-    }
-
-    /**
-     * Matches for every team, not one team.
-     * Written out again on purpose. A later change to trainings must not
-     * silently change who may record a match. The coach's team check stays
-     * in MatchService, because this enum does not know team_coaches.
-     */
-    public boolean canManageAllMatches() {
+    public boolean canManageEveryTeam() {
         return this == ADMIN || this == CHAIRMAN;
     }
 

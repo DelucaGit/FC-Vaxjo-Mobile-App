@@ -25,13 +25,13 @@ import se.fcvaxjo.api.DTO.UpdateAttendanceRequest;
 import se.fcvaxjo.api.DTO.UpdateMatchRequest;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Match;
-import se.fcvaxjo.api.model.MatchAttendance;
 import se.fcvaxjo.api.service.ActivityWhen;
+import se.fcvaxjo.api.service.AttendanceRow;
 import se.fcvaxjo.api.service.MatchService;
 
 /**
  * Staff matches. ADMIN and CHAIRMAN manage every team
- * (ClubRole.canManageAllMatches).
+ * (CallerAccess, issue #242).
  * COACH is allowed through the role check. MatchService then
  * limits a coach to teams in team_coaches.
  * A player or parent uses /api/my/matches instead of these URLs.
@@ -120,7 +120,7 @@ public class MatchController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN', 'COACH')")
     public List<AttendanceResponse> listAttendance(@PathVariable Long id) {
         List<AttendanceResponse> responses = new ArrayList<>();
-        for (MatchAttendance row : matchService.listAttendance(id)) {
+        for (AttendanceRow row : matchService.listAttendance(id)) {
             responses.add(toAttendanceResponse(row));
         }
         return responses;
@@ -142,13 +142,13 @@ public class MatchController {
             @PathVariable Long id,
             @PathVariable Long playerId,
             @RequestBody UpdateAttendanceRequest request) {
-        MatchAttendance updated = matchService.updateAttendance(id, playerId, request.getStatus());
+        AttendanceRow updated = matchService.updateAttendance(id, playerId, request.getStatus());
         return toAttendanceResponse(updated);
     }
 
-    private AttendanceResponse toAttendanceResponse(MatchAttendance row) {
-        AppUser player = matchService.getPlayer(row.getPlayerUserId());
-        String status = row.getStatus() == null ? null : row.getStatus().name();
+    private AttendanceResponse toAttendanceResponse(AttendanceRow row) {
+        AppUser player = matchService.getPlayer(row.playerUserId());
+        String status = row.status() == null ? null : row.status().name();
         return new AttendanceResponse(player.getId(), player.getName(), player.getPlayerNumber(), status);
     }
 

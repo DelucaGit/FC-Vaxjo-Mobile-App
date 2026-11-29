@@ -5,9 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +30,11 @@ public class SavedVenueService {
     private static final Collator SWEDISH = Collator.getInstance(Locale.of("sv", "SE"));
 
     private final SavedVenueRepository savedVenueRepository;
+    private final CallerAccess callerAccess;
 
-    public SavedVenueService(SavedVenueRepository savedVenueRepository) {
+    public SavedVenueService(SavedVenueRepository savedVenueRepository, CallerAccess callerAccess) {
         this.savedVenueRepository = savedVenueRepository;
+        this.callerAccess = callerAccess;
     }
 
     @Transactional(readOnly = true)
@@ -58,7 +57,7 @@ public class SavedVenueService {
         SavedVenue venue = new SavedVenue();
         venue.setName(name);
         venue.setAddress(trimToNull(request.getAddress()));
-        venue.setCreatedByUserId(currentUserId());
+        venue.setCreatedByUserId(callerAccess.current().userId());
         return toResponse(savedVenueRepository.save(venue));
     }
 
@@ -80,13 +79,5 @@ public class SavedVenueService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 }

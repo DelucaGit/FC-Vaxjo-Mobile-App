@@ -5,7 +5,7 @@
  *
  * - PLAYER: listMyTrainings(), listMyMatches(), listMyCoaches() without childId.
  * - PARENT: listMyChildren(), then the same calls with the child's id.
- * - COACH and ADMIN: listMyTeams(). CHAIRMAN gets 403 here and uses listTeams().
+ * - COACH, CHAIRMAN and ADMIN: listMyTeams(). CHAIRMAN also gets every team here (#240); club-wide screens still call listTeams().
  */
 export {
   listMyChildren,

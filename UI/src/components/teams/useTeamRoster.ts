@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useMemo } from 'react';
 import { listTeamCoaches, listTeamPlayers } from '../../api/teams';
 import type { ClubUser } from '../../api/users';
-import { errorMessage } from './errors';
+import { useScreenData } from '../ui/useScreenData';
+
+const NONE: ClubUser[] = [];
 
 export type TeamRosterState = {
   coaches: ClubUser[];
@@ -22,36 +23,28 @@ export type TeamRosterState = {
  * teamId null means no team is chosen yet, so nothing is loaded.
  */
 export function useTeamRoster(teamId: number | null): TeamRosterState {
-  const [coaches, setCoaches] = useState<ClubUser[]>([]);
-  const [players, setPlayers] = useState<ClubUser[]>([]);
-  // Which team the lists above belong to. Another team means "not loaded yet".
-  const [loadedTeamId, setLoadedTeamId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const reload = useCallback(async () => {
+  const load = useMemo(() => {
     if (teamId == null) {
-      return;
+      return null;
     }
-    try {
-      const [nextCoaches, nextPlayers] = await Promise.all([
+    return async () => {
+      const [coaches, players] = await Promise.all([
         listTeamCoaches(teamId),
         listTeamPlayers(teamId),
       ]);
-      setCoaches(nextCoaches);
-      setPlayers(nextPlayers);
-      setLoadedTeamId(teamId);
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
+      // Which team the lists belong to. Another team means "not loaded yet".
+      return { teamId, coaches, players };
+    };
   }, [teamId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
+  const { data, error, reload } = useScreenData(load);
 
-  const loaded = teamId != null && loadedTeamId === teamId;
-  return { coaches, players, loaded, error, reload };
+  const loaded = teamId != null && data?.teamId === teamId;
+  return {
+    coaches: data?.coaches ?? NONE,
+    players: data?.players ?? NONE,
+    loaded,
+    error,
+    reload,
+  };
 }

@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
@@ -70,6 +72,8 @@ class PublicAccessTest extends ClubApiTest {
         past.setKickoffAt(LocalDateTime.of(2026, 10, 1, 14, 0));
         past.setOpponent("Gammal motstandare");
         post(Actor.COACH_ALFA, "/api/matches", past).andExpect(status().isCreated());
+        // The lists read "now" from the test clock (issue #248). Move it past that kickoff.
+        moveClockTo(Instant.parse("2026-11-01T12:00:00Z"));
 
         get(Actor.ANON, "/api/public/matches/history")
                 .andExpect(status().isOk())
@@ -80,6 +84,29 @@ class PublicAccessTest extends ClubApiTest {
         get(Actor.ANON, "/api/public/matches/upcoming")
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Gammal motstandare"))));
+    }
+
+    /**
+     * Issue #248: the public lists use the Clock and club time. A kickoff at exactly now
+     * is still upcoming ("kickoff is now or later"); one minute later it is history.
+     */
+    @Test
+    void kickoffNow_isUpcoming_andAMinuteLater_isHistory() throws Exception {
+        moveClockTo(FIXTURE_MATCH_KICKOFF);
+        get(Actor.ANON, "/api/public/matches/upcoming?teamId=" + world.teamAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(ClubFixture.OPPONENT_ALFA)));
+        get(Actor.ANON, "/api/public/matches/history?teamId=" + world.teamAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(ClubFixture.OPPONENT_ALFA))));
+
+        moveClockTo(FIXTURE_MATCH_KICKOFF.plus(Duration.ofMinutes(1)));
+        get(Actor.ANON, "/api/public/matches/upcoming?teamId=" + world.teamAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(ClubFixture.OPPONENT_ALFA))));
+        get(Actor.ANON, "/api/public/matches/history?teamId=" + world.teamAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(ClubFixture.OPPONENT_ALFA)));
     }
 
     @Test

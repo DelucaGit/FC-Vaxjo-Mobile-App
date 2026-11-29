@@ -1,13 +1,7 @@
 import type { Match } from '../../api/matches';
 import type { Training } from '../../api/trainings';
-import {
-  fromMatch,
-  fromTraining,
-  groupByWeek,
-  homeFromTeamMatch,
-  isPartlyMarked,
-  needsAttendanceCount,
-} from './activityItems';
+import { fromMatch, fromTraining } from '../../lib/activities/aktivitet';
+import { isPartlyMarked, needsAttendanceCount } from './attendanceCount';
 import { formValuesFrom, NEW_TRAINING_DEFAULTS, toTrainingPayload } from './trainingValues';
 
 const training: Training = {
@@ -37,35 +31,7 @@ const match: Match = {
   attendanceLockedAt: null,
 };
 
-describe('activityItems', () => {
-  test('training row shows the Swedish type name', () => {
-    expect(fromTraining(training).title).toBe('Fotbollsträning');
-    expect(fromTraining({ ...training, type: 'FITNESS' }).title).toBe('Fysträning');
-  });
-
-  test('match row has title, result and place with Hemma/Borta', () => {
-    const item = fromMatch(match);
-    expect(item.title).toBe('Match mot Östers IF');
-    expect(item.result).toBe('3–1');
-    expect(item.place).toBe('Värendsvallen · Hemma');
-  });
-
-  test("a match's end time is shown when it has one (#219)", () => {
-    expect(fromMatch(match).endsAt).toBeNull();
-    const withEnd = { ...match, endsAt: '2026-11-21T11:30:00' };
-    expect(fromMatch(withEnd).endsAt).toBe('2026-11-21T11:30:00');
-    expect(homeFromTeamMatch(withEnd).endsAt).toBe('2026-11-21T11:30:00');
-  });
-
-  test('groups sorted activities by ISO week', () => {
-    const later = fromTraining({ ...training, id: 2, startsAt: '2026-11-10T17:30:00' });
-    const groups = groupByWeek([fromMatch(match), fromTraining(training), later]);
-    expect(groups.map((g) => g.items.map((i) => `${i.kind}${i.id}`))).toEqual([
-      ['training2', 'training1'],
-      ['match1'],
-    ]);
-  });
-
+describe('attendanceCount', () => {
   test('counts attendance only for started, open, not cancelled activities', () => {
     const now = new Date('2026-11-13T12:00:00');
     expect(needsAttendanceCount(fromTraining(training), now)).toBe(true);

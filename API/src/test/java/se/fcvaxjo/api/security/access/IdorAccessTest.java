@@ -42,10 +42,10 @@ class IdorAccessTest extends ClubApiTest {
     }
 
     @Test
-    void parent_swapsChildIdToAnUnknownId_isNotFound() throws Exception {
-        // The contract lists 404 "Player not found" when the id is missing, and 403 when the child is someone else's.
+    void parent_swapsChildIdToAnUnknownId_isForbidden() throws Exception {
+        // Decided in #244: an unknown id and someone else's child are both 403.
         get(Actor.PARENT_ALFA, "/api/my/trainings", "childId", String.valueOf(UNKNOWN_ID))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
     }
 
     @Test

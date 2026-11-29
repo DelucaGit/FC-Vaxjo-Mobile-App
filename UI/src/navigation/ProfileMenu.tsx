@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyRound, LogOut, type LucideIcon } from 'lucide-react-native';
 import { getUserById } from '../api/users';
 import { roleLabel } from '../auth/roles';
+import { useScreenDataOnMount } from '../components/ui/useScreenData';
 import { colors, radii, shadows, sizes, spacing, type } from '../theme';
 
 /**
@@ -94,26 +95,12 @@ function ProfileRow({
  * other roles get 403, and then the caller shows the e-mail instead.
  */
 export function useOwnName(userId: number | undefined): string | null {
-  const [name, setName] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (userId == null) {
-      return;
-    }
-    let active = true;
-    getUserById(userId)
-      .then((user) => {
-        if (active) setName(user?.name || null);
-      })
-      .catch(() => {
-        // Not allowed for this role: keep showing the e-mail.
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId]);
-
-  return name;
+  const load = useMemo(
+    () => (userId == null ? null : () => getUserById(userId).then((user) => user?.name || null)),
+    [userId],
+  );
+  // A failed load (not allowed for this role) leaves the name null: the e-mail shows.
+  return useScreenDataOnMount(load).data ?? null;
 }
 
 const AVATAR = 40;

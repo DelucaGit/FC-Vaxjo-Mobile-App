@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -11,24 +10,16 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.AttendanceStatus;
-import se.fcvaxjo.api.model.ClubRole;
-import se.fcvaxjo.api.model.LeaveRequestStatus;
 import se.fcvaxjo.api.model.Training;
-import se.fcvaxjo.api.model.TrainingAttendance;
 import se.fcvaxjo.api.model.TrainingStatus;
 import se.fcvaxjo.api.model.TrainingType;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
-import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
@@ -36,20 +27,16 @@ import se.fcvaxjo.api.repository.UserRepository;
 @Service
 public class TrainingService {
 
-    /** Issue #213: an approved leave request keeps the player EXCUSED. */
-    static final String APPROVED_LEAVE_KEEPS_EXCUSED =
-            "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.";
-
     /** Most trainings one series call may create (issue #129). More gives 400. */
     static final int MAX_SERIES_TRAININGS = 60;
 
     private final TrainingRepository trainingRepository;
     private final TrainingAttendanceRepository attendanceRepository;
     private final TeamService teamService;
-    private final TeamCoachRepository teamCoachRepository;
+    private final CallerAccess callerAccess;
     private final UserRepository userRepository;
-    private final TrainingAttendanceRoster roster;
-    private final Clock clock;
+    private final AttendanceRoster attendance;
+    private final ClubTime clubTime;
     private final ActivityStartRule startRule;
     private final LeaveRequestRepository leaveRequestRepository;
 
@@ -57,19 +44,19 @@ public class TrainingService {
             TrainingRepository trainingRepository,
             TrainingAttendanceRepository attendanceRepository,
             TeamService teamService,
-            TeamCoachRepository teamCoachRepository,
+            CallerAccess callerAccess,
             UserRepository userRepository,
-            TrainingAttendanceRoster roster,
-            Clock clock,
+            AttendanceRoster attendance,
+            ClubTime clubTime,
             ActivityStartRule startRule,
             LeaveRequestRepository leaveRequestRepository) {
         this.trainingRepository = trainingRepository;
         this.attendanceRepository = attendanceRepository;
         this.teamService = teamService;
-        this.teamCoachRepository = teamCoachRepository;
+        this.callerAccess = callerAccess;
         this.userRepository = userRepository;
-        this.roster = roster;
-        this.clock = clock;
+        this.attendance = attendance;
+        this.clubTime = clubTime;
         this.startRule = startRule;
         this.leaveRequestRepository = leaveRequestRepository;
     }
@@ -96,7 +83,7 @@ public class TrainingService {
         if (!endsAt.isAfter(startsAt)) {
             throw new BadRequestException("endsAt must be after startsAt");
         }
-        startRule.assertNotInPast(currentClubRole(), startsAt);
+        startRule.assertNotInPast(callerAccess.current().role(), startsAt);
 
         teamService.getTeamById(teamId);
 
@@ -109,7 +96,7 @@ public class TrainingService {
         setType(training, resolvedType);
         training.setVenue(blankToNull(venue));
         training.setStatus(TrainingStatus.SCHEDULED);
-        training.setCreatedByUserId(currentUserId());
+        training.setCreatedByUserId(callerAccess.current().userId());
         return trainingRepository.save(training);
     }
 
@@ -205,8 +192,8 @@ public class TrainingService {
         assertCanManageTeam(teamId);
         teamService.getTeamById(teamId);
         List<Training> trainings = new ArrayList<>();
-        for (Training training : trainingRepository.listForTeam(teamId, when, clock)) {
-            trainings.add(roster.freezeIfDue(training));
+        for (Training training : trainingRepository.listForTeam(teamId, when, clubTime)) {
+            trainings.add(freezeIfDue(training));
         }
         return trainings;
     }
@@ -215,7 +202,20 @@ public class TrainingService {
         Training training = trainingRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Training not found"));
         assertCanManageTeam(training.getTeamId());
-        return roster.freezeIfDue(training);
+        return freezeIfDue(training);
+    }
+
+    /** Lazy auto-freeze (ADR 0010). The rule lives in AttendanceRoster. */
+    private Training freezeIfDue(Training training) {
+        TrainingActivity activity = activity(training);
+        attendance.freezeIfDue(activity);
+        return activity.training();
+    }
+
+    /** The Träning adapter for the Närvaro module (issue #245). */
+    private TrainingActivity activity(Training training) {
+        return new TrainingActivity(
+                training, trainingRepository, attendanceRepository, leaveRequestRepository);
     }
 
     /**
@@ -236,7 +236,7 @@ public class TrainingService {
         }
         // Only a new start time is checked. Fixing the place on an old training still works.
         if (!startsAt.equals(training.getStartsAt())) {
-            startRule.assertNotInPast(currentClubRole(), startsAt);
+            startRule.assertNotInPast(callerAccess.current().role(), startsAt);
         }
         training.setStartsAt(startsAt);
         training.setEndsAt(endsAt);
@@ -274,78 +274,26 @@ public class TrainingService {
      * Frozen: only the saved rows (a player who has left stays, a new player is not shown).
      */
     @Transactional
-    public List<TrainingAttendance> listAttendance(Long trainingId) {
-        Training training = getById(trainingId);
-        return roster.currentList(training);
+    public List<AttendanceRow> listAttendance(Long trainingId) {
+        return attendance.currentList(activity(getById(trainingId)));
     }
 
     /**
      * "Klar": freezes the attendance list. Calling it again changes nothing (200).
      * Every player on the live list must be marked first, otherwise 400.
-     * A team with no players can be frozen right away (nobody to mark).
+     * The rules live in AttendanceRoster (issue #245).
      */
     @Transactional
     public Training lockAttendance(Long trainingId) {
-        Training training = getById(trainingId);
-        if (training.statusOrScheduled() == TrainingStatus.CANCELLED) {
-            throw new BadRequestException("This training is cancelled");
-        }
-        if (training.getAttendanceLockedAt() != null) {
-            return training;
-        }
-        startRule.assertAttendanceOpen(training.getStartsAt());
-        boolean someoneUnmarked = roster.currentList(training).stream()
-                .anyMatch(row -> row.getStatus() == null);
-        if (someoneUnmarked) {
-            throw new BadRequestException(
-                    "All players must be marked before the attendance list can be frozen");
-        }
-        return roster.freezeNow(training);
+        TrainingActivity activity = activity(getById(trainingId));
+        attendance.lock(activity);
+        return activity.training();
     }
 
+    /** Marks one player. The team check (getById) runs first. The rules live in AttendanceRoster. */
     @Transactional
-    public TrainingAttendance updateAttendance(Long trainingId, Long playerUserId, String statusName) {
-        Training training = getById(trainingId);
-        if (training.statusOrScheduled() == TrainingStatus.CANCELLED) {
-            throw new BadRequestException("This training is cancelled");
-        }
-        if (training.getAttendanceLockedAt() != null) {
-            throw new BadRequestException(
-                    "The attendance list for this training is frozen and can no longer be changed");
-        }
-        startRule.assertAttendanceOpen(training.getStartsAt());
-
-        if (statusName == null || statusName.isBlank()) {
-            throw new BadRequestException("status is required (PRESENT, ABSENT, or EXCUSED)");
-        }
-
-        AttendanceStatus status;
-        try {
-            status = AttendanceStatus.valueOf(statusName.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("status must be PRESENT, ABSENT, or EXCUSED");
-        }
-
-        if (!roster.isLivePlayer(training.getTeamId(), playerUserId)) {
-            throw new BadRequestException(
-                    "This player is not on the attendance list for this training");
-        }
-        if (status != AttendanceStatus.EXCUSED
-                && leaveRequestRepository.existsByPlayerUserIdAndTrainingIdAndStatus(
-                        playerUserId, training.getId(), LeaveRequestStatus.APPROVED)) {
-            throw new BadRequestException(APPROVED_LEAVE_KEEPS_EXCUSED);
-        }
-        TrainingAttendance row = attendanceRepository
-                .findByTrainingIdAndPlayerUserId(training.getId(), playerUserId)
-                .orElseGet(() -> {
-                    TrainingAttendance created = new TrainingAttendance();
-                    created.setTrainingId(training.getId());
-                    created.setPlayerUserId(playerUserId);
-                    return created;
-                });
-
-        row.setStatus(status);
-        return attendanceRepository.save(row);
+    public AttendanceRow updateAttendance(Long trainingId, Long playerUserId, String statusName) {
+        return attendance.mark(activity(getById(trainingId)), playerUserId, statusName);
     }
 
     public String getTeamName(Long teamId) {
@@ -360,64 +308,13 @@ public class TrainingService {
     /**
      * ADMIN and CHAIRMAN may manage trainings on every team.
      * A coach may manage only a team they are linked to.
-     * The link is a row in team_coaches. The role alone is not enough for a coach,
-     * and a chairman does not need that row.
+     * The rule lives in CallerAccess (issue #242). This method only picks the text.
      */
     private void assertCanManageTeam(Long teamId) {
-        ClubRole role = currentClubRole();
-        if (role != null && role.canManageAllTrainings()) {
-            return;
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(
+                    "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings");
         }
-        if (role == ClubRole.COACH && isCoachOfTeam(teamId)) {
-            return;
-        }
-        throw new AccessDeniedException(
-                "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings");
-    }
-
-    private boolean isCoachOfTeam(Long teamId) {
-        if (teamId == null) {
-            return false;
-        }
-        return teamCoachRepository.existsByTeamIdAndUserId(teamId, currentUserId());
-    }
-
-    /**
-     * The token carries one club role (ADR 0006). Spring stores it as ROLE_NAME.
-     * An unknown name is ignored so a bad token is not treated as a chairman.
-     */
-    private ClubRole currentClubRole() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return null;
-        }
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            ClubRole role = clubRoleFromAuthority(authority.getAuthority());
-            if (role != null) {
-                return role;
-            }
-        }
-        return null;
-    }
-
-    private ClubRole clubRoleFromAuthority(String authority) {
-        if (authority == null || !authority.startsWith("ROLE_")) {
-            return null;
-        }
-        String roleName = authority.substring("ROLE_".length());
-        try {
-            return ClubRole.valueOf(roleName);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 
     /**

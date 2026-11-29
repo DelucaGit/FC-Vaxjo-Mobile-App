@@ -29,6 +29,7 @@ export type TargetUser = {
 
 const ALL_ROLES: readonly ClubRoleName[] = ['ADMIN', 'CHAIRMAN', 'COACH', 'PLAYER', 'PARENT'];
 const CHAIRMAN_ROLES: readonly ClubRoleName[] = ['PLAYER', 'PARENT', 'COACH'];
+const COACH_ROLES: readonly ClubRoleName[] = ['PLAYER'];
 const NO_ROLES: readonly ClubRoleName[] = [];
 
 /** ADMIN and CHAIRMAN look after the whole club, not one team. */
@@ -61,13 +62,23 @@ export function visibleTeams<T extends { id: number }>(viewer: Viewer, allTeams:
   return allTeams.filter((team) => viewer.teamIds.includes(team.id));
 }
 
-/** Roles shown on "Ny användare". A coach adds players via "Ny spelare" instead. */
+/**
+ * Roles this role may create (issue #252). Same rule as the API (`RolePolicy.create`),
+ * pinned by `docs/testing/role-rules.csv`:
+ * ADMIN every role, CHAIRMAN Spelare, Förälder and Tränare, COACH only Spelare.
+ * A coach makes the player on "Ny spelare" (with a new Förälder in the same call)
+ * and never reaches "Ny användare", so the list there is ADMIN's or CHAIRMAN's.
+ * The role picker on a user's page also uses this list, and only ADMIN sees it.
+ */
 export function assignableRoles(role: string | null | undefined): readonly ClubRoleName[] {
   if (role === 'ADMIN') {
     return ALL_ROLES;
   }
   if (role === 'CHAIRMAN') {
     return CHAIRMAN_ROLES;
+  }
+  if (role === 'COACH') {
+    return COACH_ROLES;
   }
   return NO_ROLES;
 }

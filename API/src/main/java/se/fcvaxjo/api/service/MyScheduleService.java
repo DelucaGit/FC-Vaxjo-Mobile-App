@@ -1,22 +1,19 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.model.Training;
+import se.fcvaxjo.api.repository.LeaveRequestRepository;
+import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
@@ -34,45 +31,44 @@ public class MyScheduleService {
     private final TrainingAttendanceRepository attendanceRepository;
     private final MatchRepository matchRepository;
     private final TeamCoachRepository teamCoachRepository;
-    private final UserService userService;
     private final TeamService teamService;
-    private final TrainingAttendanceRoster roster;
-    private final MatchAttendanceRoster matchRoster;
-    private final Clock clock;
+    private final MatchAttendanceRepository matchAttendanceRepository;
+    private final LeaveRequestRepository leaveRequestRepository;
+    private final AttendanceRoster attendance;
+    private final ClubTime clubTime;
+    private final CallerAccess callerAccess;
 
     public MyScheduleService(
             UserRepository userRepository,
             TrainingRepository trainingRepository,
             TrainingAttendanceRepository attendanceRepository,
             MatchRepository matchRepository,
+            MatchAttendanceRepository matchAttendanceRepository,
+            LeaveRequestRepository leaveRequestRepository,
             TeamCoachRepository teamCoachRepository,
-            UserService userService,
             TeamService teamService,
-            TrainingAttendanceRoster roster,
-            MatchAttendanceRoster matchRoster,
-            Clock clock) {
+            AttendanceRoster attendance,
+            ClubTime clubTime,
+            CallerAccess callerAccess) {
         this.userRepository = userRepository;
         this.trainingRepository = trainingRepository;
         this.attendanceRepository = attendanceRepository;
         this.matchRepository = matchRepository;
+        this.matchAttendanceRepository = matchAttendanceRepository;
+        this.leaveRequestRepository = leaveRequestRepository;
         this.teamCoachRepository = teamCoachRepository;
-        this.userService = userService;
         this.teamService = teamService;
-        this.roster = roster;
-        this.matchRoster = matchRoster;
-        this.clock = clock;
+        this.attendance = attendance;
+        this.clubTime = clubTime;
+        this.callerAccess = callerAccess;
     }
 
     public List<AppUser> listMyChildren() {
-        assertHasRole("PARENT");
-        List<AppUser> children = userRepository.findByParentIdAndActiveTrue(currentUserId());
-        List<AppUser> players = new ArrayList<>();
-        for (AppUser child : children) {
-            if ("PLAYER".equals(userService.getRoleName(child.getRoleId()))) {
-                players.add(child);
-            }
+        Caller caller = callerAccess.current();
+        if (caller.role() != ClubRole.PARENT) {
+            throw new AccessDeniedException("Requires role PARENT");
         }
-        return players;
+        return callerAccess.ownChildren(caller);
     }
 
     /**
@@ -100,10 +96,13 @@ public class MyScheduleService {
         }
 
         List<Training> trainings =
-                trainingRepository.listForTeam(target.getTeamId(), when, clock);
+                trainingRepository.listForTeam(target.getTeamId(), when, clubTime);
         List<ScheduleRow> rows = new ArrayList<>();
         for (Training listed : trainings) {
-            Training training = roster.freezeIfDue(listed);
+            TrainingActivity activity = new TrainingActivity(
+                    listed, trainingRepository, attendanceRepository, leaveRequestRepository);
+            attendance.freezeIfDue(activity);
+            Training training = activity.training();
             String status = null;
             var attendance = attendanceRepository.findByTrainingIdAndPlayerUserId(
                     training.getId(), target.getId());
@@ -130,8 +129,11 @@ public class MyScheduleService {
             return List.of();
         }
         List<Match> matches = new ArrayList<>();
-        for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clock)) {
-            matches.add(matchRoster.freezeIfDue(listed));
+        for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clubTime)) {
+            MatchActivity activity = new MatchActivity(
+                    listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
+            attendance.freezeIfDue(activity);
+            matches.add(activity.match());
         }
         return matches;
     }
@@ -162,73 +164,33 @@ public class MyScheduleService {
     }
 
     /**
+     * Person scope comes from Caller access (issue #244). This method only
+     * keeps the empty schedule for a Förälder without children.
+     *
      * @return target player, or null when a parent has no children (empty schedule)
      */
     private AppUser resolveTargetPlayer(Long childId) {
-        Long me = currentUserId();
-        AppUser self = userRepository.findById(me)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        Caller caller = callerAccess.current();
 
-        if (hasRole("PLAYER")) {
+        if (caller.role() == ClubRole.PLAYER) {
             if (childId != null) {
                 throw new AccessDeniedException("Players can only view their own schedule");
             }
-            if (!"PLAYER".equals(userService.getRoleName(self.getRoleId()))) {
-                throw new AccessDeniedException("Not a player");
-            }
-            return self;
+            return callerAccess.personToActFor(caller, caller.userId())
+                    .orElseThrow(() -> new AccessDeniedException("Not a player"));
         }
 
-        if (hasRole("PARENT")) {
-            List<AppUser> children = listMyChildren();
-            if (children.isEmpty()) {
+        if (caller.role() == ClubRole.PARENT) {
+            if (callerAccess.ownChildren(caller).isEmpty()) {
                 if (childId != null) {
-                    throw new AccessDeniedException("That child is not linked to you");
+                    throw new AccessDeniedException(CallerAccess.CHILD_NOT_LINKED);
                 }
                 return null;
             }
-            if (childId == null) {
-                throw new BadRequestException("childId is required for parents");
-            }
-            AppUser child = userRepository.findById(childId)
-                    .orElseThrow(() -> new NotFoundException("Player not found"));
-            if (!me.equals(child.getParentId())
-                    || !"PLAYER".equals(userService.getRoleName(child.getRoleId()))
-                    || !child.isActive()) {
-                throw new AccessDeniedException("That child is not linked to you");
-            }
-            return child;
+            return callerAccess.childToActFor(caller, childId);
         }
 
         throw new AccessDeniedException("Only PLAYER or PARENT can view this schedule");
-    }
-
-    private void assertHasRole(String roleName) {
-        if (!hasRole(roleName)) {
-            throw new AccessDeniedException("Requires role " + roleName);
-        }
-    }
-
-    private boolean hasRole(String roleName) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return false;
-        }
-        String expected = "ROLE_" + roleName;
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            if (expected.equals(authority.getAuthority())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 
     public record ScheduleRow(Training training, AppUser player, String status) {

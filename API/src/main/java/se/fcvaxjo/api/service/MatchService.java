@@ -1,31 +1,22 @@
 package se.fcvaxjo.api.service;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.AttendanceStatus;
-import se.fcvaxjo.api.model.ClubRole;
-import se.fcvaxjo.api.model.LeaveRequestStatus;
 import se.fcvaxjo.api.model.HomeAway;
 import se.fcvaxjo.api.model.Match;
-import se.fcvaxjo.api.model.MatchAttendance;
 import se.fcvaxjo.api.model.MatchStatus;
 import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
-import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
 /**
@@ -36,10 +27,6 @@ import se.fcvaxjo.api.repository.UserRepository;
 @Service
 public class MatchService {
 
-    /** Issue #213: an approved leave request keeps the player EXCUSED. */
-    static final String APPROVED_LEAVE_KEEPS_EXCUSED =
-            "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.";
-
     /**
      * One sentence for "not your team" and for "no such match" when the caller
      * is a coach. Two different texts would tell the coach that the id exists.
@@ -49,31 +36,31 @@ public class MatchService {
 
     private final MatchRepository matchRepository;
     private final TeamService teamService;
-    private final TeamCoachRepository teamCoachRepository;
+    private final CallerAccess callerAccess;
     private final MatchAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
-    private final MatchAttendanceRoster roster;
-    private final Clock clock;
+    private final AttendanceRoster attendance;
+    private final ClubTime clubTime;
     private final ActivityStartRule startRule;
     private final LeaveRequestRepository leaveRequestRepository;
 
     public MatchService(
             MatchRepository matchRepository,
             TeamService teamService,
-            TeamCoachRepository teamCoachRepository,
+            CallerAccess callerAccess,
             MatchAttendanceRepository attendanceRepository,
             UserRepository userRepository,
-            MatchAttendanceRoster roster,
-            Clock clock,
+            AttendanceRoster attendance,
+            ClubTime clubTime,
             ActivityStartRule startRule,
             LeaveRequestRepository leaveRequestRepository) {
         this.matchRepository = matchRepository;
         this.teamService = teamService;
-        this.teamCoachRepository = teamCoachRepository;
+        this.callerAccess = callerAccess;
         this.attendanceRepository = attendanceRepository;
         this.userRepository = userRepository;
-        this.roster = roster;
-        this.clock = clock;
+        this.attendance = attendance;
+        this.clubTime = clubTime;
         this.startRule = startRule;
         this.leaveRequestRepository = leaveRequestRepository;
     }
@@ -113,7 +100,7 @@ public class MatchService {
         if (kickoffAt == null) {
             throw new BadRequestException("kickoffAt is required");
         }
-        startRule.assertNotInPast(currentClubRole(), kickoffAt);
+        startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
             throw new BadRequestException("venue is required");
@@ -133,7 +120,7 @@ public class MatchService {
         match.setHomeAway(homeAway);
         match.setGoalsFor(goalsFor);
         match.setGoalsAgainst(goalsAgainst);
-        match.setCreatedByUserId(currentUserId());
+        match.setCreatedByUserId(callerAccess.current().userId());
         return matchRepository.save(match);
     }
 
@@ -153,8 +140,8 @@ public class MatchService {
         assertCanManageTeam(teamId);
         teamService.getTeamById(teamId);
         List<Match> matches = new ArrayList<>();
-        for (Match match : matchRepository.listForTeam(teamId, when, clock)) {
-            matches.add(roster.freezeIfDue(match));
+        for (Match match : matchRepository.listForTeam(teamId, when, clubTime)) {
+            matches.add(freezeIfDue(match));
         }
         return matches;
     }
@@ -163,27 +150,36 @@ public class MatchService {
      * ADMIN and CHAIRMAN get 404 when the id is missing. They may see every team,
      * so 404 does not hide a match from them.
      * A coach gets the same 403 for a missing id and for another team's match.
-     * The match is auto-frozen first if its time has come (see MatchAttendanceRoster).
+     * The match is auto-frozen first if its time has come (see AttendanceRoster).
      */
     @Transactional
     public Match getById(Long id) {
-        return roster.freezeIfDue(findAllowed(id));
+        return freezeIfDue(findAllowed(id));
+    }
+
+    /** Lazy auto-freeze (ADR 0010). The rule lives in AttendanceRoster and MatchActivity. */
+    private Match freezeIfDue(Match match) {
+        MatchActivity activity = activity(match);
+        attendance.freezeIfDue(activity);
+        return activity.match();
+    }
+
+    /** The Match adapter for the Närvaro module (issue #245). */
+    private MatchActivity activity(Match match) {
+        return new MatchActivity(match, matchRepository, attendanceRepository, leaveRequestRepository);
     }
 
     private Match findAllowed(Long id) {
-        ClubRole role = currentClubRole();
-        if (role != null && role.canManageAllMatches()) {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
             return matchRepository.findById(id)
                     .orElseThrow(() -> new NotFoundException("Match not found"));
         }
-        if (role == ClubRole.COACH) {
-            Match match = matchRepository.findById(id).orElse(null);
-            if (match == null || !isCoachOfTeam(match.getTeamId())) {
-                throw new AccessDeniedException(MANAGE_DENIED);
-            }
-            return match;
+        Match match = matchRepository.findById(id).orElse(null);
+        if (match == null || !callerAccess.canManageTeam(caller, match.getTeamId())) {
+            throw new AccessDeniedException(MANAGE_DENIED);
         }
-        throw new AccessDeniedException(MANAGE_DENIED);
+        return match;
     }
 
     /**
@@ -209,7 +205,7 @@ public class MatchService {
             throw new BadRequestException("kickoffAt is required");
         }
         if (!kickoffAt.equals(match.getKickoffAt())) {
-            startRule.assertNotInPast(currentClubRole(), kickoffAt);
+            startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         }
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
@@ -269,31 +265,20 @@ public class MatchService {
      * Frozen: only the saved rows (a player who has left stays, a new player is not shown).
      */
     @Transactional
-    public List<MatchAttendance> listAttendance(Long matchId) {
-        Match match = getById(matchId);
-        return roster.currentList(match);
+    public List<AttendanceRow> listAttendance(Long matchId) {
+        return attendance.currentList(activity(getById(matchId)));
     }
 
     /**
      * "Klar": freezes the attendance list. Calling it again changes nothing (200).
      * Every player on the live list must be marked first, otherwise 400.
-     * A team with no players can be frozen right away (nobody to mark).
+     * The rules live in AttendanceRoster (issue #245).
      */
     @Transactional
     public Match lockAttendance(Long matchId) {
-        Match match = getById(matchId);
-        assertNotCancelled(match);
-        if (match.getAttendanceLockedAt() != null) {
-            return match;
-        }
-        startRule.assertAttendanceOpen(match.getKickoffAt());
-        boolean someoneUnmarked = roster.currentList(match).stream()
-                .anyMatch(row -> row.getStatus() == null);
-        if (someoneUnmarked) {
-            throw new BadRequestException(
-                    "All players must be marked before the attendance list can be frozen");
-        }
-        return roster.freezeNow(match);
+        MatchActivity activity = activity(getById(matchId));
+        attendance.lock(activity);
+        return activity.match();
     }
 
     /**
@@ -302,44 +287,8 @@ public class MatchService {
      * and never learns anything about the player.
      */
     @Transactional
-    public MatchAttendance updateAttendance(Long matchId, Long playerUserId, String statusName) {
-        Match match = getById(matchId);
-        assertNotCancelled(match);
-        if (match.getAttendanceLockedAt() != null) {
-            throw new BadRequestException(
-                    "The attendance list for this match is frozen and can no longer be changed");
-        }
-        startRule.assertAttendanceOpen(match.getKickoffAt());
-
-        if (statusName == null || statusName.isBlank()) {
-            throw new BadRequestException("status is required (PRESENT, ABSENT, or EXCUSED)");
-        }
-        AttendanceStatus status;
-        try {
-            status = AttendanceStatus.valueOf(statusName.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("status must be PRESENT, ABSENT, or EXCUSED");
-        }
-
-        if (!roster.isLivePlayer(match.getTeamId(), playerUserId)) {
-            throw new BadRequestException(
-                    "This player is not on the attendance list for this match");
-        }
-        if (status != AttendanceStatus.EXCUSED
-                && leaveRequestRepository.existsByPlayerUserIdAndMatchIdAndStatus(
-                        playerUserId, match.getId(), LeaveRequestStatus.APPROVED)) {
-            throw new BadRequestException(APPROVED_LEAVE_KEEPS_EXCUSED);
-        }
-        MatchAttendance row = attendanceRepository
-                .findByMatchIdAndPlayerUserId(match.getId(), playerUserId)
-                .orElseGet(() -> {
-                    MatchAttendance created = new MatchAttendance();
-                    created.setMatchId(match.getId());
-                    created.setPlayerUserId(playerUserId);
-                    return created;
-                });
-        row.setStatus(status);
-        return attendanceRepository.save(row);
+    public AttendanceRow updateAttendance(Long matchId, Long playerUserId, String statusName) {
+        return attendance.mark(activity(getById(matchId)), playerUserId, statusName);
     }
 
     public AppUser getPlayer(Long playerUserId) {
@@ -399,59 +348,10 @@ public class MatchService {
         }
     }
 
+    /** ADMIN, CHAIRMAN, or a coach of this team. The rule lives in CallerAccess (issue #242). */
     private void assertCanManageTeam(Long teamId) {
-        ClubRole role = currentClubRole();
-        if (role != null && role.canManageAllMatches()) {
-            return;
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(MANAGE_DENIED);
         }
-        if (role == ClubRole.COACH && isCoachOfTeam(teamId)) {
-            return;
-        }
-        throw new AccessDeniedException(MANAGE_DENIED);
-    }
-
-    private boolean isCoachOfTeam(Long teamId) {
-        if (teamId == null) {
-            return false;
-        }
-        return teamCoachRepository.existsByTeamIdAndUserId(teamId, currentUserId());
-    }
-
-    /**
-     * The token carries one club role (ADR 0006). Spring stores it as ROLE_NAME.
-     * An unknown name is ignored so a bad token is not treated as a chairman.
-     */
-    private ClubRole currentClubRole() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return null;
-        }
-        for (GrantedAuthority authority : auth.getAuthorities()) {
-            ClubRole role = clubRoleFromAuthority(authority.getAuthority());
-            if (role != null) {
-                return role;
-            }
-        }
-        return null;
-    }
-
-    private ClubRole clubRoleFromAuthority(String authority) {
-        if (authority == null || !authority.startsWith("ROLE_")) {
-            return null;
-        }
-        String roleName = authority.substring("ROLE_".length());
-        try {
-            return ClubRole.valueOf(roleName);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Long id)) {
-            throw new AccessDeniedException("Not logged in");
-        }
-        return id;
     }
 }

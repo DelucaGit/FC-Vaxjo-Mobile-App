@@ -3,8 +3,6 @@ package se.fcvaxjo.api.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -15,7 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,11 +22,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.AttendanceStatus;
 import se.fcvaxjo.api.model.Training;
 import se.fcvaxjo.api.model.TrainingAttendance;
 import se.fcvaxjo.api.repository.MatchRepository;
+import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
+import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.service.MyScheduleService.ScheduleRow;
@@ -50,22 +50,27 @@ class MyScheduleServiceTest {
     private MatchRepository matchRepository;
 
     @Mock
-    private UserService userService;
+    private RoleRepository roleRepository;
+
+    @Mock
+    private TeamCoachRepository teamCoachRepository;
 
     @Mock
     private TeamService teamService;
 
     @Mock
-    private TrainingAttendanceRoster roster;
+    private AttendanceRoster attendance;
 
-    @InjectMocks
     private MyScheduleService myScheduleService;
 
     @BeforeEach
-    void trainingsAreNeverDueHere() {
-        // The auto-freeze rule is tested over HTTP with a controllable clock.
-        lenient().when(roster.freezeIfDue(any(Training.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+    void setUp() {
+        // Real caller access on the same mocked tables, so the person rule (#244) runs for real.
+        CallerAccess callerAccess = new CallerAccess(teamCoachRepository, userRepository, roleRepository);
+        myScheduleService = new MyScheduleService(
+                userRepository, trainingRepository, attendanceRepository, matchRepository, null, null,
+                teamCoachRepository, teamService, attendance, null, callerAccess);
+        // The mocked AttendanceRoster does nothing. Auto-freeze is tested in AttendanceRosterTest and over HTTP.
     }
 
     @AfterEach
@@ -81,7 +86,7 @@ class MyScheduleServiceTest {
         Training training = training(100L, 10L);
 
         when(userRepository.findById(20L)).thenReturn(Optional.of(player));
-        when(userService.getRoleName(2L)).thenReturn("PLAYER");
+        when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
         when(trainingRepository.listForTeam(10L, null, null))
                 .thenReturn(List.of(training));
 
@@ -101,9 +106,6 @@ class MyScheduleServiceTest {
     void playerCannotPassChildId() {
         setAuth(20L, "PLAYER");
 
-        AppUser player = player(20L, 10L, null);
-        when(userRepository.findById(20L)).thenReturn(Optional.of(player));
-
         assertThrows(AccessDeniedException.class,
                 () -> myScheduleService.listMyTrainings(99L));
     }
@@ -112,14 +114,11 @@ class MyScheduleServiceTest {
     void parentSeesLinkedChildSchedule() {
         setAuth(50L, "PARENT");
 
-        AppUser parent = parent(50L);
         AppUser child = player(20L, 10L, 50L);
         Training training = training(100L, 10L);
 
-        when(userRepository.findById(50L)).thenReturn(Optional.of(parent));
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of(child));
-        when(userService.getRoleName(2L)).thenReturn("PLAYER");
-        when(userRepository.findById(20L)).thenReturn(Optional.of(child));
+        when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
         when(trainingRepository.listForTeam(10L, null, null))
                 .thenReturn(List.of(training));
         when(attendanceRepository.findByTrainingIdAndPlayerUserId(100L, 20L))
@@ -136,14 +135,10 @@ class MyScheduleServiceTest {
     void parentBlockedOnStrangerChild() {
         setAuth(50L, "PARENT");
 
-        AppUser parent = parent(50L);
         AppUser ownChild = player(20L, 10L, 50L);
-        AppUser stranger = player(99L, 10L, 77L);
 
-        when(userRepository.findById(50L)).thenReturn(Optional.of(parent));
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of(ownChild));
-        when(userService.getRoleName(2L)).thenReturn("PLAYER");
-        when(userRepository.findById(99L)).thenReturn(Optional.of(stranger));
+        when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
 
         assertThrows(AccessDeniedException.class,
                 () -> myScheduleService.listMyTrainings(99L));
@@ -153,12 +148,10 @@ class MyScheduleServiceTest {
     void parentRequiresChildIdWhenHasChildren() {
         setAuth(50L, "PARENT");
 
-        AppUser parent = parent(50L);
         AppUser child = player(20L, 10L, 50L);
 
-        when(userRepository.findById(50L)).thenReturn(Optional.of(parent));
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of(child));
-        when(userService.getRoleName(2L)).thenReturn("PLAYER");
+        when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
 
         assertThrows(BadRequestException.class,
                 () -> myScheduleService.listMyTrainings(null));
@@ -168,8 +161,6 @@ class MyScheduleServiceTest {
     void parentWithNoChildrenGetsEmptySchedule() {
         setAuth(50L, "PARENT");
 
-        AppUser parent = parent(50L);
-        when(userRepository.findById(50L)).thenReturn(Optional.of(parent));
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of());
 
         List<ScheduleRow> rows = myScheduleService.listMyTrainings(null);
@@ -183,7 +174,7 @@ class MyScheduleServiceTest {
 
         AppUser child = player(20L, 10L, 50L);
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of(child));
-        when(userService.getRoleName(2L)).thenReturn("PLAYER");
+        when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
 
         List<AppUser> children = myScheduleService.listMyChildren();
 
@@ -210,13 +201,11 @@ class MyScheduleServiceTest {
         return user;
     }
 
-    private AppUser parent(Long id) {
-        AppUser user = new AppUser();
-        user.setId(id);
-        user.setName("Parent " + id);
-        user.setRoleId(3L);
-        user.setActive(true);
-        return user;
+    private Role playerRole() {
+        Role role = new Role();
+        role.setId(2L);
+        role.setName("PLAYER");
+        return role;
     }
 
     private Training training(Long id, Long teamId) {
