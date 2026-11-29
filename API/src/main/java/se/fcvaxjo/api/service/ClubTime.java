@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 import org.springframework.stereotype.Component;
@@ -60,5 +61,20 @@ public class ClubTime {
      */
     public static Instant toInstant(LocalDateTime clubTime) {
         return clubTime.atZone(ZONE).toInstant();
+    }
+
+    /**
+     * A club wall-clock time with Sweden's UTC offset at that moment (issue #253):
+     * +01:00 in winter, +02:00 in summer. This is how the API sends every time in a response,
+     * so the app gets the moment without knowing Swedish time-zone rules.
+     * Gap and overlap times are resolved as in {@link #toInstant(LocalDateTime)}.
+     */
+    public static OffsetDateTime withOffset(LocalDateTime clubTime) {
+        return clubTime.atZone(ZONE).toOffsetDateTime();
+    }
+
+    /** A moment with any offset, as a club wall-clock time. 15:30Z becomes 17:30 in summer. */
+    public static LocalDateTime toClubTime(OffsetDateTime moment) {
+        return toClubTime(moment.toInstant());
     }
 }

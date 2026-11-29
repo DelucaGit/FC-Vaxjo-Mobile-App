@@ -2,18 +2,23 @@
  * The club-time module (#250): the one place for the app's time rules.
  * Pure functions: same input, same output. "Now" is never read here, callers pass it in.
  *
- * Time zone decision: all API date-times are the club's wall clock
- * ("2026-11-12T17:30:00", no offset). The rules here read them as the phone's
- * own local time, as the app always has. For the club's phones that is Swedish time.
- * `startInstant` is the single place that turns wall-clock text into a moment, so
- * a switch to Europe/Stockholm (the API's CLUB_ZONE) is a change in that one function.
+ * Time zone decision (#250, #253): the club's time zone is Stockholm. The API sends every
+ * date-time as the club's wall clock plus Sweden's offset at that moment
+ * ("2026-11-12T17:30:00+01:00"), so the app needs no time-zone rules of its own:
+ * - `startInstant` reads the moment straight from the offset. It is the single place that
+ *   turns API date-time text into a moment. Text without an offset is read in the phone's
+ *   own time zone, as the app always did.
+ * - Labels show the wall-clock part as written ("17:30"), whatever zone the phone is in.
  *
  * Swedish date labels from the design spec (section 5, "Datumformat").
  *
- * Input is a Date or the API's local date-time string ("2026-11-12T17:30:00").
+ * Input is a Date or the API's date-time string ("2026-11-12T17:30:00+01:00").
  * A date-only string ("2026-11-12") is read as local midnight, not UTC midnight,
  * so it never slides to the day before.
  */
+
+/** "2026-11-12T17:30:00+01:00": the wall-clock parts and the offset (null when there is none). */
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const DAYS = ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'];
@@ -27,6 +32,13 @@ export function toDate(value: DateInput): Date {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (dateOnly) {
     return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
+  // With an offset, keep the club's wall clock as written, so labels do not shift on a
+  // phone set to another time zone.
+  const m = DATE_TIME.exec(value);
+  if (m && m[7] && m[7] !== 'Z') {
+    const [year, month, day, hour, minute, second] = m.slice(1, 7).map((part) => Number(part ?? 0));
+    return new Date(year, month - 1, day, hour, minute, second);
   }
   return new Date(value);
 }
@@ -83,16 +95,25 @@ export function localDateTime(day: string, minutesAfterMidnight: number): string
 }
 
 /**
- * The moment (ms since epoch) of the API's local date-time "2026-11-12T17:30:00".
+ * The moment (ms since epoch) of the API's date-time "2026-11-12T17:30:00+01:00".
  * Seconds are ignored. Null when the text is not a date-time. This is the one place
- * that decides which time zone the wall-clock text is read in.
+ * that decides which moment the text means: the offset when there is one ("Z" = UTC),
+ * otherwise the phone's own time zone.
  */
 export function startInstant(startsAt: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(startsAt);
+  const m = DATE_TIME.exec(startsAt);
   if (!m) {
     return null;
   }
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime();
+  const [year, month, day, hour, minute] = m.slice(1, 6).map(Number);
+  const offset = m[7];
+  if (!offset) {
+    return new Date(year, month - 1, day, hour, minute).getTime();
+  }
+  const sign = offset.startsWith('-') ? -1 : 1;
+  const offsetMinutes =
+    offset === 'Z' ? 0 : sign * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4, 6)));
+  return Date.UTC(year, month - 1, day, hour, minute) - offsetMinutes * 60_000;
 }
 
 /** A calendar day as "2026-11-22". `month` is 0-11, like `Date.getMonth()`. */

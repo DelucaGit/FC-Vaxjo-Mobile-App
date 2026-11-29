@@ -31,7 +31,7 @@ import {
   type Aktivitet,
 } from '../lib/activities/aktivitet';
 import { homeTimeline } from '../lib/activities/homeTimeline';
-import { toDate } from '../lib/dates';
+import { startInstant } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
 
@@ -119,7 +119,7 @@ export default function ScheduleScreen({ navigation }: Props) {
     }
     const activity = data.activities.find((a) => a.key === card.key);
     // Only before the start (the API says no from then on), and never when cancelled.
-    if (!activity || activity.cancelled || toDate(activity.startsAt) <= data.now) {
+    if (!activity || activity.cancelled || (startInstant(activity.startsAt) ?? Infinity) <= data.now.getTime()) {
       return null;
     }
     return (
@@ -232,7 +232,7 @@ export function MyActivityList({ title, when, onBack }: ListProps) {
 function TrainingRow({ training, now }: { training: Aktivitet; now: number }) {
   const cancelled = training.cancelled;
   // "Past" means the training has ended; only then can the coach have marked it.
-  const past = toDate(training.endsAt ?? training.startsAt).getTime() < now;
+  const past = (startInstant(training.endsAt ?? training.startsAt) ?? Infinity) < now;
   return (
     <Row testID={`training-${training.id}`}>
       <RowTitle style={cancelled ? styles.cancelledTitle : undefined}>{training.title}</RowTitle>
