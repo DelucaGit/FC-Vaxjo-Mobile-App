@@ -11,6 +11,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Role;
@@ -36,6 +37,9 @@ import se.fcvaxjo.api.repository.UserRepository;
  */
 @Component
 public class CallerAccess {
+
+    static final String CHILD_ID_REQUIRED = "childId is required for parents";
+    static final String CHILD_NOT_LINKED = "That child is not linked to you";
 
     private static final String PLAYER = "PLAYER";
 
@@ -137,6 +141,19 @@ public class CallerAccess {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The child a Förälder names in childId (decided in #244): no childId is
+     * 400, a childId that is not one of the caller's own children (or does not
+     * exist) is 403. One rule for the schedule, my coaches and the leave request list.
+     */
+    public AppUser childToActFor(Caller caller, Long childId) {
+        if (childId == null) {
+            throw new BadRequestException(CHILD_ID_REQUIRED);
+        }
+        return personToActFor(caller, childId)
+                .orElseThrow(() -> new AccessDeniedException(CHILD_NOT_LINKED));
     }
 
     /** True when {@link #personToActFor(Caller, Long)} finds the person. */

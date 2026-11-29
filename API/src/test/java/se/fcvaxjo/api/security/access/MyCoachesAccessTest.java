@@ -87,10 +87,10 @@ class MyCoachesAccessTest extends ClubApiTest {
     }
 
     @Test
-    void parent_unknownChildIsNotFound() throws Exception {
+    void parent_unknownChildIsForbidden() throws Exception {
         get(Actor.PARENT_ALFA, PATH, "childId", "999999")
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Player not found"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("That child is not linked to you"));
     }
 
     @Test

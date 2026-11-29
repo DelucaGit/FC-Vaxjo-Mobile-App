@@ -136,7 +136,7 @@ public class LeaveRequestService {
         return toResponse(leaveRequestRepository.save(row));
     }
 
-    /** PLAYER: own requests (no childId). PARENT: all own children, or only childId. */
+    /** PLAYER: own requests (no childId). PARENT: childId is required (400 without it, 403 if not an own child). */
     public List<LeaveRequestResponse> listMine(Long childId) {
         Caller caller = callerAccess.current();
         Long me = caller.userId();
@@ -147,17 +147,7 @@ public class LeaveRequestService {
             }
             playerIds.add(me);
         } else if (caller.role() == ClubRole.PARENT) {
-            // #244 open decision: without childId this lists every own child,
-            // while the schedule answers 400. Kept as it was until Marcel decides.
-            if (childId == null) {
-                for (AppUser child : callerAccess.ownChildren(caller)) {
-                    playerIds.add(child.getId());
-                }
-            } else if (callerAccess.canActFor(caller, childId)) {
-                playerIds.add(childId);
-            } else {
-                throw new AccessDeniedException(NOT_YOUR_PLAYER);
-            }
+            playerIds.add(callerAccess.childToActFor(caller, childId).getId());
         } else {
             throw new AccessDeniedException(NOT_YOUR_PLAYER);
         }
