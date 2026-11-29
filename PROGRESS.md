@@ -881,3 +881,14 @@ The rule lives in one place, `CallerAccess.childToActFor`; the services no longe
 Decision (Marcel in #250): the club's time zone is Europe/Stockholm. Implemented in #253: every time the API sends in a response carries Sweden's UTC offset at that moment, for example `2026-03-30T17:30:00+02:00` in summer and `2026-11-06T18:00:00+01:00` in winter. The wall-clock part is unchanged, so dates and times on screen stay the same. Requests still send wall-clock time without an offset; a time with an offset is also accepted and turned into Swedish time. One Jackson component (`config/ClubTimeJson`, using `ClubTime`) does this for every `LocalDateTime`. In the app, `startInstant` in `lib/dates.ts` reads the moment from the offset, so a phone in another time zone gets the right "has it started" and "attendance open". Labels keep showing the wall clock as written.
 
 Why: Hermes cannot be trusted to convert time zones on iOS, while Java has complete, up-to-date zone rules, so the server says which moment it means.
+
+## Render and Neon in production (29/11-2026)
+
+Status (Marcel): the API runs on Render with its database on Neon. The app is built with Expo, talks to the Render API and works on a real phone. #158, #183, #100 and #184 are closed.
+
+The data in Neon is test data. No real players are in yet; that is #70 and #185.
+
+Open before the pilot starts:
+- Remove the test data from Neon before the pilot team's players go in (#70).
+- Take a `pg_dump` backup and test a restore once. The checklist in `docs/deploy-render.md` is not ticked off yet.
+- Check which header Render uses for the client IP (#159).
