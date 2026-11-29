@@ -7,8 +7,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Match;
@@ -167,7 +165,7 @@ public class MyScheduleService {
 
     /**
      * Person scope comes from Caller access (issue #244). This method only
-     * decides what a missing or unknown childId means for the schedule.
+     * keeps the empty schedule for a Förälder without children.
      *
      * @return target player, or null when a parent has no children (empty schedule)
      */
@@ -189,18 +187,7 @@ public class MyScheduleService {
                 }
                 return null;
             }
-            // #244 open decision: the schedule says 400 here, the leave request list
-            // gives every own child instead. Kept as it was until Marcel decides.
-            if (childId == null) {
-                throw new BadRequestException("childId is required for parents");
-            }
-            return callerAccess.personToActFor(caller, childId).orElseThrow(() -> {
-                // #244 open decision: an unknown id is 404 here but 403 on leave requests.
-                if (!userRepository.existsById(childId)) {
-                    return new NotFoundException("Player not found");
-                }
-                return new AccessDeniedException("That child is not linked to you");
-            });
+            return callerAccess.childToActFor(caller, childId);
         }
 
         throw new AccessDeniedException("Only PLAYER or PARENT can view this schedule");

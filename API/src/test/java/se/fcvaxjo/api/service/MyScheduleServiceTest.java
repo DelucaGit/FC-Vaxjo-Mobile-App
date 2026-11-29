@@ -139,7 +139,6 @@ class MyScheduleServiceTest {
 
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of(ownChild));
         when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
-        when(userRepository.existsById(99L)).thenReturn(true);
 
         assertThrows(AccessDeniedException.class,
                 () -> myScheduleService.listMyTrainings(99L));

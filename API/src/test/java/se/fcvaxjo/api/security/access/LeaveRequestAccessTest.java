@@ -281,12 +281,18 @@ class LeaveRequestAccessTest extends ClubApiTest {
     }
 
     @Test
-    void parent_listsAllOwnChildrenWithoutChildId() throws Exception {
+    void parent_withoutChildId_isBadRequest() throws Exception {
+        // Decided in #244: same as the schedule, a parent must say which child.
         createAsPlayer(SECRET_REASON);
-        createForExtraAsParent();
         get(Actor.PARENT_ALFA, PATH)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("childId is required for parents"));
+    }
+
+    @Test
+    void parent_unknownChildId_isForbidden() throws Exception {
+        get(Actor.PARENT_ALFA, PATH, "childId", String.valueOf(UNKNOWN_ID))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -302,9 +308,8 @@ class LeaveRequestAccessTest extends ClubApiTest {
     @Test
     void otherParent_doesNotSeeTheReason() throws Exception {
         createAsPlayer(SECRET_REASON);
-        get(Actor.PARENT_BETA, PATH)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)))
+        get(Actor.PARENT_BETA, PATH, "childId", String.valueOf(world.playerAlfaId()))
+                .andExpect(status().isForbidden())
                 .andExpect(content().string(not(containsString(SECRET_REASON))));
     }
 

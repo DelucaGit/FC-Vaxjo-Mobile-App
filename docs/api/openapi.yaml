@@ -1399,7 +1399,7 @@ paths:
       summary: Mina (eller mina barns) ledighetsbegäranden
       description: |
         - PLAYER: egna begäranden. `childId` får inte skickas (403).
-        - PARENT: utan `childId` alla egna (aktiva) barns begäranden; med `childId` bara det barnet, som måste vara eget (403 annars).
+        - PARENT: `childId` krävs (400 "childId is required for parents"); barnet måste vara förälderns eget, aktivt och PLAYER (403 "That child is not linked to you", även för ett id som inte finns). Samma regel som schemat (#244).
         Senast skapade först. Orsaken visas bara för spelaren och spelarens förälder.
       x-roles: [PLAYER, PARENT]
       x-scope: PLAYER endast sig själv; PARENT endast egna (länkade, aktiva) barn.
@@ -1408,7 +1408,7 @@ paths:
         - name: childId
           in: query
           required: false
-          description: Barnets användar-id (valfritt för PARENT, förbjudet för PLAYER).
+          description: Barnets användar-id (krävs för PARENT, förbjudet för PLAYER).
           schema: { type: integer, format: int64 }
       responses:
         '200':
@@ -1418,6 +1418,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/LeaveRequestResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -1655,7 +1656,7 @@ paths:
         Samma personkontroll som `GET /api/my/trainings`.
         - PLAYER: aktiva tränare (`team_coaches`) i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
         - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Okänt id ger 404 "Player not found".
+          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Ett id som inte finns ger samma 403 (#244).
           Förälder utan barn får tom lista.
         Svaret har bara id, namn, e-post och telefon, så att familjen kan nå tränaren (ADR 0009).
         Inaktiva tränare och tränare i andra lag är aldrig med. `GET /api/teams/{id}/coaches` är oförändrad (PLAYER och PARENT får 403).
@@ -1731,7 +1732,7 @@ paths:
         Samma frysregler som personalens närvarolista: en träning som har passerat `endsAt` + 6 timmar fryses
         först. `status` är spelarens sparade status, eller null om spelaren inte är markerad eller inte finns
         på den frysta listan.
-        Fel: "User not found", "Player not found" (404).
+        Fel: "User not found" (404). Ett barn-id som inte finns eller inte är förälderns ger 403 (#244).
       x-roles: [PLAYER, PARENT]
       x-scope: PARENT endast egna (länkade, aktiva) barn; PLAYER endast sig själv.
       x-source: MyScheduleController.listTrainings → MyScheduleService.listMyTrainings

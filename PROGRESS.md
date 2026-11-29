@@ -869,3 +869,9 @@ Why: no cost while only the developer tests. Cost: Render Free sleeps after 15 m
 ## CHAIRMAN may list teams in Mina lag (#240)
 
 Decision (confirmed by Marcel in #240, 2026-11-29): `GET /api/my/teams` gives ADMIN and CHAIRMAN every team and COACH only the teams in `team_coaches`. PLAYER and PARENT stay 403. This follows ADR 0006 (Ordförande sees every Lag) and replaces the earlier contract gap noted above. The app still sends club-wide roles to `GET /teams` on its team-picker screens, which is not wrong, only no longer needed.
+
+## Person scope for a Förälder (#244)
+
+Decision (confirmed by Marcel in #244, 2026-11-29): (1) a Förälder who leaves out `childId` gets 400 on the schedule (`/my/trainings`, `/my/matches`) and on `/my/coaches`, as before. (2) `GET /my/leave-requests` follows the same rule: 400 "childId is required for parents" instead of listing every own child. (3) A `childId` that is not the Förälder's own child, or does not exist, is 403 "That child is not linked to you" everywhere (the schedule and `/my/coaches` used to answer 404 for an unknown id).
+
+The rule lives in one place, `CallerAccess.childToActFor`; the services no longer decide it. The app needs no change: it already sends `childId` for a Förälder. A Förälder with no children and no `childId` still gets an empty schedule.
