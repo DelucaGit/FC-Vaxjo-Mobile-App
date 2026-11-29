@@ -1,4 +1,4 @@
-import { toDate } from '../dates';
+import { startInstant } from '../dates';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ export function homeTimeline<T extends { startsAt: string }>(
 ): HomeTimeline<T> {
   const nowMs = now.getTime();
   const upcoming = items
-    .map((item) => ({ item, at: toDate(item.startsAt).getTime() }))
+    .map((item) => ({ item, at: startInstant(item.startsAt) ?? NaN }))
     .filter(({ at }) => at > nowMs)
     .sort((a, b) => a.at - b.at);
 

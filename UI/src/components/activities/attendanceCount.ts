@@ -1,6 +1,6 @@
 import type { AttendanceRow } from '../../api/trainings';
 import type { Aktivitet } from '../../lib/activities/aktivitet';
-import { toDate } from '../../lib/dates';
+import { startInstant } from '../../lib/dates';
 
 /**
  * Only an activity that has started, is not locked and is not cancelled can have
@@ -10,7 +10,7 @@ export function needsAttendanceCount(item: Aktivitet, now: Date): boolean {
   return (
     !item.cancelled &&
     item.attendanceLockedAt == null &&
-    toDate(item.startsAt).getTime() <= now.getTime()
+    (startInstant(item.startsAt) ?? Infinity) <= now.getTime()
   );
 }
 

@@ -101,6 +101,26 @@ describe('club time rules (#250)', () => {
     expect(startInstant('nonsense')).toBeNull();
   });
 
+  // #253: the API sends Sweden's offset, so the moment does not depend on the phone's zone.
+  test.each([
+    ['2026-03-29T01:30:00+01:00', Date.UTC(2026, 2, 29, 0, 30)],
+    ['2026-03-29T18:00:00+02:00', Date.UTC(2026, 2, 29, 16, 0)],
+    ['2026-10-25T01:30:00+02:00', Date.UTC(2026, 9, 24, 23, 30)],
+    ['2026-10-25T18:00:00+01:00', Date.UTC(2026, 9, 25, 17, 0)],
+    ['2026-11-12T17:30:45.123+01:00', Date.UTC(2026, 10, 12, 16, 30)],
+    ['2026-11-12T16:30:00Z', Date.UTC(2026, 10, 12, 16, 30)],
+    ['2026-11-12T11:30:00-05:00', Date.UTC(2026, 10, 12, 16, 30)],
+  ])('startInstant reads the offset in %s', (text, expected) => {
+    expect(startInstant(text)).toBe(expected);
+  });
+
+  test('labels show the wall clock as written when there is an offset', () => {
+    expect(activityDateLabel('2026-11-10T17:30:00+01:00', '2026-11-10T19:00:00+01:00')).toBe(
+      'Tis 10 nov · 17:30–19:00',
+    );
+    expect(lockedLabel('2026-03-29T18:05:00+02:00')).toBe('Låst 29 mar 18:05');
+  });
+
   test('day keys', () => {
     expect(dayKey(2026, 10, 2)).toBe('2026-11-02');
     expect(dayKeyOf(new Date(2026, 2, 29, 23, 59))).toBe('2026-03-29');
