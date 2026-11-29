@@ -59,7 +59,7 @@ class MatchEndTimeTest extends ClubApiTest {
 
         post(Actor.COACH_ALFA, "/api/matches", request)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.endsAt").value("2026-12-20T15:00:00"));
+                .andExpect(jsonPath("$.endsAt").value("2026-12-20T15:00:00+01:00"));
     }
 
     @Test
@@ -91,9 +91,9 @@ class MatchEndTimeTest extends ClubApiTest {
 
         put(Actor.COACH_ALFA, oneMatch(), withEnd)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.endsAt").value("2026-12-21T17:00:00"));
+                .andExpect(jsonPath("$.endsAt").value("2026-12-21T17:00:00+01:00"));
         get(Actor.COACH_ALFA, oneMatch())
-                .andExpect(jsonPath("$.endsAt").value("2026-12-21T17:00:00"));
+                .andExpect(jsonPath("$.endsAt").value("2026-12-21T17:00:00+01:00"));
 
         // PUT replaces the details, so leaving endsAt out clears it.
         put(Actor.COACH_ALFA, oneMatch(), SampleRequests.matchChange())
@@ -139,14 +139,14 @@ class MatchEndTimeTest extends ClubApiTest {
 
         get(Actor.COACH_ALFA, "/api/matches", "teamId", String.valueOf(world.teamAlfaId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00"));
+                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00+01:00"));
         get(Actor.PLAYER_ALFA, "/api/my/matches")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00"));
+                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00+01:00"));
         // A parent picks the child with childId.
         get(Actor.PARENT_ALFA, "/api/my/matches", "childId", String.valueOf(world.playerAlfaId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00"));
+                .andExpect(jsonPath("$[0].endsAt").value("2026-12-12T16:00:00+01:00"));
     }
 
     // ---- automatic freeze ----

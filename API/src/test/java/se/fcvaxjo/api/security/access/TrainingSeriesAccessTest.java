@@ -37,11 +37,11 @@ class TrainingSeriesAccessTest extends ClubApiTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[*].startsAt", contains(
-                        "2026-01-01T18:00:00",
-                        "2026-01-06T18:00:00",
-                        "2026-01-08T18:00:00",
-                        "2026-01-13T18:00:00")))
-                .andExpect(jsonPath("$[0].endsAt").value("2026-01-01T19:30:00"))
+                        "2026-01-01T18:00:00+01:00",
+                        "2026-01-06T18:00:00+01:00",
+                        "2026-01-08T18:00:00+01:00",
+                        "2026-01-13T18:00:00+01:00")))
+                .andExpect(jsonPath("$[0].endsAt").value("2026-01-01T19:30:00+01:00"))
                 .andExpect(jsonPath("$[0].type").value("FOOTBALL"))
                 .andExpect(jsonPath("$[0].venue").value("Konstgräset"))
                 .andExpect(jsonPath("$[0].teamId").value(world.teamAlfaId()));
@@ -54,8 +54,8 @@ class TrainingSeriesAccessTest extends ClubApiTest {
                 LocalDate.of(2025, 12, 23), LocalDate.of(2026, 1, 9), LocalTime.of(12, 0)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$[*].startsAt", contains(
-                        "2026-01-06T12:00:00",
-                        "2026-01-08T12:00:00")));
+                        "2026-01-06T12:00:00+01:00",
+                        "2026-01-08T12:00:00+01:00")));
     }
 
     @Test
