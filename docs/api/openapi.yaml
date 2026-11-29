@@ -1404,7 +1404,7 @@ paths:
       summary: Mina (eller mina barns) ledighetsbegäranden
       description: |
         - PLAYER: egna begäranden. `childId` får inte skickas (403).
-        - PARENT: `childId` krävs (400 "childId is required for parents"); barnet måste vara förälderns eget, aktivt och PLAYER (403 "That child is not linked to you", även för ett id som inte finns). Samma regel som schemat (#244).
+        - PARENT: `childId` krävs (400 "Välj vilket barn det gäller."); barnet måste vara förälderns eget, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn.", även för ett id som inte finns). Samma regel som schemat (#244).
         Senast skapade först. Orsaken visas bara för spelaren och spelarens förälder.
       x-roles: [PLAYER, PARENT]
       x-scope: PLAYER endast sig själv; PARENT endast egna (länkade, aktiva) barn.
@@ -1626,8 +1626,8 @@ paths:
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
         - PLAYER: eget lags matcher. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Förälder utan barn får tom lista.
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Svaret har motståndare, tid, plats, hemma/borta och resultat. Ingen e-post, ingen telefon, inget `createdByUserId`.
       x-roles: [PLAYER, PARENT]
       x-scope: PARENT endast egna (länkade, aktiva) barn; PLAYER endast sig själv.
@@ -1660,8 +1660,8 @@ paths:
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
         - PLAYER: aktiva tränare (`team_coaches`) i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Ett id som inte finns ger samma 403 (#244).
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Ett id som inte finns ger samma 403 (#244).
           Förälder utan barn får tom lista.
         Svaret har bara id, namn, e-post och telefon, så att familjen kan nå tränaren (ADR 0009).
         Inaktiva tränare och tränare i andra lag är aldrig med. `GET /api/teams/{id}/coaches` är oförändrad (PLAYER och PARENT får 403).
@@ -1732,8 +1732,8 @@ paths:
       summary: Mitt (eller mitt barns) träningsschema med närvarostatus
       description: |
         - PLAYER: eget lags träningar + egen status. `childId` får inte skickas (403 "Players can only view their own schedule").
-        - PARENT: `childId` krävs om föräldern har barn (400 "childId is required for parents"); barnet måste vara
-          föräldrens, aktivt och PLAYER (403 "That child is not linked to you"). Förälder utan barn får tom lista.
+        - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
+          föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Samma frysregler som personalens närvarolista: en träning som har passerat `endsAt` + 6 timmar fryses
         först. `status` är spelarens sparade status, eller null om spelaren inte är markerad eller inte finns
         på den frysta listan.

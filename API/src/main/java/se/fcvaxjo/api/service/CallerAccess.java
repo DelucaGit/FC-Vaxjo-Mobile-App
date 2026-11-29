@@ -38,8 +38,8 @@ import se.fcvaxjo.api.repository.UserRepository;
 @Component
 public class CallerAccess {
 
-    static final String CHILD_ID_REQUIRED = "childId is required for parents";
-    static final String CHILD_NOT_LINKED = "That child is not linked to you";
+    static final String CHILD_ID_REQUIRED = "Välj vilket barn det gäller.";
+    static final String CHILD_NOT_LINKED = "Du kan bara se information om dina egna barn.";
 
     private static final String PLAYER = "PLAYER";
 

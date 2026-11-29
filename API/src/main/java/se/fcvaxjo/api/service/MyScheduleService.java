@@ -183,7 +183,7 @@ public class MyScheduleService {
         if (caller.role() == ClubRole.PARENT) {
             if (callerAccess.ownChildren(caller).isEmpty()) {
                 if (childId != null) {
-                    throw new AccessDeniedException("That child is not linked to you");
+                    throw new AccessDeniedException(CallerAccess.CHILD_NOT_LINKED);
                 }
                 return null;
             }

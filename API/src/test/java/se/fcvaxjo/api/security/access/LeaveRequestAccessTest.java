@@ -286,7 +286,7 @@ class LeaveRequestAccessTest extends ClubApiTest {
         createAsPlayer(SECRET_REASON);
         get(Actor.PARENT_ALFA, PATH)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("childId is required for parents"));
+                .andExpect(jsonPath("$.message").value("Välj vilket barn det gäller."));
     }
 
     @Test
