@@ -91,4 +91,40 @@ class MyMatchDetailAccessTest extends ClubApiTest {
         get(Actor.PLAYER_ALFA, "/api/matches/" + world.matchAlfaId())
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void parent_opensMatchOfOwnChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.matchAlfaId()), "childId", String.valueOf(world.playerAlfaId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(world.matchAlfaId()))
+                .andExpect(jsonPath("$.teamId").value(world.teamAlfaId()));
+    }
+
+    @Test
+    void parent_mustSendChildId() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.matchAlfaId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Välj vilket barn det gäller."));
+    }
+
+    @Test
+    void parent_cannotOpenMatchOfAnotherChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.matchBetaId()), "childId", String.valueOf(world.playerBetaId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Du kan bara se information om dina egna barn."));
+    }
+
+    @Test
+    void parent_unknownChildIsForbidden() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.matchAlfaId()), "childId", "999999")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Du kan bara se information om dina egna barn."));
+    }
+
+    @Test
+    void parent_cannotOpenMatchInAnotherTeamThanTheChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.matchBetaId()), "childId", String.valueOf(world.playerAlfaId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(MyScheduleService.ACTIVITY_DENIED));
+    }
 }

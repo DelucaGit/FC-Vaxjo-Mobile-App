@@ -82,4 +82,42 @@ class MyTrainingDetailAccessTest extends ClubApiTest {
         get(Actor.PLAYER_ALFA, "/api/trainings/" + world.trainingAlfaId())
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void parent_opensTrainingOfOwnChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.trainingAlfaId()), "childId", String.valueOf(world.playerAlfaId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(world.trainingAlfaId()))
+                .andExpect(jsonPath("$.teamId").value(world.teamAlfaId()))
+                .andExpect(jsonPath("$.playerUserId").value(world.playerAlfaId()))
+                .andExpect(jsonPath("$.status").value("PRESENT"));
+    }
+
+    @Test
+    void parent_mustSendChildId() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.trainingAlfaId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Välj vilket barn det gäller."));
+    }
+
+    @Test
+    void parent_cannotOpenTrainingOfAnotherChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(trainingBetaId()), "childId", String.valueOf(world.playerBetaId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Du kan bara se information om dina egna barn."));
+    }
+
+    @Test
+    void parent_unknownChildIsForbidden() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(world.trainingAlfaId()), "childId", "999999")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Du kan bara se information om dina egna barn."));
+    }
+
+    @Test
+    void parent_cannotOpenTrainingInAnotherTeamThanTheChild() throws Exception {
+        get(Actor.PARENT_ALFA, pathFor(trainingBetaId()), "childId", String.valueOf(world.playerAlfaId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(MyScheduleService.ACTIVITY_DENIED));
+    }
 }
