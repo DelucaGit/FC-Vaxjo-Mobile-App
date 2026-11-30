@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors, fonts, spacing, type } from '../../theme';
 import { Empty } from '../ui';
@@ -17,12 +16,6 @@ type Props = {
   teamName?: string;
   forName?: string;
   onPressActivity?: (activity: Aktivitet) => void;
-  canOpen?: (activity: Aktivitet) => boolean;
-  /**
-   * Extra content at the bottom of each card, e.g. "Begär ledigt" on the player's page.
-   * `onColor` is true for the red or dark Nästa aktivitet card.
-   */
-  renderAction?: (activity: Aktivitet, onColor: boolean) => ReactNode;
 };
 
 /**
@@ -38,11 +31,9 @@ export function HomeTimelineView({
   teamName,
   forName,
   onPressActivity,
-  canOpen = () => true,
-  renderAction,
 }: Props) {
   const pressFor = (activity: Aktivitet) =>
-    onPressActivity && canOpen(activity) ? () => onPressActivity(activity) : undefined;
+    onPressActivity ? () => onPressActivity(activity) : undefined;
   if (!next) {
     return <Empty text="Inga kommande aktiviteter" />;
   }
@@ -53,7 +44,6 @@ export function HomeTimelineView({
         teamName={teamName}
         forName={forName}
         onPress={pressFor(next)}
-        action={renderAction?.(next, true)}
       />
       <Text style={styles.heading}>
         {extraWeeks === 0 ? 'Kommande vecka' : 'Kommande aktiviteter'}
@@ -65,7 +55,6 @@ export function HomeTimelineView({
           activity={activity}
           teamName={teamName}
           onPress={pressFor(activity)}
-          action={renderAction?.(activity, false)}
         />
       ))}
       {hasMore ? (

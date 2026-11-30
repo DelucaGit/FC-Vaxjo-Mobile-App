@@ -1,11 +1,10 @@
 import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { listMyMatches, listMyTrainings } from '../api/my';
 import type { ActivityWhen } from '../api/request';
 import { useAuth } from '../auth/AuthContext';
-import { HomeTimelineView, LeaveAction } from '../components/home';
+import { HomeTimelineView } from '../components/home';
 import { ChildPicker, firstName, useChildPicker } from '../components/schedule/ChildPicker';
 import { statusLabel } from '../components/schedule/activities';
 import {
@@ -22,7 +21,6 @@ import {
   WeekLabel,
 } from '../components/ui';
 import {
-  activityKey,
   cancelledLabel,
   fromMyMatch,
   fromMyTraining,
@@ -31,7 +29,6 @@ import {
   type Aktivitet,
 } from '../lib/activities/aktivitet';
 import { homeTimeline } from '../lib/activities/homeTimeline';
-import { canRequestLeave } from '../lib/leave/leaveForActivity';
 import { startInstant } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -39,22 +36,12 @@ import { colors, spacing, type } from '../theme';
 /** `now` is when the data arrived; it decides which trainings are "past". */
 type Data = { activities: Aktivitet[]; now: number };
 
-/**
- * The upcoming activities as start-page cards, the leave requests for them
- * (key "t12" / "m12" → request), and when they arrived.
- */
 type HomeData = {
   activities: Aktivitet[];
-  requests: Map<string, LeaveRequest>;
   now: Date;
 };
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Schedule'>;
-
-/** The card key of the activity a request is for. */
-function requestKey(request: LeaveRequest): string {
-  return activityKey(request.activityKind === 'TRAINING' ? 'training' : 'match', request.activityId);
-}
 
 export default function ScheduleScreen({ navigation }: Props) {
   const { session } = useAuth();
@@ -76,23 +63,18 @@ export default function ScheduleScreen({ navigation }: Props) {
     if (picker.loading || noChild) {
       return null;
     }
-    // The requests load together with the schedule, so the page knows which
-    // activities already have one. A parent gets only the selected child's.
     return async (): Promise<HomeData> => {
-      const [trainings, matches, requests] = await Promise.all([
+      const [trainings, matches] = await Promise.all([
         listMyTrainings(childId, 'upcoming'),
         listMyMatches(childId, 'upcoming'),
-        listMyLeaveRequests(childId),
       ]);
       return {
         activities: [...trainings.map(fromMyTraining), ...matches.map(fromMyMatch)],
-        requests: new Map(requests.map((r) => [requestKey(r), r])),
         now: new Date(),
       };
     };
   }, [picker.loading, noChild, childId]);
 
-  // Reload on focus, so a request sent from "Begär ledigt" shows its status at once.
   const { data, error, refresh } = useScreenData(load);
 
   const shownError = picker.error ?? error;
@@ -104,35 +86,13 @@ export default function ScheduleScreen({ navigation }: Props) {
   const forName =
     isParent && picker.children.length > 1 && picker.child ? firstName(picker.child.name) : undefined;
 
-  const opensDetail = !isParent;
-
-  const renderAction = (card: Aktivitet, onColor: boolean) => {
-    if (!data || opensDetail) return null;
-    const request = data.requests.get(card.key);
-    if (request) {
-      return <LeaveAction status={request.status} />;
-    }
-    const activity = data.activities.find((a) => a.key === card.key);
-    if (!activity || !canRequestLeave(activity, data.now)) {
-      return null;
-    }
-    return (
-      <LeaveAction
-        onColor={onColor}
-        onRequest={() =>
-          navigation.navigate('RequestLeave', {
-            kind: activity.kind,
-            id: activity.id,
-            playerUserId: isParent ? childId : undefined,
-            title: activity.title,
-            startsAt: activity.startsAt,
-            endsAt: activity.endsAt,
-            forName: isParent && picker.child ? firstName(picker.child.name) : undefined,
-          })
-        }
-      />
-    );
-  };
+  const openActivity = (activity: Aktivitet) =>
+    navigation.navigate('ActivityDetail', {
+      kind: activity.kind,
+      id: activity.id,
+      childId,
+      forName: isParent && picker.child ? firstName(picker.child.name) : undefined,
+    });
 
   return (
     <Screen title="Schema" refresh={refresh}>
@@ -145,11 +105,7 @@ export default function ScheduleScreen({ navigation }: Props) {
           extraWeeks={extraWeeks}
           onShowMore={() => setMore({ childId, weeks: extraWeeks + 1 })}
           forName={forName}
-          onPressActivity={(activity) =>
-            navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id })
-          }
-          canOpen={() => opensDetail}
-          renderAction={renderAction}
+          onPressActivity={openActivity}
         />
       ) : null}
     </Screen>

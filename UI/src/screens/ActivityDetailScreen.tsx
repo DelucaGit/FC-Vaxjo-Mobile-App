@@ -55,7 +55,7 @@ type Detail = Attendance & {
 /** "Aktivitetsdetalj" (spec section 7) for one training or one match. */
 export default function ActivityDetailScreen({ navigation, route }: Props) {
   const toast = useToast();
-  const { kind, id, childId } = route.params;
+  const { kind, id, childId, forName } = route.params;
   const { session } = useAuth();
   const member = isMember(session?.roleName);
   /** An error from "Återaktivera". The load's own error comes from the hook. */
@@ -204,6 +204,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
                   title: data.title,
                   startsAt: data.startsAt,
                   endsAt: data.endsAt,
+                  forName,
                 })
               }
             />

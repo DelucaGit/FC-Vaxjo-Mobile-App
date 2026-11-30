@@ -8,8 +8,6 @@ type Props = {
   status?: LeaveRequestStatus | null;
   /** Opens "Begär ledigt". Left out: nothing is shown (e.g. a cancelled activity). */
   onRequest?: () => void;
-  /** On the red or dark Nästa aktivitet card: white button. */
-  onColor?: boolean;
 };
 
 const PILL: Record<LeaveRequestStatus, { bg: string; fg: string }> = {
@@ -18,11 +16,7 @@ const PILL: Record<LeaveRequestStatus, { bg: string; fg: string }> = {
   DENIED: { bg: colors.dangerSoft, fg: colors.danger },
 };
 
-/**
- * "Begär ledigt" on a start-page card, or the status of the request
- * the player already has for the activity ("Väntar på svar", "Godkänd", "Nekad").
- */
-export function LeaveAction({ status, onRequest, onColor = false }: Props) {
+export function LeaveAction({ status, onRequest }: Props) {
   if (status) {
     const { bg, fg } = PILL[status];
     return (
@@ -38,15 +32,9 @@ export function LeaveAction({ status, onRequest, onColor = false }: Props) {
     <Pressable
       accessibilityRole="button"
       onPress={onRequest}
-      style={({ pressed }) => [
-        styles.button,
-        onColor ? styles.buttonOnColor : styles.buttonPlain,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <Text style={[styles.buttonText, onColor ? styles.textOnColor : styles.textPlain]}>
-        Begär ledigt
-      </Text>
+      <Text style={styles.buttonText}>Begär ledigt</Text>
     </Pressable>
   );
 }
@@ -68,11 +56,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: radii.control,
     borderWidth: 1,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
   },
-  buttonPlain: { backgroundColor: colors.surface, borderColor: colors.border },
-  buttonOnColor: { backgroundColor: colors.surface, borderColor: colors.surface },
   pressed: { opacity: 0.8 },
-  buttonText: { fontFamily: fonts.semibold, fontSize: 15 },
-  textPlain: { color: colors.primary },
-  textOnColor: { color: colors.text },
+  buttonText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
 });

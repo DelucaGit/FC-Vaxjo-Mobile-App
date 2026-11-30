@@ -524,3 +524,107 @@ describe('a player opens a match', () => {
     expect(screen.queryByText('Återaktivera')).toBeNull();
   });
 });
+
+describe("a parent opens their child's activity", () => {
+  const childTraining: MyTraining = {
+    id: 5,
+    teamId: 10,
+    teamName: 'P2014',
+    startsAt: '2026-11-24T17:30:00',
+    endsAt: '2026-11-24T19:00:00',
+    type: 'FOOTBALL',
+    venue: 'Värendsvallen',
+    playerUserId: 12,
+    playerName: 'Noah Lind',
+    status: null,
+    trainingStatus: 'SCHEDULED',
+    cancelReason: null,
+    attendanceLockedAt: null,
+  };
+
+  const childMatch: MyMatch = {
+    id: 3,
+    teamId: 10,
+    teamName: 'P2014',
+    opponent: 'Östers IF',
+    kickoffAt: '2026-11-28T10:00:00',
+    endsAt: null,
+    venue: 'Värendsvallen',
+    homeAway: 'HOME',
+    result: null,
+    status: 'SCHEDULED',
+    cancelReason: null,
+    attendanceLockedAt: null,
+  };
+
+  const parentPropsFor = (kind: 'training' | 'match', id: number) =>
+    ({
+      navigation,
+      route: { key: 'd', name: 'ActivityDetail', params: { kind, id, childId: 12, forName: 'Noah' } },
+    }) as unknown as Props;
+
+  beforeEach(() => {
+    mockRole = 'PARENT';
+    jest.clearAllMocks();
+    jest.mocked(getMyTraining).mockResolvedValue(childTraining);
+    jest.mocked(getMyMatch).mockResolvedValue(childMatch);
+    jest.mocked(listMyCoaches).mockResolvedValue([
+      { id: 20, name: 'Anna Tränare', email: 'anna@example.test', mobilePhoneNumber: '070-1' },
+    ]);
+    jest.mocked(listMyLeaveRequests).mockResolvedValue([]);
+    jest.useFakeTimers({ now: new Date(2026, 10, 22, 12, 0), advanceTimers: true });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    mockRole = 'COACH';
+  });
+
+  test("loads the training, Tränare and requests for the chosen child", async () => {
+    await render(<ActivityDetailScreen {...parentPropsFor('training', 5)} />);
+
+    expect(await screen.findByText('Fotbollsträning')).toBeTruthy();
+    expect(screen.getByText('Anna Tränare')).toBeTruthy();
+    expect(getMyTraining).toHaveBeenCalledWith(5, 12);
+    expect(listMyCoaches).toHaveBeenCalledWith(12);
+    expect(listMyLeaveRequests).toHaveBeenCalledWith(12);
+    expect(getTraining).not.toHaveBeenCalled();
+    expect(screen.queryByText('Närvaro')).toBeNull();
+  });
+
+  test('"Begär ledigt" for a match is sent for the chosen child', async () => {
+    await render(<ActivityDetailScreen {...parentPropsFor('match', 3)} />);
+
+    await fireEvent.press(await screen.findByText('Begär ledigt'));
+
+    expect(getMyMatch).toHaveBeenCalledWith(3, 12);
+    expect(navigation.navigate).toHaveBeenCalledWith('RequestLeave', {
+      kind: 'match',
+      id: 3,
+      playerUserId: 12,
+      title: 'Match mot Östers IF',
+      startsAt: '2026-11-28T10:00:00',
+      endsAt: null,
+      forName: 'Noah',
+    });
+  });
+
+  test("the child's sent request shows its status instead of the button", async () => {
+    jest.mocked(listMyLeaveRequests).mockResolvedValue([
+      {
+        id: 101,
+        playerUserId: 12,
+        activityKind: 'TRAINING',
+        activityId: 5,
+        reasonType: 'SICK',
+        status: 'APPROVED',
+        createdAt: '2026-11-21T09:00:00',
+      },
+    ]);
+
+    await render(<ActivityDetailScreen {...parentPropsFor('training', 5)} />);
+
+    expect(await screen.findByText('Godkänd')).toBeTruthy();
+    expect(screen.queryByText('Begär ledigt')).toBeNull();
+  });
+});

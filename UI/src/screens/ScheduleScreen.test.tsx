@@ -1,8 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { MyChild, MyMatch, MyTraining } from '../api/my';
 import { listMyChildren, listMyMatches, listMyTrainings } from '../api/my';
-import type { LeaveRequest } from '../api/leaveRequests';
-import { listMyLeaveRequests } from '../api/leaveRequests';
 import { pullToRefresh } from '../test/pullToRefresh';
 import ScheduleScreen from './ScheduleScreen';
 
@@ -18,8 +16,6 @@ jest.mock('../api/my', () => ({
   listMyMatches: jest.fn(),
 }));
 
-jest.mock('../api/leaveRequests', () => ({ listMyLeaveRequests: jest.fn() }));
-
 // The start page reloads on focus; in a test "focus" is simply the first render.
 jest.mock('@react-navigation/native', () => {
   const { useEffect } = jest.requireActual('react');
@@ -30,7 +26,6 @@ const navigation = { navigate: jest.fn(), goBack: jest.fn() };
 type Props = Parameters<typeof ScheduleScreen>[0];
 const props = { navigation, route: { key: 's', name: 'Schedule' } } as unknown as Props;
 
-const mockLeave = listMyLeaveRequests as jest.MockedFunction<typeof listMyLeaveRequests>;
 const mockChildren = listMyChildren as jest.MockedFunction<typeof listMyChildren>;
 const mockTrainings = listMyTrainings as jest.MockedFunction<typeof listMyTrainings>;
 const mockMatches = listMyMatches as jest.MockedFunction<typeof listMyMatches>;
@@ -69,23 +64,9 @@ function match(overrides: Partial<MyMatch>): MyMatch {
   };
 }
 
-function leave(overrides: Partial<LeaveRequest>): LeaveRequest {
-  return {
-    id: 100,
-    playerUserId: 7,
-    activityKind: 'TRAINING',
-    activityId: 1,
-    reasonType: 'SICK',
-    status: 'PENDING',
-    createdAt: '2026-11-21T09:00:00',
-    ...overrides,
-  };
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.roleName = 'PLAYER';
-  mockLeave.mockResolvedValue([]);
   // "Now" is Sunday 22 Nov 2026, 12:00. Timers still run, only the clock is fixed.
   jest.useFakeTimers({ now: new Date(2026, 10, 22, 12, 0), advanceTimers: true });
 });
@@ -289,42 +270,18 @@ test('shows the Swedish error message from the API', async () => {
 });
 
 describe('Begär ledigt', () => {
-  test('a player sees no button and no request status on any card', async () => {
+  test('a player sees no button on any card', async () => {
     mockTrainings.mockResolvedValue([training({ id: 1 })]);
     mockMatches.mockResolvedValue([
       match({ id: 3 }),
       match({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
     ]);
-    mockLeave.mockResolvedValue([leave({ id: 103, activityKind: 'MATCH', activityId: 4, status: 'DENIED' })]);
 
     await render(<ScheduleScreen {...props} />);
 
     expect(await screen.findByTestId('next-t1')).toBeTruthy();
     expect(within(screen.getByTestId('activity-m3')).queryByText('Begär ledigt')).toBeNull();
-    expect(within(screen.getByTestId('activity-m4')).queryByText('Nekad')).toBeNull();
     expect(screen.queryByText('Begär ledigt')).toBeNull();
-  });
-
-  test('a parent asks for the selected child', async () => {
-    mockSession.roleName = 'PARENT';
-    mockChildren.mockResolvedValue([
-      { id: 11, name: 'Elsa Lind', teamId: 1, teamName: 'P12 Alfa' },
-      { id: 12, name: 'Noah Lind', teamId: 2, teamName: 'P14 Beta' },
-    ]);
-    mockTrainings.mockResolvedValue([]);
-    mockMatches.mockResolvedValue([match({ id: 3 })]);
-
-    await render(<ScheduleScreen {...props} />);
-    expect(await screen.findByText('Nästa aktivitet för Elsa')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Noah'));
-    expect(await screen.findByText('Nästa aktivitet för Noah')).toBeTruthy();
-
-    expect(mockLeave).toHaveBeenLastCalledWith(12);
-    await fireEvent.press(screen.getByText('Begär ledigt'));
-    expect(navigation.navigate).toHaveBeenCalledWith(
-      'RequestLeave',
-      expect.objectContaining({ kind: 'match', id: 3, playerUserId: 12, forName: 'Noah' }),
-    );
   });
 });
 
@@ -357,5 +314,36 @@ describe('Opening an activity', () => {
 
     expect(navigation.navigate).toHaveBeenNthCalledWith(1, 'ActivityDetail', { kind: 'match', id: 3 });
     expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'ActivityDetail', { kind: 'match', id: 4 });
+  });
+
+  test("a parent sees no button and opens the selected child's activity", async () => {
+    mockSession.roleName = 'PARENT';
+    mockChildren.mockResolvedValue([
+      { id: 11, name: 'Elsa Lind', teamId: 1, teamName: 'P12 Alfa' },
+      { id: 12, name: 'Noah Lind', teamId: 2, teamName: 'P14 Beta' },
+    ]);
+    mockTrainings.mockImplementation(async (childId) => (childId === 12 ? [] : [training({ id: 1 })]));
+    mockMatches.mockImplementation(async (childId) => (childId === 12 ? [match({ id: 3 })] : []));
+
+    await render(<ScheduleScreen {...props} />);
+    await fireEvent.press(await screen.findByTestId('next-t1'));
+    await fireEvent.press(screen.getByText('Noah'));
+    expect(await screen.findByText('Nästa aktivitet för Noah')).toBeTruthy();
+
+    expect(screen.queryByText('Begär ledigt')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('next-m3'));
+
+    expect(navigation.navigate).toHaveBeenNthCalledWith(1, 'ActivityDetail', {
+      kind: 'training',
+      id: 1,
+      childId: 11,
+      forName: 'Elsa',
+    });
+    expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'ActivityDetail', {
+      kind: 'match',
+      id: 3,
+      childId: 12,
+      forName: 'Noah',
+    });
   });
 });
