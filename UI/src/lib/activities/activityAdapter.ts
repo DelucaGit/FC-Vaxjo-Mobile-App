@@ -54,8 +54,7 @@ export type ActivityAdapter = {
   setCancelled: (id: number, cancelled: boolean) => Promise<void>;
   /** The info rows above "Status"/"Närvaro" on the detail screen. */
   detailRows: (activity: Aktivitet) => DetailRow[];
-  /** The rows under "Åtgärder" on the detail screen. */
-  detailActions: (activity: Aktivitet, canManage: boolean) => DetailAction[];
+  detailActions: (activity: Aktivitet) => DetailAction[];
 };
 
 const training: ActivityAdapter = {
@@ -118,26 +117,22 @@ const match: ActivityAdapter = {
     // While cancelled the API refuses result and attendance, so neither is shown.
     ...(a.cancelled ? [] : [{ label: 'Resultat', value: a.result ?? '–' }]),
   ],
-  detailActions: (a, canManage) => {
-    const actions: DetailAction[] = [];
-    if (canManage) {
-      actions.push({ title: 'Ändra', open: (nav) => nav.navigate('EditMatch', { matchId: a.id }) });
-    }
-    if (canManage && !a.cancelled) {
-      actions.push({
-        title: 'Ange resultat',
-        open: (nav) => nav.navigate('SetResult', { matchId: a.id }),
-      });
-    }
-    if (canManage && !a.cancelled) {
-      actions.push({
-        title: 'Ställ in match',
-        danger: true,
-        open: (nav) => nav.navigate('CancelMatch', { matchId: a.id }),
-      });
-    }
-    return actions;
-  },
+  detailActions: (a) => [
+    { title: 'Ändra', open: (nav) => nav.navigate('EditMatch', { matchId: a.id }) },
+    ...(a.cancelled
+      ? []
+      : [
+          {
+            title: 'Ange resultat',
+            open: (nav: Navigate) => nav.navigate('SetResult', { matchId: a.id }),
+          },
+          {
+            title: 'Ställ in match',
+            danger: true,
+            open: (nav: Navigate) => nav.navigate('CancelMatch', { matchId: a.id }),
+          },
+        ]),
+  ],
 };
 
 const ADAPTERS: Record<ActivityKind, ActivityAdapter> = { training, match };

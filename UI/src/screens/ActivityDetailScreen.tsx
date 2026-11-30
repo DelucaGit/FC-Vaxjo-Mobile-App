@@ -128,7 +128,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   };
 
   const cancelled = data?.cancelled ?? false;
-  const actions = data && canManage ? adapter.detailActions(data, canManage) : [];
+  const actions = data && canManage ? adapter.detailActions(data) : [];
   const lockedAt = data?.attendanceLockedAt ?? null;
 
   let attendance: string | null = null;

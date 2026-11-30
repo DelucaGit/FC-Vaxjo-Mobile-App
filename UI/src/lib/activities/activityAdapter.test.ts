@@ -85,13 +85,13 @@ describe('training adapter', () => {
       { label: 'Lag', value: 'P2014' },
       { label: 'Plats', value: '–' },
     ]);
-    const actions = adapter.detailActions(a, true);
+    const actions = adapter.detailActions(a);
     expect(actions.map((x) => x.title)).toEqual(['Redigera träning', 'Ställ in träning']);
     actions[1].open(navigation);
     expect(navigation.navigate).toHaveBeenCalledWith('CancelTraining', { trainingId: 5 });
 
     const cancelled = fromTraining({ ...training, status: 'CANCELLED' });
-    expect(adapter.detailActions(cancelled, true).map((x) => x.title)).toEqual(['Redigera träning']);
+    expect(adapter.detailActions(cancelled).map((x) => x.title)).toEqual(['Redigera träning']);
   });
 });
 
@@ -128,14 +128,13 @@ describe('match adapter', () => {
       { label: 'Hemma/Borta', value: 'Hemma' },
       { label: 'Resultat', value: '3–1' },
     ]);
-    const actions = adapter.detailActions(a, true);
+    const actions = adapter.detailActions(a);
     expect(actions.map((x) => x.title)).toEqual(['Ändra', 'Ange resultat', 'Ställ in match']);
     actions[1].open(navigation);
     expect(navigation.navigate).toHaveBeenCalledWith('SetResult', { matchId: 7 });
 
-    expect(adapter.detailActions(a, false)).toEqual([]);
     const cancelled = fromMatch({ ...match, status: 'CANCELLED' });
     expect(adapter.detailRows(cancelled).map((r) => r.label)).not.toContain('Resultat');
-    expect(adapter.detailActions(cancelled, true).map((x) => x.title)).toEqual(['Ändra']);
+    expect(adapter.detailActions(cancelled).map((x) => x.title)).toEqual(['Ändra']);
   });
 });
