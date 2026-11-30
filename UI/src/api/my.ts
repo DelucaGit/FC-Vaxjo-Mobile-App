@@ -8,6 +8,7 @@
  * - COACH, CHAIRMAN and ADMIN: listMyTeams(). CHAIRMAN also gets every team here (#240); club-wide screens still call listTeams().
  */
 export {
+  getMyTraining,
   listMyChildren,
   listMyCoaches,
   listMyMatches,

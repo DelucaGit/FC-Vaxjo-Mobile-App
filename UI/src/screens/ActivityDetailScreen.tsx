@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { listMyLeaveRequests } from '../api/leaveRequests';
+import { listMyCoaches } from '../api/my';
 import type { AttendanceRow } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
+import { isMember } from '../auth/roles';
 import {
   Button,
   DateText,
@@ -24,8 +27,10 @@ import {
   unmarkedLabel,
   type AttendanceCount,
 } from '../components/activities/attendanceCount';
+import { MemberActivityInfo, type MemberDetail } from '../components/activities/MemberActivityInfo';
 import { ErrorText } from '../components/activities/TrainingForm';
 import { activityAdapter } from '../lib/activities/activityAdapter';
+import { leaveRequestFor } from '../lib/leave/leaveForActivity';
 import { cancelledLabel, type Aktivitet } from '../lib/activities/aktivitet';
 import { lockedLabel } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
@@ -39,13 +44,15 @@ type Detail = {
   players: AttendanceRow[] | null;
   count: AttendanceCount | null;
   attendanceError: string | null;
+  member: MemberDetail | null;
 };
 
 /** "Aktivitetsdetalj" (spec section 7) for one training or one match. */
 export default function ActivityDetailScreen({ navigation, route }: Props) {
   const toast = useToast();
-  const { kind, id } = route.params;
+  const { kind, id, childId } = route.params;
   const { session } = useAuth();
+  const member = isMember(session?.roleName);
   /** An error from "Återaktivera". The load's own error comes from the hook. */
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,32 +61,42 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const canManage = adapter.canManage(session?.roleName);
 
   const load = useCallback(async (): Promise<Detail> => {
+    const empty = { players: null, count: null, attendanceError: null, member: null };
+    if (member) {
+      const [item, coaches, requests] = await Promise.all([
+        adapter.loadForMember(id, childId),
+        listMyCoaches(childId),
+        listMyLeaveRequests(childId),
+      ]);
+      return {
+        ...empty,
+        item,
+        member: { coaches, request: leaveRequestFor(requests, item), now: new Date() },
+      };
+    }
     const item = await adapter.load(id);
-    // The attendance list is also the list of players. The API refuses it while cancelled
-    // and for PLAYER/PARENT, so it is only loaded for staff on an active activity.
     if (!canManage || item.cancelled) {
-      return { item, players: null, count: null, attendanceError: null };
+      return { ...empty, item };
     }
     try {
       const rows = await adapter.listAttendance(id);
       return {
+        ...empty,
         item,
-        // A locked list only holds saved rows; unmarked players were left out when it locked.
         players: item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows,
         count: needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null,
-        attendanceError: null,
       };
     } catch (e) {
-      // The activity itself still shows when only the attendance list fails.
-      return { item, players: null, count: null, attendanceError: errorMessage(e) };
+      return { ...empty, item, attendanceError: errorMessage(e) };
     }
-  }, [adapter, id, canManage]);
+  }, [adapter, id, childId, member, canManage]);
 
   // Reloads on focus, so the screen is up to date after "Redigera" or "Ställ in".
   const screen = useScreenData(load);
   const data = screen.data?.item ?? null;
   const players = screen.data?.players ?? null;
   const count = screen.data?.count ?? null;
+  const memberDetail = screen.data?.member ?? null;
   const error = actionError ?? screen.error ?? screen.data?.attendanceError ?? null;
 
   const reactivate = async () => {
@@ -97,10 +114,11 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   };
 
   const cancelled = data?.cancelled ?? false;
+  const actions = data && canManage ? adapter.detailActions(data, canManage) : [];
   const lockedAt = data?.attendanceLockedAt ?? null;
 
   let attendance: string | null = null;
-  if (lockedAt) {
+  if (canManage && lockedAt) {
     attendance = lockedLabel(lockedAt);
   } else if (count && count.marked < count.total) {
     attendance = unmarkedLabel(count);
@@ -135,11 +153,9 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
       title={adapter.screenTitle}
       onBack={() => navigation.goBack()}
       bottom={
-        data ? (
+        data && canManage ? (
           cancelled ? (
-            canManage ? (
-              <Button title="Återaktivera" block style={styles.grow} disabled={busy} onPress={reactivate} />
-            ) : undefined
+            <Button title="Återaktivera" block style={styles.grow} disabled={busy} onPress={reactivate} />
           ) : (
             <Button
               title="Närvaro"
@@ -166,15 +182,35 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
             ))}
             {cancelled ? statusRow : attendance ? <InfoRow label="Närvaro" value={attendance} /> : null}
           </List>
+          {memberDetail ? (
+            <MemberActivityInfo
+              activity={data}
+              detail={memberDetail}
+              onRequestLeave={() =>
+                navigation.navigate('RequestLeave', {
+                  kind,
+                  id,
+                  playerUserId: childId,
+                  title: data.title,
+                  startsAt: data.startsAt,
+                  endsAt: data.endsAt,
+                })
+              }
+            />
+          ) : null}
           {playerList}
-          <SectionLabel title="Åtgärder" />
-          <List>
-            {adapter.detailActions(data, canManage).map((action) => (
-              <Row key={action.title} onPress={() => action.open(navigation)}>
-                <RowTitle style={action.danger ? styles.danger : undefined}>{action.title}</RowTitle>
-              </Row>
-            ))}
-          </List>
+          {actions.length > 0 ? (
+            <>
+              <SectionLabel title="Åtgärder" />
+              <List>
+                {actions.map((action) => (
+                  <Row key={action.title} onPress={() => action.open(navigation)}>
+                    <RowTitle style={action.danger ? styles.danger : undefined}>{action.title}</RowTitle>
+                  </Row>
+                ))}
+              </List>
+            </>
+          ) : null}
         </>
       ) : null}
     </Screen>

@@ -16,8 +16,8 @@ type Props = {
   /** Passed on to the cards. */
   teamName?: string;
   forName?: string;
-  /** When given, every card is a button that calls this with its activity. */
   onPressActivity?: (activity: Aktivitet) => void;
+  canOpen?: (activity: Aktivitet) => boolean;
   /**
    * Extra content at the bottom of each card, e.g. "Begär ledigt" on the player's page.
    * `onColor` is true for the red or dark Nästa aktivitet card.
@@ -38,8 +38,11 @@ export function HomeTimelineView({
   teamName,
   forName,
   onPressActivity,
+  canOpen = () => true,
   renderAction,
 }: Props) {
+  const pressFor = (activity: Aktivitet) =>
+    onPressActivity && canOpen(activity) ? () => onPressActivity(activity) : undefined;
   if (!next) {
     return <Empty text="Inga kommande aktiviteter" />;
   }
@@ -49,7 +52,7 @@ export function HomeTimelineView({
         activity={next}
         teamName={teamName}
         forName={forName}
-        onPress={onPressActivity ? () => onPressActivity(next) : undefined}
+        onPress={pressFor(next)}
         action={renderAction?.(next, true)}
       />
       <Text style={styles.heading}>
@@ -61,7 +64,7 @@ export function HomeTimelineView({
           key={activity.key}
           activity={activity}
           teamName={teamName}
-          onPress={onPressActivity ? () => onPressActivity(activity) : undefined}
+          onPress={pressFor(activity)}
           action={renderAction?.(activity, false)}
         />
       ))}

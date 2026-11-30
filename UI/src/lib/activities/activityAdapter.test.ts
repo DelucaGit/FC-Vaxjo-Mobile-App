@@ -77,7 +77,8 @@ describe('training adapter', () => {
   test('texts, rows and actions', () => {
     expect(adapter.screenTitle).toBe('Träning');
     expect(adapter.reactivatedMessage).toBe('Träningen är återaktiverad');
-    expect(adapter.canManage('PLAYER')).toBe(true);
+    expect(adapter.canManage('COACH')).toBe(true);
+    expect(adapter.canManage('PLAYER')).toBe(false);
 
     const a = fromTraining(training);
     expect(adapter.detailRows(a)).toEqual([

@@ -15,9 +15,10 @@ import {
   type AttendanceRow,
   type AttendanceStatus,
 } from '../../api/trainings';
+import { getMyTraining } from '../../api/my';
 import { canManageActivities } from '../../auth/permissions';
 import type { ActivityKind, AppStackParamList } from '../../navigation/types';
-import { fromMatch, fromTraining, homeAwayLabel, type Aktivitet } from './aktivitet';
+import { fromMatch, fromMyTraining, fromTraining, homeAwayLabel, type Aktivitet } from './aktivitet';
 
 type Navigate = Pick<NativeStackNavigationProp<AppStackParamList>, 'navigate'>;
 
@@ -45,6 +46,7 @@ export type ActivityAdapter = {
   /** Whether this role may manage the activity (edit, cancel, reactivate, see the players). */
   canManage: (role: string | null | undefined) => boolean;
   load: (id: number) => Promise<Aktivitet>;
+  loadForMember: (id: number, childId?: number) => Promise<Aktivitet>;
   listAttendance: (id: number) => Promise<AttendanceRow[]>;
   markAttendance: (id: number, playerId: number, status: AttendanceStatus) => Promise<AttendanceRow>;
   /** Returns the new lock time. */
@@ -60,9 +62,12 @@ const training: ActivityAdapter = {
   kind: 'training',
   screenTitle: 'Träning',
   reactivatedMessage: 'Träningen är återaktiverad',
-  // Only staff reach a training's detail screen.
-  canManage: () => true,
+  canManage: canManageActivities,
   load: async (id) => fromTraining(await getTraining(id)),
+  loadForMember: async (id, childId) => {
+    const own = await getMyTraining(id, childId);
+    return { ...fromMyTraining(own), teamName: own.teamName };
+  },
   listAttendance: (id) => listTrainingAttendance(id),
   markAttendance: (id, playerId, status) => markTrainingAttendance(id, playerId, status),
   lockAttendance: async (id) => (await lockTrainingAttendance(id)).attendanceLockedAt,
@@ -96,6 +101,7 @@ const match: ActivityAdapter = {
   reactivatedMessage: 'Matchen är återaktiverad',
   canManage: canManageActivities,
   load: async (id) => fromMatch(await getMatch(id)),
+  loadForMember: async (id) => fromMatch(await getMatch(id)),
   listAttendance: (id) => listMatchAttendance(id),
   markAttendance: (id, playerId, status) => markMatchAttendance(id, playerId, status),
   lockAttendance: async (id) => (await lockMatchAttendance(id)).attendanceLockedAt,

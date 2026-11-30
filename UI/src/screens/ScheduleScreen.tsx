@@ -31,6 +31,7 @@ import {
   type Aktivitet,
 } from '../lib/activities/aktivitet';
 import { homeTimeline } from '../lib/activities/homeTimeline';
+import { canRequestLeave } from '../lib/leave/leaveForActivity';
 import { startInstant } from '../lib/dates';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -55,14 +56,6 @@ function requestKey(request: LeaveRequest): string {
   return activityKey(request.activityKind === 'TRAINING' ? 'training' : 'match', request.activityId);
 }
 
-/**
- * "Schema", the start page (Startsida) for PLAYER and PARENT: Nästa aktivitet at the top,
- * then Kommande vecka, and "Visa fler" adds seven days at a time (rule in `homeTimeline`).
- * A parent with several children picks one at the top. The player is never asked
- * whether they come, so the page has no attendance control or own status.
- * An upcoming, not cancelled activity has "Begär ledigt" (issue #211); once a request
- * exists, its status is shown instead. A parent asks for the selected child.
- */
 export default function ScheduleScreen({ navigation }: Props) {
   const { session } = useAuth();
   const picker = useChildPicker(session?.roleName);
@@ -111,15 +104,16 @@ export default function ScheduleScreen({ navigation }: Props) {
   const forName =
     isParent && picker.children.length > 1 && picker.child ? firstName(picker.child.name) : undefined;
 
+  const opensDetail = (activity: Aktivitet) => !isParent && activity.kind === 'training';
+
   const renderAction = (card: Aktivitet, onColor: boolean) => {
-    if (!data) return null;
+    if (!data || opensDetail(card)) return null;
     const request = data.requests.get(card.key);
     if (request) {
       return <LeaveAction status={request.status} />;
     }
     const activity = data.activities.find((a) => a.key === card.key);
-    // Only before the start (the API says no from then on), and never when cancelled.
-    if (!activity || activity.cancelled || (startInstant(activity.startsAt) ?? Infinity) <= data.now.getTime()) {
+    if (!activity || !canRequestLeave(activity, data.now)) {
       return null;
     }
     return (
@@ -151,6 +145,10 @@ export default function ScheduleScreen({ navigation }: Props) {
           extraWeeks={extraWeeks}
           onShowMore={() => setMore({ childId, weeks: extraWeeks + 1 })}
           forName={forName}
+          onPressActivity={(activity) =>
+            navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id })
+          }
+          canOpen={opensDetail}
           renderAction={renderAction}
         />
       ) : null}
