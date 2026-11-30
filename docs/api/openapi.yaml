@@ -844,7 +844,7 @@ paths:
         ADMIN och CHAIRMAN får hämta en träning i vilket lag som helst.
         Fel: "Training not found" (404);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
-        PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
+        PLAYER och PARENT får 403 `{"message":"Access Denied"}`; de läser en träning via `GET /api/my/trainings/{id}` (#260).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: TrainingController.getById → TrainingService.getById
@@ -1760,6 +1760,40 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/my/trainings/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TrainingId'
+    get:
+      tags: [MySchedule]
+      operationId: getMyTraining
+      summary: En träning i mitt (eller mitt barns) lag
+      description: |
+        Samma personkontroll som `GET /api/my/trainings`, och samma frysregler och `status` som listan.
+        - PLAYER: endast träningar i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PARENT: samma barnregler som listan (400 utan `childId`, 403 för ett barn som inte är förälderns).
+          Appen använder det först i #262, och det har inga egna åtkomsttester än.
+        Träning i ett annat lag och ett id som inte finns ger samma 403
+        "Du kan bara öppna aktiviteter i ditt eget lag.", så svaret avslöjar inte att id:t finns (#260).
+        ADMIN, CHAIRMAN och COACH får 403; de använder `GET /api/trainings/{id}`.
+      x-roles: [PLAYER, PARENT]
+      x-scope: PLAYER endast eget lag. PARENT endast egna (länkade, aktiva) barns lag.
+      x-source: MyScheduleController.getTraining → MyScheduleService.getMyTraining
+      parameters:
+        - name: childId
+          in: query
+          required: false
+          description: Barnets användar-id (krävs för PARENT med barn, förbjudet för PLAYER).
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Träningen med spelarens status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyTrainingResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/public/health:
     get:

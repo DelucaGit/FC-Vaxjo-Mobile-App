@@ -26,6 +26,8 @@ import se.fcvaxjo.api.repository.UserRepository;
 @Service
 public class MyScheduleService {
 
+    public static final String ACTIVITY_DENIED = "Du kan bara öppna aktiviteter i ditt eget lag.";
+
     private final UserRepository userRepository;
     private final TrainingRepository trainingRepository;
     private final TrainingAttendanceRepository attendanceRepository;
@@ -99,19 +101,36 @@ public class MyScheduleService {
                 trainingRepository.listForTeam(target.getTeamId(), when, clubTime);
         List<ScheduleRow> rows = new ArrayList<>();
         for (Training listed : trainings) {
-            TrainingActivity activity = new TrainingActivity(
-                    listed, trainingRepository, attendanceRepository, leaveRequestRepository);
-            attendance.freezeIfDue(activity);
-            Training training = activity.training();
-            String status = null;
-            var attendance = attendanceRepository.findByTrainingIdAndPlayerUserId(
-                    training.getId(), target.getId());
-            if (attendance.isPresent() && attendance.get().getStatus() != null) {
-                status = attendance.get().getStatus().name();
-            }
-            rows.add(new ScheduleRow(training, target, status));
+            rows.add(scheduleRowFor(listed, target));
         }
         return rows;
+    }
+
+    @Transactional
+    public ScheduleRow getMyTraining(Long id, Long childId) {
+        AppUser target = resolveTargetPlayer(childId);
+        Training training = trainingRepository.findById(id).orElse(null);
+        if (training == null || !isInTargetTeam(target, training.getTeamId())) {
+            throw new AccessDeniedException(ACTIVITY_DENIED);
+        }
+        return scheduleRowFor(training, target);
+    }
+
+    private boolean isInTargetTeam(AppUser target, Long teamId) {
+        return target != null && target.getTeamId() != null && target.getTeamId().equals(teamId);
+    }
+
+    private ScheduleRow scheduleRowFor(Training listed, AppUser target) {
+        TrainingActivity activity = new TrainingActivity(
+                listed, trainingRepository, attendanceRepository, leaveRequestRepository);
+        attendance.freezeIfDue(activity);
+        Training training = activity.training();
+        String status = attendanceRepository
+                .findByTrainingIdAndPlayerUserId(training.getId(), target.getId())
+                .filter(saved -> saved.getStatus() != null)
+                .map(saved -> saved.getStatus().name())
+                .orElse(null);
+        return new ScheduleRow(training, target, status);
     }
 
     /**
