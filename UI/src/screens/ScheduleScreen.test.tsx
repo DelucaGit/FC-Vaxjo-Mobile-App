@@ -289,66 +289,20 @@ test('shows the Swedish error message from the API', async () => {
 });
 
 describe('Begär ledigt', () => {
-  test('a player sees it only on upcoming matches that are not cancelled and have no request', async () => {
-    mockTrainings.mockResolvedValue([
-      training({ id: 9, startsAt: '2026-11-22T10:00:00', endsAt: '2026-11-22T13:00:00' }),
-      training({ id: 1 }),
-      training({ id: 2, startsAt: '2026-11-25T17:30:00', endsAt: '2026-11-25T19:00:00', trainingStatus: 'CANCELLED' }),
-    ]);
+  test('a player sees no button and no request status on any card', async () => {
+    mockTrainings.mockResolvedValue([training({ id: 1 })]);
     mockMatches.mockResolvedValue([
       match({ id: 3 }),
-      match({ id: 5, kickoffAt: '2026-11-29T10:00:00', status: 'CANCELLED' }),
+      match({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
     ]);
+    mockLeave.mockResolvedValue([leave({ id: 103, activityKind: 'MATCH', activityId: 4, status: 'DENIED' })]);
 
     await render(<ScheduleScreen {...props} />);
 
-    const next = await screen.findByTestId('next-t1');
-    expect(within(next).queryByText('Begär ledigt')).toBeNull();
-    expect(screen.queryByTestId('next-t9')).toBeNull();
-    expect(screen.queryByTestId('activity-t9')).toBeNull();
-    expect(within(screen.getByTestId('activity-t2')).queryByText('Begär ledigt')).toBeNull();
-    expect(within(screen.getByTestId('activity-m3')).getByText('Begär ledigt')).toBeTruthy();
-    expect(within(screen.getByTestId('activity-m5')).queryByText('Begär ledigt')).toBeNull();
-    expect(mockLeave).toHaveBeenCalledWith(undefined);
-  });
-
-  test('a player sees the status of a match request instead of the button, and nothing on trainings', async () => {
-    mockTrainings.mockResolvedValue([
-      training({ id: 1 }),
-      training({ id: 2, startsAt: '2026-11-25T17:30:00', endsAt: '2026-11-25T19:00:00' }),
-    ]);
-    mockMatches.mockResolvedValue([match({ id: 3 })]);
-    mockLeave.mockResolvedValue([
-      leave({ id: 101, activityKind: 'TRAINING', activityId: 1, status: 'PENDING' }),
-      leave({ id: 102, activityKind: 'TRAINING', activityId: 2, status: 'APPROVED' }),
-      leave({ id: 103, activityKind: 'MATCH', activityId: 3, status: 'DENIED' }),
-    ]);
-
-    await render(<ScheduleScreen {...props} />);
-
-    const next = await screen.findByTestId('next-t1');
-    expect(within(next).queryByText('Väntar på svar')).toBeNull();
-    expect(within(screen.getByTestId('activity-t2')).queryByText('Godkänd')).toBeNull();
-    expect(within(screen.getByTestId('activity-m3')).getByText('Nekad')).toBeTruthy();
+    expect(await screen.findByTestId('next-t1')).toBeTruthy();
+    expect(within(screen.getByTestId('activity-m3')).queryByText('Begär ledigt')).toBeNull();
+    expect(within(screen.getByTestId('activity-m4')).queryByText('Nekad')).toBeNull();
     expect(screen.queryByText('Begär ledigt')).toBeNull();
-  });
-
-  test('a player opens the form for a match', async () => {
-    mockTrainings.mockResolvedValue([]);
-    mockMatches.mockResolvedValue([match({ id: 3 })]);
-
-    await render(<ScheduleScreen {...props} />);
-    await fireEvent.press(await screen.findByText('Begär ledigt'));
-
-    expect(navigation.navigate).toHaveBeenCalledWith('RequestLeave', {
-      kind: 'match',
-      id: 3,
-      playerUserId: undefined,
-      title: 'Match mot Östers IF',
-      startsAt: '2026-11-28T10:00:00',
-      endsAt: null,
-      forName: undefined,
-    });
   });
 
   test('a parent asks for the selected child', async () => {
@@ -390,13 +344,18 @@ describe('Opening an activity', () => {
     expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'ActivityDetail', { kind: 'training', id: 2 });
   });
 
-  test('a match card is not a button yet', async () => {
+  test('a player opens a match by pressing it', async () => {
     mockTrainings.mockResolvedValue([]);
-    mockMatches.mockResolvedValue([match({ id: 3 })]);
+    mockMatches.mockResolvedValue([
+      match({ id: 3 }),
+      match({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
+    ]);
 
     await render(<ScheduleScreen {...props} />);
+    await fireEvent.press(await screen.findByTestId('next-m3'));
+    await fireEvent.press(screen.getByTestId('activity-m4'));
 
-    const next = await screen.findByTestId('next-m3');
-    expect(next.props.accessibilityRole).toBeUndefined();
+    expect(navigation.navigate).toHaveBeenNthCalledWith(1, 'ActivityDetail', { kind: 'match', id: 3 });
+    expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'ActivityDetail', { kind: 'match', id: 4 });
   });
 });

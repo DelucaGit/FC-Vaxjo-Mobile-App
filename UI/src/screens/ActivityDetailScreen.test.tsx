@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { getMatch, listMatchAttendance, setMatchCancelled } from '../api/matches';
-import { getMyTraining, listMyCoaches, type MyTraining } from '../api/my';
+import { getMyMatch, getMyTraining, listMyCoaches, type MyMatch, type MyTraining } from '../api/my';
 import { getTraining, listTrainingAttendance, setTrainingCancelled } from '../api/trainings';
 import ActivityDetailScreen from './ActivityDetailScreen';
 
@@ -16,6 +16,7 @@ jest.mock('../api/matches', () => ({
   setMatchCancelled: jest.fn(),
 }));
 jest.mock('../api/my', () => ({
+  getMyMatch: jest.fn(),
   getMyTraining: jest.fn(),
   listMyCoaches: jest.fn(),
 }));
@@ -137,20 +138,6 @@ test('match: the end time is shown next to the kick-off when set (#219)', async 
   expect(await screen.findByText(/10:00–11:30$/)).toBeTruthy();
 });
 
-test('match: "Ändra" and the player list are hidden for a role that may not change matches', async () => {
-  mockRole = 'PLAYER';
-  jest.mocked(listMatchAttendance).mockClear();
-  jest.mocked(getMatch).mockResolvedValue(match);
-
-  await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
-
-  expect(await screen.findByText('Match mot Östers IF')).toBeTruthy();
-  expect(screen.queryByText(/^Spelare/)).toBeNull();
-  expect(listMatchAttendance).not.toHaveBeenCalled();
-  expect(screen.queryByText('Ändra')).toBeNull();
-  expect(screen.queryByText('Ställ in match')).toBeNull();
-});
-
 test('match: a coach can open "Ställ in match"', async () => {
   mockRole = 'COACH';
   jest.mocked(getMatch).mockResolvedValue(match);
@@ -186,16 +173,6 @@ test('cancelled match: struck through, no result or attendance, and can be react
   expect(await screen.findByRole('button', { name: 'Närvaro' })).toBeTruthy();
   expect(screen.queryByText('Inställd · Regn')).toBeNull();
   expect(screen.getByText('Ange resultat')).toBeTruthy();
-});
-
-test('cancelled match: a player gets no "Återaktivera"', async () => {
-  mockRole = 'PLAYER';
-  jest.mocked(getMatch).mockResolvedValue({ ...match, status: 'CANCELLED', cancelReason: null });
-
-  await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
-
-  expect(await screen.findByText('Inställd')).toBeTruthy();
-  expect(screen.queryByText('Återaktivera')).toBeNull();
 });
 
 describe('Spelare (N)', () => {
@@ -371,5 +348,114 @@ describe('a player opens a training', () => {
     await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
 
     expect(await screen.findByText('Inga tränare')).toBeTruthy();
+  });
+});
+
+describe('a player opens a match', () => {
+  const myMatch: MyMatch = {
+    id: 3,
+    teamId: 10,
+    teamName: 'P2014',
+    opponent: 'Östers IF',
+    kickoffAt: '2026-11-28T10:00:00',
+    endsAt: null,
+    venue: 'Värendsvallen',
+    homeAway: 'AWAY',
+    result: null,
+    status: 'SCHEDULED',
+    cancelReason: null,
+    attendanceLockedAt: null,
+  };
+
+  beforeEach(() => {
+    mockRole = 'PLAYER';
+    jest.clearAllMocks();
+    jest.mocked(getMyMatch).mockResolvedValue(myMatch);
+    jest.mocked(listMyCoaches).mockResolvedValue([
+      { id: 20, name: 'Anna Tränare', email: 'anna@example.test', mobilePhoneNumber: '070-1' },
+    ]);
+    jest.mocked(listMyLeaveRequests).mockResolvedValue([]);
+    jest.useFakeTimers({ now: new Date(2026, 10, 22, 12, 0), advanceTimers: true });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    mockRole = 'COACH';
+  });
+
+  test("shows Motståndare, Hemma/Borta, Plats and the Lag's Tränare from the player's own read", async () => {
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Match mot Östers IF')).toBeTruthy();
+    expect(screen.getByText('Borta')).toBeTruthy();
+    expect(screen.getByText('Värendsvallen')).toBeTruthy();
+    expect(screen.getByText('P2014')).toBeTruthy();
+    expect(screen.getByText('Anna Tränare')).toBeTruthy();
+    expect(getMyMatch).toHaveBeenCalledWith(3, undefined);
+    expect(getMatch).not.toHaveBeenCalled();
+  });
+
+  test('shows the result once it is set', async () => {
+    jest.mocked(getMyMatch).mockResolvedValue({ ...myMatch, result: { goalsFor: 3, goalsAgainst: 1 } });
+
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('3–1')).toBeTruthy();
+  });
+
+  test('never shows Närvaro, the player list or staff actions', async () => {
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Match mot Östers IF')).toBeTruthy();
+    expect(screen.queryByText('Närvaro')).toBeNull();
+    expect(screen.queryByText(/^Spelare/)).toBeNull();
+    expect(screen.queryByText('Ändra')).toBeNull();
+    expect(screen.queryByText('Ange resultat')).toBeNull();
+    expect(screen.queryByText('Ställ in match')).toBeNull();
+    expect(listMatchAttendance).not.toHaveBeenCalled();
+  });
+
+  test('"Begär ledigt" opens the form for this match', async () => {
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    await fireEvent.press(await screen.findByText('Begär ledigt'));
+
+    expect(navigation.navigate).toHaveBeenCalledWith('RequestLeave', {
+      kind: 'match',
+      id: 3,
+      playerUserId: undefined,
+      title: 'Match mot Östers IF',
+      startsAt: '2026-11-28T10:00:00',
+      endsAt: null,
+    });
+  });
+
+  test('a sent request for the match shows its status instead of the button', async () => {
+    jest.mocked(listMyLeaveRequests).mockResolvedValue([
+      {
+        id: 101,
+        playerUserId: 7,
+        activityKind: 'MATCH',
+        activityId: 3,
+        reasonType: 'SCHOOL',
+        status: 'PENDING',
+        createdAt: '2026-11-21T09:00:00',
+      },
+    ]);
+
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Väntar på svar')).toBeTruthy();
+    expect(screen.queryByText('Begär ledigt')).toBeNull();
+  });
+
+  test('a cancelled match shows why, without "Begär ledigt" or "Återaktivera"', async () => {
+    jest.mocked(getMyMatch).mockResolvedValue({ ...myMatch, status: 'CANCELLED', cancelReason: 'Regn' });
+
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Inställd · Regn')).toBeTruthy();
+    expect(screen.queryByText('Begär ledigt')).toBeNull();
+    expect(screen.queryByText('Återaktivera')).toBeNull();
   });
 });

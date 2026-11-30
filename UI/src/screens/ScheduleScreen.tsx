@@ -104,10 +104,10 @@ export default function ScheduleScreen({ navigation }: Props) {
   const forName =
     isParent && picker.children.length > 1 && picker.child ? firstName(picker.child.name) : undefined;
 
-  const opensDetail = (activity: Aktivitet) => !isParent && activity.kind === 'training';
+  const opensDetail = !isParent;
 
   const renderAction = (card: Aktivitet, onColor: boolean) => {
-    if (!data || opensDetail(card)) return null;
+    if (!data || opensDetail) return null;
     const request = data.requests.get(card.key);
     if (request) {
       return <LeaveAction status={request.status} />;
@@ -148,7 +148,7 @@ export default function ScheduleScreen({ navigation }: Props) {
           onPressActivity={(activity) =>
             navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id })
           }
-          canOpen={opensDetail}
+          canOpen={() => opensDetail}
           renderAction={renderAction}
         />
       ) : null}

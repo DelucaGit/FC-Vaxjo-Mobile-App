@@ -15,10 +15,10 @@ import {
   type AttendanceRow,
   type AttendanceStatus,
 } from '../../api/trainings';
-import { getMyTraining } from '../../api/my';
+import { getMyMatch, getMyTraining } from '../../api/my';
 import { canManageActivities } from '../../auth/permissions';
 import type { ActivityKind, AppStackParamList } from '../../navigation/types';
-import { fromMatch, fromMyTraining, fromTraining, homeAwayLabel, type Aktivitet } from './aktivitet';
+import { fromMatch, fromMyMatch, fromMyTraining, fromTraining, homeAwayLabel, type Aktivitet } from './aktivitet';
 
 type Navigate = Pick<NativeStackNavigationProp<AppStackParamList>, 'navigate'>;
 
@@ -101,7 +101,10 @@ const match: ActivityAdapter = {
   reactivatedMessage: 'Matchen är återaktiverad',
   canManage: canManageActivities,
   load: async (id) => fromMatch(await getMatch(id)),
-  loadForMember: async (id) => fromMatch(await getMatch(id)),
+  loadForMember: async (id, childId) => {
+    const own = await getMyMatch(id, childId);
+    return { ...fromMyMatch(own), teamName: own.teamName };
+  },
   listAttendance: (id) => listMatchAttendance(id),
   markAttendance: (id, playerId, status) => markMatchAttendance(id, playerId, status),
   lockAttendance: async (id) => (await lockMatchAttendance(id)).attendanceLockedAt,

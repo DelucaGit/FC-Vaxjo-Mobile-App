@@ -64,6 +64,10 @@ export function getMyTraining(id: number, childId?: number): Promise<MyTraining>
   return requestJson(`/my/trainings/${id}${queryString({ childId })}`);
 }
 
+export function getMyMatch(id: number, childId?: number): Promise<MyMatch> {
+  return requestJson(`/my/matches/${id}${queryString({ childId })}`);
+}
+
 export type MyCoach = {
   id: number;
   name: string | null;
