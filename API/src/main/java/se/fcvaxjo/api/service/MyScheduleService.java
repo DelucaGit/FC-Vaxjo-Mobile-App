@@ -149,12 +149,26 @@ public class MyScheduleService {
         }
         List<Match> matches = new ArrayList<>();
         for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clubTime)) {
-            MatchActivity activity = new MatchActivity(
-                    listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
-            attendance.freezeIfDue(activity);
-            matches.add(activity.match());
+            matches.add(frozenIfDue(listed));
         }
         return matches;
+    }
+
+    @Transactional
+    public Match getMyMatch(Long id, Long childId) {
+        AppUser target = resolveTargetPlayer(childId);
+        Match match = matchRepository.findById(id).orElse(null);
+        if (match == null || !isInTargetTeam(target, match.getTeamId())) {
+            throw new AccessDeniedException(ACTIVITY_DENIED);
+        }
+        return frozenIfDue(match);
+    }
+
+    private Match frozenIfDue(Match listed) {
+        MatchActivity activity = new MatchActivity(
+                listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
+        attendance.freezeIfDue(activity);
+        return activity.match();
     }
 
     /**

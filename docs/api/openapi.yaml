@@ -1129,7 +1129,7 @@ paths:
         En saknad match är 404 "Match not found" för ADMIN och CHAIRMAN.
         För en COACH är en saknad match och en match i ett annat lag samma 403,
         så svaret inte säger att id:t finns.
-        PLAYER och PARENT får 403 från `@PreAuthorize`.
+        PLAYER och PARENT får 403 från `@PreAuthorize`; de läser en match via `GET /api/my/matches/{id}` (#261).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: MatchController.getById → MatchService.getById
@@ -1651,6 +1651,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/my/matches/{id}:
+    parameters:
+      - $ref: '#/components/parameters/MatchId'
+    get:
+      tags: [MySchedule]
+      operationId: getMyMatch
+      summary: En match i mitt (eller mitt barns) lag
+      description: |
+        Samma personkontroll som `GET /api/my/matches`, och samma frysregler och fält som listan
+        (motståndare, tid, plats, hemma/borta och resultat när det finns).
+        - PLAYER: endast matcher i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PARENT: samma barnregler som listan (400 utan `childId`, 403 för ett barn som inte är förälderns).
+          Appen använder det först i #262, och det har inga egna åtkomsttester än.
+        Match i ett annat lag och ett id som inte finns ger samma 403
+        "Du kan bara öppna aktiviteter i ditt eget lag.", så svaret avslöjar inte att id:t finns (#261).
+        ADMIN, CHAIRMAN och COACH får 403; de använder `GET /api/matches/{id}`.
+      x-roles: [PLAYER, PARENT]
+      x-scope: PLAYER endast eget lag. PARENT endast egna (länkade, aktiva) barns lag.
+      x-source: MyScheduleController.getMatch → MyScheduleService.getMyMatch
+      parameters:
+        - name: childId
+          in: query
+          required: false
+          description: Barnets användar-id (krävs för PARENT med barn, förbjudet för PLAYER).
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Matchen.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyMatchResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/my/coaches:
     get:
