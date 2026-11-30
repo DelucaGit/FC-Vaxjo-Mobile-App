@@ -160,3 +160,47 @@ test('a parent sees the chosen child\'s past activities', async () => {
   expect(listMyTrainings).toHaveBeenCalledWith(11, 'past');
   expect(listMyMatches).toHaveBeenCalledWith(11, 'past');
 });
+
+test('a player taps a past training or match and the detail view opens', async () => {
+  mockRole = 'PLAYER';
+  jest.mocked(listMyTrainings).mockResolvedValue([
+    { ...training, playerUserId: 7, playerName: 'Elsa Lind', status: 'PRESENT', trainingStatus: 'SCHEDULED' },
+  ]);
+  jest.mocked(listMyMatches).mockResolvedValue([match as never]);
+
+  await render(<PastActivitiesScreen {...props} />);
+
+  await fireEvent.press(await screen.findByTestId('training-1'));
+  expect(navigation.navigate).toHaveBeenCalledWith('ActivityDetail', {
+    kind: 'training',
+    id: 1,
+    childId: undefined,
+    forName: undefined,
+  });
+  await fireEvent.press(screen.getByTestId('match-2'));
+  expect(navigation.navigate).toHaveBeenCalledWith('ActivityDetail', {
+    kind: 'match',
+    id: 2,
+    childId: undefined,
+    forName: undefined,
+  });
+});
+
+test("a parent taps the chosen child's past match and the detail view opens for that child", async () => {
+  mockRole = 'PARENT';
+  jest.mocked(listMyChildren).mockResolvedValue([
+    { id: 11, name: 'Elsa Lind', teamId: 10, teamName: 'P2014' },
+  ]);
+  jest.mocked(listMyTrainings).mockResolvedValue([]);
+  jest.mocked(listMyMatches).mockResolvedValue([match as never]);
+
+  await render(<PastActivitiesScreen {...props} />);
+
+  await fireEvent.press(await screen.findByTestId('match-2'));
+  expect(navigation.navigate).toHaveBeenCalledWith('ActivityDetail', {
+    kind: 'match',
+    id: 2,
+    childId: 11,
+    forName: 'Elsa',
+  });
+});

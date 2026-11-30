@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyMatches, listMyTrainings } from '../api/my';
 import type { ActivityWhen } from '../api/request';
 import { useAuth } from '../auth/AuthContext';
@@ -117,13 +117,14 @@ type ListProps = {
   /** upcoming: the schedule (soonest first). past: "Tidigare aktiviteter" (newest first). */
   when: ActivityWhen;
   onBack?: () => void;
+  navigation: Pick<NativeStackNavigationProp<AppStackParamList>, 'navigate'>;
 };
 
 /**
  * The player's or parent's own trainings and matches, per week.
  * Used by "Tidigare aktiviteter" (the start page above has its own layout).
  */
-export function MyActivityList({ title, when, onBack }: ListProps) {
+export function MyActivityList({ title, when, onBack, navigation }: ListProps) {
   const { session } = useAuth();
   const picker = useChildPicker(session?.roleName);
   const isParent = session?.roleName === 'PARENT';
@@ -159,6 +160,14 @@ export function MyActivityList({ title, when, onBack }: ListProps) {
   const loaded = noChild || data != null;
   const now = data?.now ?? 0;
 
+  const openActivity = (activity: Aktivitet) =>
+    navigation.navigate('ActivityDetail', {
+      kind: activity.kind,
+      id: activity.id,
+      childId,
+      forName: isParent && picker.child ? firstName(picker.child.name) : undefined,
+    });
+
   return (
     <Screen title={title} onBack={onBack} refresh={refresh}>
       <ChildPicker state={picker} />
@@ -171,9 +180,14 @@ export function MyActivityList({ title, when, onBack }: ListProps) {
           <List>
             {group.items.map((activity) =>
               activity.kind === 'training' ? (
-                <TrainingRow key={activity.key} training={activity} now={now} />
+                <TrainingRow
+                  key={activity.key}
+                  training={activity}
+                  now={now}
+                  onPress={() => openActivity(activity)}
+                />
               ) : (
-                <MatchRow key={activity.key} match={activity} />
+                <MatchRow key={activity.key} match={activity} onPress={() => openActivity(activity)} />
               ),
             )}
           </List>
@@ -183,12 +197,19 @@ export function MyActivityList({ title, when, onBack }: ListProps) {
   );
 }
 
-function TrainingRow({ training, now }: { training: Aktivitet; now: number }) {
+function TrainingRow({
+  training,
+  now,
+  onPress,
+}: {
+  training: Aktivitet;
+  now: number;
+  onPress: () => void;
+}) {
   const cancelled = training.cancelled;
-  // "Past" means the training has ended; only then can the coach have marked it.
   const past = (startInstant(training.endsAt ?? training.startsAt) ?? Infinity) < now;
   return (
-    <Row testID={`training-${training.id}`}>
+    <Row testID={`training-${training.id}`} onPress={onPress}>
       <RowTitle style={cancelled ? styles.cancelledTitle : undefined}>{training.title}</RowTitle>
       <DateText start={training.startsAt} end={training.endsAt} />
       {training.venue ? <RowMeta>{training.venue}</RowMeta> : null}
@@ -201,11 +222,12 @@ function TrainingRow({ training, now }: { training: Aktivitet; now: number }) {
   );
 }
 
-function MatchRow({ match }: { match: Aktivitet }) {
+function MatchRow({ match, onPress }: { match: Aktivitet; onPress: () => void }) {
   const cancelled = match.cancelled;
   return (
     <Row
       testID={`match-${match.id}`}
+      onPress={onPress}
       right={match.result ? <Text style={type.rowTitle}>{match.result}</Text> : undefined}
     >
       <RowTitle style={cancelled ? styles.cancelledTitle : undefined}>{match.title}</RowTitle>

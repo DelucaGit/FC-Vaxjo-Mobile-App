@@ -22,5 +22,5 @@ export default function PastActivitiesScreen({ navigation }: Props) {
   if (TEAM_ROLES.includes(session?.roleName ?? '')) {
     return <TeamActivityList title={title} when="past" navigation={navigation} onBack={goBack} />;
   }
-  return <MyActivityList title={title} when="past" onBack={goBack} />;
+  return <MyActivityList title={title} when="past" navigation={navigation} onBack={goBack} />;
 }
