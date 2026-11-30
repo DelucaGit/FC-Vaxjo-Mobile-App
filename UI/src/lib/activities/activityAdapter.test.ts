@@ -133,8 +133,7 @@ describe('match adapter', () => {
     actions[1].open(navigation);
     expect(navigation.navigate).toHaveBeenCalledWith('SetResult', { matchId: 7 });
 
-    // A player only sets the result; a cancelled match has no result row and no result action.
-    expect(adapter.detailActions(a, false).map((x) => x.title)).toEqual(['Ange resultat']);
+    expect(adapter.detailActions(a, false)).toEqual([]);
     const cancelled = fromMatch({ ...match, status: 'CANCELLED' });
     expect(adapter.detailRows(cancelled).map((r) => r.label)).not.toContain('Resultat');
     expect(adapter.detailActions(cancelled, true).map((x) => x.title)).toEqual(['Ändra']);

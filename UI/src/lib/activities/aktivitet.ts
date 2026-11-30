@@ -28,6 +28,7 @@ export type Aktivitet = {
   result: string | null;
   cancelled: boolean;
   cancelReason: string | null;
+  teamId: number;
   /**
    * The activity's own team, from the team lists (coach, admin), where one page mixes teams.
    * null from the player's own schedule, which is always one team.
@@ -86,6 +87,7 @@ export function fromTraining(t: Training): Aktivitet {
     result: null,
     cancelled: t.status === 'CANCELLED',
     cancelReason: t.cancelReason,
+    teamId: t.teamId,
     teamName: t.teamName,
     attendanceLockedAt: t.attendanceLockedAt,
     playerStatus: null,
@@ -111,6 +113,7 @@ export function fromMyTraining(t: MyTraining): Aktivitet {
     result: null,
     cancelled: t.trainingStatus === 'CANCELLED',
     cancelReason: t.cancelReason ?? null,
+    teamId: t.teamId,
     teamName: null,
     attendanceLockedAt: t.attendanceLockedAt ?? null,
     playerStatus: t.status,
@@ -137,6 +140,7 @@ function matchFields(m: MyMatch): Omit<Aktivitet, 'teamName'> {
     result: cancelled ? null : resultLabel(m.result),
     cancelled,
     cancelReason: m.cancelReason ?? null,
+    teamId: m.teamId,
     attendanceLockedAt: m.attendanceLockedAt,
     playerStatus: null,
   };

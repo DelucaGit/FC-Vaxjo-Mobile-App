@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyLeaveRequests } from '../api/leaveRequests';
 import { listMyCoaches } from '../api/my';
+import { listTeamCoaches } from '../api/teams';
 import type { AttendanceRow } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
 import { isMember } from '../auth/roles';
@@ -27,6 +28,7 @@ import {
   unmarkedLabel,
   type AttendanceCount,
 } from '../components/activities/attendanceCount';
+import { CoachList, type Coach } from '../components/activities/CoachList';
 import { MemberActivityInfo, type MemberDetail } from '../components/activities/MemberActivityInfo';
 import { ErrorText } from '../components/activities/TrainingForm';
 import { activityAdapter } from '../lib/activities/activityAdapter';
@@ -38,12 +40,15 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ActivityDetail'>;
 
-type Detail = {
-  item: Aktivitet;
-  /** "Spelare (N)": the players on the attendance list. null when not shown. */
+type Attendance = {
   players: AttendanceRow[] | null;
   count: AttendanceCount | null;
   attendanceError: string | null;
+};
+
+type Detail = Attendance & {
+  item: Aktivitet;
+  coaches: Coach[];
   member: MemberDetail | null;
 };
 
@@ -61,7 +66,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const canManage = adapter.canManage(session?.roleName);
 
   const load = useCallback(async (): Promise<Detail> => {
-    const empty = { players: null, count: null, attendanceError: null, member: null };
+    const noAttendance: Attendance = { players: null, count: null, attendanceError: null };
     if (member) {
       const [item, coaches, requests] = await Promise.all([
         adapter.loadForMember(id, childId),
@@ -69,26 +74,30 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
         listMyLeaveRequests(childId),
       ]);
       return {
-        ...empty,
+        ...noAttendance,
         item,
-        member: { coaches, request: leaveRequestFor(requests, item), now: new Date() },
+        coaches,
+        member: { request: leaveRequestFor(requests, item), now: new Date() },
       };
     }
+    const loadAttendance = async (item: Aktivitet): Promise<Attendance> => {
+      if (!canManage || item.cancelled) {
+        return noAttendance;
+      }
+      try {
+        const rows = await adapter.listAttendance(id);
+        return {
+          ...noAttendance,
+          players: item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows,
+          count: needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null,
+        };
+      } catch (e) {
+        return { ...noAttendance, attendanceError: errorMessage(e) };
+      }
+    };
     const item = await adapter.load(id);
-    if (!canManage || item.cancelled) {
-      return { ...empty, item };
-    }
-    try {
-      const rows = await adapter.listAttendance(id);
-      return {
-        ...empty,
-        item,
-        players: item.attendanceLockedAt ? rows.filter((r) => r.status !== null) : rows,
-        count: needsAttendanceCount(item, new Date()) ? countAttendance(rows) : null,
-      };
-    } catch (e) {
-      return { ...empty, item, attendanceError: errorMessage(e) };
-    }
+    const [coaches, attendance] = await Promise.all([listTeamCoaches(item.teamId), loadAttendance(item)]);
+    return { ...attendance, item, coaches, member: null };
   }, [adapter, id, childId, member, canManage]);
 
   // Reloads on focus, so the screen is up to date after "Redigera" or "Ställ in".
@@ -97,6 +106,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const players = screen.data?.players ?? null;
   const count = screen.data?.count ?? null;
   const memberDetail = screen.data?.member ?? null;
+  const coaches = screen.data?.coaches ?? [];
   const error = actionError ?? screen.error ?? screen.data?.attendanceError ?? null;
 
   const reactivate = async () => {
@@ -198,6 +208,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
               }
             />
           ) : null}
+          <CoachList coaches={coaches} />
           {playerList}
           {actions.length > 0 ? (
             <>

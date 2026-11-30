@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { getMatch, listMatchAttendance, setMatchCancelled } from '../api/matches';
 import { getMyMatch, getMyTraining, listMyCoaches, type MyMatch, type MyTraining } from '../api/my';
+import { listTeamCoaches } from '../api/teams';
 import { getTraining, listTrainingAttendance, setTrainingCancelled } from '../api/trainings';
+import type { ClubUser } from '../api/users';
 import ActivityDetailScreen from './ActivityDetailScreen';
 
 jest.mock('../api/trainings', () => ({
@@ -21,6 +23,7 @@ jest.mock('../api/my', () => ({
   listMyCoaches: jest.fn(),
 }));
 jest.mock('../api/leaveRequests', () => ({ listMyLeaveRequests: jest.fn() }));
+jest.mock('../api/teams', () => ({ listTeamCoaches: jest.fn() }));
 let mockRole = 'COACH';
 jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: { roleName: mockRole } }),
@@ -33,6 +36,7 @@ jest.mock('@react-navigation/native', () => {
 beforeEach(() => {
   jest.mocked(listMyCoaches).mockResolvedValue([]);
   jest.mocked(listMyLeaveRequests).mockResolvedValue([]);
+  jest.mocked(listTeamCoaches).mockResolvedValue([]);
 });
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn() };
@@ -211,6 +215,67 @@ describe('Spelare (N)', () => {
     expect(screen.getByText('Alva Berg')).toBeTruthy();
     expect(screen.queryByText('Bo Ek')).toBeNull();
     expect(screen.queryByText('Frånvarande')).toBeNull();
+  });
+});
+
+describe("staff see the Lag's Tränare", () => {
+  const coach = (id: number, name: string) => ({ id, name }) as ClubUser;
+
+  afterEach(() => {
+    mockRole = 'COACH';
+  });
+
+  test.each(['ADMIN', 'CHAIRMAN', 'COACH'])('%s on a training', async (role) => {
+    mockRole = role;
+    jest.mocked(getTraining).mockResolvedValue(training);
+    jest.mocked(listTrainingAttendance).mockResolvedValue([
+      { playerUserId: 1, playerName: 'Alva Berg', playerNumber: 7, status: null },
+    ]);
+    jest.mocked(listTeamCoaches).mockResolvedValue([coach(20, 'Anna Tränare'), coach(21, 'Bo Tränare')]);
+
+    await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
+
+    expect(await screen.findByText('Anna Tränare')).toBeTruthy();
+    expect(screen.getByText('Tränare')).toBeTruthy();
+    expect(screen.getByText('Bo Tränare')).toBeTruthy();
+    expect(listTeamCoaches).toHaveBeenCalledWith(10);
+    expect(screen.getByText('Spelare (1)')).toBeTruthy();
+    expect(screen.getByText('Redigera träning')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Närvaro' })).toBeTruthy();
+    expect(screen.queryByText('Begär ledigt')).toBeNull();
+    expect(listMyCoaches).not.toHaveBeenCalled();
+  });
+
+  test.each(['ADMIN', 'CHAIRMAN', 'COACH'])('%s on a match', async (role) => {
+    mockRole = role;
+    jest.mocked(getMatch).mockResolvedValue(match);
+    jest.mocked(listMatchAttendance).mockResolvedValue([]);
+    jest.mocked(listTeamCoaches).mockResolvedValue([coach(20, 'Anna Tränare')]);
+
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Anna Tränare')).toBeTruthy();
+    expect(listTeamCoaches).toHaveBeenCalledWith(10);
+    expect(screen.getByText('Ange resultat')).toBeTruthy();
+    expect(screen.getByText('Ändra')).toBeTruthy();
+  });
+
+  test('a cancelled training still shows the Tränare', async () => {
+    jest.mocked(getTraining).mockResolvedValue({ ...training, status: 'CANCELLED', cancelReason: 'Snö' });
+    jest.mocked(listTeamCoaches).mockResolvedValue([coach(20, 'Anna Tränare')]);
+
+    await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
+
+    expect(await screen.findByText('Anna Tränare')).toBeTruthy();
+  });
+
+  test('a Lag without coaches says so', async () => {
+    jest.mocked(getMatch).mockResolvedValue(match);
+    jest.mocked(listMatchAttendance).mockResolvedValue([]);
+
+    await render(<ActivityDetailScreen {...propsFor('match', 3)} />);
+
+    expect(await screen.findByText('Inga tränare')).toBeTruthy();
   });
 });
 

@@ -123,7 +123,7 @@ const match: ActivityAdapter = {
     if (canManage) {
       actions.push({ title: 'Ändra', open: (nav) => nav.navigate('EditMatch', { matchId: a.id }) });
     }
-    if (!a.cancelled) {
+    if (canManage && !a.cancelled) {
       actions.push({
         title: 'Ange resultat',
         open: (nav) => nav.navigate('SetResult', { matchId: a.id }),
