@@ -2,6 +2,8 @@ package se.fcvaxjo.api.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -109,11 +111,14 @@ public class MyScheduleService {
     @Transactional
     public ScheduleRow getMyTraining(Long id, Long childId) {
         AppUser target = resolveTargetPlayer(childId);
-        Training training = trainingRepository.findById(id).orElse(null);
-        if (training == null || !isInTargetTeam(target, training.getTeamId())) {
-            throw new AccessDeniedException(ACTIVITY_DENIED);
-        }
+        Training training = requireInTargetTeam(trainingRepository.findById(id), Training::getTeamId, target);
         return scheduleRowFor(training, target);
+    }
+
+    private <T> T requireInTargetTeam(Optional<T> found, Function<T, Long> teamIdOf, AppUser target) {
+        return found
+                .filter(activity -> isInTargetTeam(target, teamIdOf.apply(activity)))
+                .orElseThrow(() -> new AccessDeniedException(ACTIVITY_DENIED));
     }
 
     private boolean isInTargetTeam(AppUser target, Long teamId) {
@@ -157,10 +162,7 @@ public class MyScheduleService {
     @Transactional
     public Match getMyMatch(Long id, Long childId) {
         AppUser target = resolveTargetPlayer(childId);
-        Match match = matchRepository.findById(id).orElse(null);
-        if (match == null || !isInTargetTeam(target, match.getTeamId())) {
-            throw new AccessDeniedException(ACTIVITY_DENIED);
-        }
+        Match match = requireInTargetTeam(matchRepository.findById(id), Match::getTeamId, target);
         return frozenIfDue(match);
     }
 
