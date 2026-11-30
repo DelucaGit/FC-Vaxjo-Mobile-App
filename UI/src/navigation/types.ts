@@ -30,9 +30,8 @@ export type AppStackParamList = {
     forName?: string;
   };
 
-  // Tränare / Ordförande / Admin: activities
   Activities: undefined;
-  ActivityDetail: { kind: ActivityKind; id: number };
+  ActivityDetail: { kind: ActivityKind; id: number; childId?: number; forName?: string };
   /**
    * The "Ny träning" guide. From the start page's plus button: the team and type picked there.
    * From the menu: no params, so the coach picks the team and it is a football training.

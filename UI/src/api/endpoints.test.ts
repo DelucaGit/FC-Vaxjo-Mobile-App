@@ -11,6 +11,8 @@ import {
   setMatchResult,
 } from './matches';
 import {
+  getMyMatch,
+  getMyTraining,
   listMyChildren,
   listMyCoaches,
   listMyMatches,
@@ -86,7 +88,11 @@ const cases: Case[] = [
   ['listMyTrainings (child)', () => listMyTrainings(7), 'GET', '/my/trainings?childId=7'],
   ['listMyTrainings (upcoming)', () => listMyTrainings(undefined, 'upcoming'), 'GET', '/my/trainings?when=upcoming'],
   ['listMyTrainings (child, past)', () => listMyTrainings(7, 'past'), 'GET', '/my/trainings?childId=7&when=past'],
+  ['getMyTraining', () => getMyTraining(5), 'GET', '/my/trainings/5'],
+  ['getMyTraining (child)', () => getMyTraining(5, 7), 'GET', '/my/trainings/5?childId=7'],
   ['listMyMatches', () => listMyMatches(), 'GET', '/my/matches'],
+  ['getMyMatch', () => getMyMatch(3), 'GET', '/my/matches/3'],
+  ['getMyMatch (child)', () => getMyMatch(3, 7), 'GET', '/my/matches/3?childId=7'],
   ['listMyMatches (child, upcoming)', () => listMyMatches(7, 'upcoming'), 'GET', '/my/matches?childId=7&when=upcoming'],
   ['listMyMatches (child)', () => listMyMatches(7), 'GET', '/my/matches?childId=7'],
   ['listMyChildren', () => listMyChildren(), 'GET', '/my/children'],

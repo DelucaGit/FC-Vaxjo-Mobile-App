@@ -2,6 +2,8 @@ package se.fcvaxjo.api.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ import se.fcvaxjo.api.repository.UserRepository;
  */
 @Service
 public class MyScheduleService {
+
+    public static final String ACTIVITY_DENIED = "Du kan bara öppna aktiviteter i ditt eget lag.";
 
     private final UserRepository userRepository;
     private final TrainingRepository trainingRepository;
@@ -99,19 +103,39 @@ public class MyScheduleService {
                 trainingRepository.listForTeam(target.getTeamId(), when, clubTime);
         List<ScheduleRow> rows = new ArrayList<>();
         for (Training listed : trainings) {
-            TrainingActivity activity = new TrainingActivity(
-                    listed, trainingRepository, attendanceRepository, leaveRequestRepository);
-            attendance.freezeIfDue(activity);
-            Training training = activity.training();
-            String status = null;
-            var attendance = attendanceRepository.findByTrainingIdAndPlayerUserId(
-                    training.getId(), target.getId());
-            if (attendance.isPresent() && attendance.get().getStatus() != null) {
-                status = attendance.get().getStatus().name();
-            }
-            rows.add(new ScheduleRow(training, target, status));
+            rows.add(scheduleRowFor(listed, target));
         }
         return rows;
+    }
+
+    @Transactional
+    public ScheduleRow getMyTraining(Long id, Long childId) {
+        AppUser target = resolveTargetPlayer(childId);
+        Training training = requireInTargetTeam(trainingRepository.findById(id), Training::getTeamId, target);
+        return scheduleRowFor(training, target);
+    }
+
+    private <T> T requireInTargetTeam(Optional<T> found, Function<T, Long> teamIdOf, AppUser target) {
+        return found
+                .filter(activity -> isInTargetTeam(target, teamIdOf.apply(activity)))
+                .orElseThrow(() -> new AccessDeniedException(ACTIVITY_DENIED));
+    }
+
+    private boolean isInTargetTeam(AppUser target, Long teamId) {
+        return target != null && target.getTeamId() != null && target.getTeamId().equals(teamId);
+    }
+
+    private ScheduleRow scheduleRowFor(Training listed, AppUser target) {
+        TrainingActivity activity = new TrainingActivity(
+                listed, trainingRepository, attendanceRepository, leaveRequestRepository);
+        attendance.freezeIfDue(activity);
+        Training training = activity.training();
+        String status = attendanceRepository
+                .findByTrainingIdAndPlayerUserId(training.getId(), target.getId())
+                .filter(saved -> saved.getStatus() != null)
+                .map(saved -> saved.getStatus().name())
+                .orElse(null);
+        return new ScheduleRow(training, target, status);
     }
 
     /**
@@ -130,12 +154,23 @@ public class MyScheduleService {
         }
         List<Match> matches = new ArrayList<>();
         for (Match listed : matchRepository.listForTeam(target.getTeamId(), when, clubTime)) {
-            MatchActivity activity = new MatchActivity(
-                    listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
-            attendance.freezeIfDue(activity);
-            matches.add(activity.match());
+            matches.add(frozenIfDue(listed));
         }
         return matches;
+    }
+
+    @Transactional
+    public Match getMyMatch(Long id, Long childId) {
+        AppUser target = resolveTargetPlayer(childId);
+        Match match = requireInTargetTeam(matchRepository.findById(id), Match::getTeamId, target);
+        return frozenIfDue(match);
+    }
+
+    private Match frozenIfDue(Match listed) {
+        MatchActivity activity = new MatchActivity(
+                listed, matchRepository, matchAttendanceRepository, leaveRequestRepository);
+        attendance.freezeIfDue(activity);
+        return activity.match();
     }
 
     /**

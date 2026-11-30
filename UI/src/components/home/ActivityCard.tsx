@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cancelledLabel, placeLabel, type Aktivitet } from '../../lib/activities/aktivitet';
 import { timeLabel, toDate } from '../../lib/dates';
@@ -12,15 +11,13 @@ type Props = {
   teamName?: string;
   /** Makes the card a button, e.g. to open the activity's detail page. */
   onPress?: () => void;
-  /** Shown under the text, e.g. "Begär ledigt" or the request's status. */
-  action?: ReactNode;
 };
 
 /**
  * One activity in Kommande vecka (prototype `.arow`): a day block on the left,
  * then the title, the time and the venue. A match has a red day block.
  */
-export function ActivityCard({ activity, teamName, onPress, action }: Props) {
+export function ActivityCard({ activity, teamName, onPress }: Props) {
   const start = toDate(activity.startsAt);
   const isMatch = activity.kind === 'match';
   const time = activity.endsAt
@@ -41,7 +38,6 @@ export function ActivityCard({ activity, teamName, onPress, action }: Props) {
             {cancelledLabel(activity.cancelReason)}
           </Text>
         ) : null}
-        {action}
       </View>
     </>
   );

@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,24 +69,36 @@ public class MyScheduleController {
             @RequestParam(required = false) String when) {
         List<MyTrainingResponse> responses = new ArrayList<>();
         for (ScheduleRow row : myScheduleService.listMyTrainings(childId, ActivityWhen.parse(when))) {
-            Training t = row.training();
-            AppUser player = row.player();
-            responses.add(new MyTrainingResponse(
-                    t.getId(),
-                    t.getTeamId(),
-                    myScheduleService.getTeamName(t.getTeamId()),
-                    t.getStartsAt(),
-                    t.getEndsAt(),
-                    t.typeOrFootball().name(),
-                    t.getVenue(),
-                    player.getId(),
-                    player.getName(),
-                    row.status(),
-                    t.statusOrScheduled().name(),
-                    t.getCancelReason(),
-                    t.getAttendanceLockedAt()));
+            responses.add(toResponse(row));
         }
         return responses;
+    }
+
+    @GetMapping("/trainings/{id}")
+    @PreAuthorize("hasAnyRole('PLAYER', 'PARENT')")
+    public MyTrainingResponse getTraining(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long childId) {
+        return toResponse(myScheduleService.getMyTraining(id, childId));
+    }
+
+    private MyTrainingResponse toResponse(ScheduleRow row) {
+        Training t = row.training();
+        AppUser player = row.player();
+        return new MyTrainingResponse(
+                t.getId(),
+                t.getTeamId(),
+                myScheduleService.getTeamName(t.getTeamId()),
+                t.getStartsAt(),
+                t.getEndsAt(),
+                t.typeOrFootball().name(),
+                t.getVenue(),
+                player.getId(),
+                player.getName(),
+                row.status(),
+                t.statusOrScheduled().name(),
+                t.getCancelReason(),
+                t.getAttendanceLockedAt());
     }
 
     /**
@@ -99,21 +112,33 @@ public class MyScheduleController {
             @RequestParam(required = false) String when) {
         List<MyMatchResponse> responses = new ArrayList<>();
         for (Match match : myScheduleService.listMyMatches(childId, ActivityWhen.parse(when))) {
-            responses.add(new MyMatchResponse(
-                    match.getId(),
-                    match.getTeamId(),
-                    myScheduleService.getTeamName(match.getTeamId()),
-                    match.getOpponent(),
-                    match.getKickoffAt(),
-                    match.getEndsAt(),
-                    match.getVenue(),
-                    match.getHomeAway().name(),
-                    resultOf(match),
-                    match.statusOrScheduled().name(),
-                    match.getCancelReason(),
-                    match.getAttendanceLockedAt()));
+            responses.add(toResponse(match));
         }
         return responses;
+    }
+
+    @GetMapping("/matches/{id}")
+    @PreAuthorize("hasAnyRole('PLAYER', 'PARENT')")
+    public MyMatchResponse getMatch(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long childId) {
+        return toResponse(myScheduleService.getMyMatch(id, childId));
+    }
+
+    private MyMatchResponse toResponse(Match match) {
+        return new MyMatchResponse(
+                match.getId(),
+                match.getTeamId(),
+                myScheduleService.getTeamName(match.getTeamId()),
+                match.getOpponent(),
+                match.getKickoffAt(),
+                match.getEndsAt(),
+                match.getVenue(),
+                match.getHomeAway().name(),
+                resultOf(match),
+                match.statusOrScheduled().name(),
+                match.getCancelReason(),
+                match.getAttendanceLockedAt());
     }
 
     /**
