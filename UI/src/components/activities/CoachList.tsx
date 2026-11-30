@@ -2,11 +2,13 @@ import { Empty, List, Row, RowTitle, SectionLabel } from '../ui';
 
 export type Coach = { id: number; name: string | null };
 
-export function CoachList({ coaches }: { coaches: Coach[] }) {
+export function CoachList({ coaches }: { coaches: Coach[] | null }) {
   return (
     <>
       <SectionLabel title="Tränare" />
-      {coaches.length === 0 ? (
+      {coaches === null ? (
+        <Empty text="Kunde inte hämta tränarna" />
+      ) : coaches.length === 0 ? (
         <Empty text="Inga tränare" />
       ) : (
         <List>

@@ -48,7 +48,7 @@ type Attendance = {
 
 type Detail = Attendance & {
   item: Aktivitet;
-  coaches: Coach[];
+  coaches: Coach[] | null;
   member: MemberDetail | null;
 };
 
@@ -67,10 +67,11 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
 
   const load = useCallback(async (): Promise<Detail> => {
     const noAttendance: Attendance = { players: null, count: null, attendanceError: null };
+    const coachesOrNull = (coaches: Promise<Coach[]>) => coaches.catch(() => null);
     if (member) {
       const [item, coaches, requests] = await Promise.all([
         adapter.loadForMember(id, childId),
-        listMyCoaches(childId),
+        coachesOrNull(listMyCoaches(childId)),
         listMyLeaveRequests(childId),
       ]);
       return {
@@ -96,7 +97,10 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
       }
     };
     const item = await adapter.load(id);
-    const [coaches, attendance] = await Promise.all([listTeamCoaches(item.teamId), loadAttendance(item)]);
+    const [coaches, attendance] = await Promise.all([
+      coachesOrNull(listTeamCoaches(item.teamId)),
+      loadAttendance(item),
+    ]);
     return { ...attendance, item, coaches, member: null };
   }, [adapter, id, childId, member, canManage]);
 
@@ -106,7 +110,7 @@ export default function ActivityDetailScreen({ navigation, route }: Props) {
   const players = screen.data?.players ?? null;
   const count = screen.data?.count ?? null;
   const memberDetail = screen.data?.member ?? null;
-  const coaches = screen.data?.coaches ?? [];
+  const coaches = screen.data ? screen.data.coaches : [];
   const error = actionError ?? screen.error ?? screen.data?.attendanceError ?? null;
 
   const reactivate = async () => {

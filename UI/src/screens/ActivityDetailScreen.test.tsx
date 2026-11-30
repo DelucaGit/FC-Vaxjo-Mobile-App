@@ -269,6 +269,18 @@ describe("staff see the Lag's Tränare", () => {
     expect(await screen.findByText('Anna Tränare')).toBeTruthy();
   });
 
+  test('a failed coach load still shows the activity', async () => {
+    jest.mocked(getTraining).mockResolvedValue(training);
+    jest.mocked(listTrainingAttendance).mockResolvedValue([]);
+    jest.mocked(listTeamCoaches).mockRejectedValue(new Error('Nätverksfel'));
+
+    await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
+
+    expect(await screen.findByText('Kunde inte hämta tränarna')).toBeTruthy();
+    expect(screen.getByText('Fotbollsträning')).toBeTruthy();
+    expect(screen.getByText('Redigera träning')).toBeTruthy();
+  });
+
   test('a Lag without coaches says so', async () => {
     jest.mocked(getMatch).mockResolvedValue(match);
     jest.mocked(listMatchAttendance).mockResolvedValue([]);
@@ -335,6 +347,16 @@ describe('a player opens a training', () => {
     expect(getMyTraining).toHaveBeenCalledWith(5, undefined);
     expect(listMyCoaches).toHaveBeenCalledWith(undefined);
     expect(getTraining).not.toHaveBeenCalled();
+  });
+
+  test('a failed coach load still shows the training', async () => {
+    jest.mocked(listMyCoaches).mockRejectedValue(new Error('Nätverksfel'));
+
+    await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
+
+    expect(await screen.findByText('Kunde inte hämta tränarna')).toBeTruthy();
+    expect(screen.getByText('Fysträning')).toBeTruthy();
+    expect(screen.getByText('Begär ledigt')).toBeTruthy();
   });
 
   test('never shows Närvaro, the player list or staff actions', async () => {
