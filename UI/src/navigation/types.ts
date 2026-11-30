@@ -30,7 +30,6 @@ export type AppStackParamList = {
     forName?: string;
   };
 
-  // Tränare / Ordförande / Admin: activities
   Activities: undefined;
   ActivityDetail: { kind: ActivityKind; id: number; childId?: number; forName?: string };
   /**

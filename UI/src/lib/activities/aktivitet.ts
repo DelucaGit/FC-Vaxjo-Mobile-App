@@ -29,10 +29,6 @@ export type Aktivitet = {
   cancelled: boolean;
   cancelReason: string | null;
   teamId: number;
-  /**
-   * The activity's own team, from the team lists (coach, admin), where one page mixes teams.
-   * null from the player's own schedule, which is always one team.
-   */
   teamName: string | null;
   attendanceLockedAt: string | null;
   /** The player's own mark, on a training from the player's own schedule. Otherwise null. */
