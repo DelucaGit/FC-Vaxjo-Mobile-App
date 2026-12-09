@@ -902,3 +902,7 @@ Why: a button on every row makes the schedule cluttered. New `/my` endpoints kee
 ## EXCUSED is shown as Ursäktad (9/12-2026)
 
 Decision (Marcel): EXCUSED is shown as "Ursäktad" everywhere, in the attendance list, the player's schedule and the API error text. GLOSSARY.md now uses Ursäktad and lists Ledig under Avoid. "Ledighetsbegäran" keeps its name.
+
+## known-gap removed (9/12-2026)
+
+Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups` setting in `API/pom.xml` are removed. No test has carried the tag since F6, so the job ran nothing.

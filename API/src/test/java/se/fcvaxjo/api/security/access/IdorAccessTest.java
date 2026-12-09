@@ -15,7 +15,6 @@ import se.fcvaxjo.api.support.SampleRequests;
  * Swapping an id in the URL or query.
  * x-scope says a coach stays on their own team, and a parent stays on their own child.
  * The two coach reads that used to return another team's phone are 403 after S1-10.
- * They run in the normal suite. The known-gap tag is gone from those two only.
  */
 class IdorAccessTest extends ClubApiTest {
 
