@@ -81,7 +81,7 @@ describe('user search', () => {
   });
 
   test('a 400 from search keeps the server message', async () => {
-    const message = 'Send exactly one of name, playerNumber or phone';
+    const message = 'Sök på antingen namn, tröjnummer eller telefonnummer.';
     mockedFetch.mockResolvedValue(jsonResponse(400, { message }));
 
     await expect(searchByName('Nova')).rejects.toThrow(message);
@@ -95,10 +95,10 @@ describe('user search', () => {
     expectSearchPost({ phone: '0701234567' });
   });
 
-  test('a 404 from search keeps User not found', async () => {
-    mockedFetch.mockResolvedValue(jsonResponse(404, { message: 'User not found' }));
+  test('a 404 from search keeps the server text', async () => {
+    mockedFetch.mockResolvedValue(jsonResponse(404, { message: 'Användaren hittades inte.' }));
 
-    await expect(searchByShirtNumber(9)).rejects.toThrow('User not found');
+    await expect(searchByShirtNumber(9)).rejects.toThrow('Användaren hittades inte.');
     expectSearchPost({ playerNumber: 9 });
   });
 });

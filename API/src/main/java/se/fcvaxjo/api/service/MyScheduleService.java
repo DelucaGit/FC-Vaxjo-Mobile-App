@@ -77,7 +77,7 @@ public class MyScheduleService {
     public List<AppUser> listMyChildren() {
         Caller caller = callerAccess.current();
         if (caller.role() != ClubRole.PARENT) {
-            throw new AccessDeniedException("Requires role PARENT");
+            throw new AccessDeniedException("Bara en förälder kan se det här.");
         }
         return callerAccess.ownChildren(caller);
     }
@@ -206,10 +206,10 @@ public class MyScheduleService {
 
         if (caller.role() == ClubRole.PLAYER) {
             if (childId != null) {
-                throw new AccessDeniedException("Players can only view their own schedule");
+                throw new AccessDeniedException("En spelare kan bara se sitt eget schema.");
             }
             return callerAccess.personToActFor(caller, caller.userId())
-                    .orElseThrow(() -> new AccessDeniedException("Not a player"));
+                    .orElseThrow(() -> new AccessDeniedException("Användaren är inte en spelare."));
         }
 
         if (caller.role() == ClubRole.PARENT) {
@@ -222,7 +222,7 @@ public class MyScheduleService {
             return callerAccess.childToActFor(caller, childId);
         }
 
-        throw new AccessDeniedException("Only PLAYER or PARENT can view this schedule");
+        throw new AccessDeniedException("Bara spelare och föräldrar kan se det här schemat.");
     }
 
     public record ScheduleRow(Training training, AppUser player, String status) {

@@ -94,7 +94,7 @@ class TrainingAccessTest extends ClubApiTest {
     void admin_missingTraining_isNotFound() throws Exception {
         get(Actor.ADMIN, "/api/trainings/" + UNKNOWN_ID)
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Training not found"));
+                .andExpect(jsonPath("$.message").value("Träningen hittades inte."));
     }
 
     @Test

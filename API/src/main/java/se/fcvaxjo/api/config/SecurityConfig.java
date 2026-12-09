@@ -1,6 +1,7 @@
 package se.fcvaxjo.api.config;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,17 +72,18 @@ public class SecurityConfig {
 
     private AuthenticationEntryPoint unauthorizedEntryPoint() {
         return (request, response, authException) -> writeJson(
-                response, HttpServletResponse.SC_UNAUTHORIZED, "Login required");
+                response, HttpServletResponse.SC_UNAUTHORIZED, "Du måste logga in.");
     }
 
     private AccessDeniedHandler forbiddenHandler() {
         return (request, response, accessDeniedException) -> writeJson(
-                response, HttpServletResponse.SC_FORBIDDEN, "You do not have permission for this action");
+                response, HttpServletResponse.SC_FORBIDDEN, "Du har inte behörighet att göra det här.");
     }
 
     private void writeJson(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write("{\"message\":\"" + message + "\"}");
     }
 }

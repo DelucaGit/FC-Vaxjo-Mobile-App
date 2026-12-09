@@ -67,7 +67,7 @@ describe('SearchScreen', () => {
   });
 
   test('phone search sends phone, and a 404 shows "Inga träffar"', async () => {
-    mockedSearch.mockRejectedValue(new Error('User not found'));
+    mockedSearch.mockRejectedValue(new Error('Användaren hittades inte.'));
     await renderSearch();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Telefon' }));

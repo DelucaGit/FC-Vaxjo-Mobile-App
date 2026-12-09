@@ -5,7 +5,7 @@ import lombok.Getter;
 
 /**
  * Short error body for Postman and the Expo app.
- * Example: { "message": "User not found" }
+ * Example: { "message": "Användaren hittades inte." }
  */
 @Getter
 @AllArgsConstructor

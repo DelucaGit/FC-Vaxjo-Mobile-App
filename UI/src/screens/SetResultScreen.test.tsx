@@ -106,7 +106,7 @@ describe('SetResultScreen', () => {
   test('shows the backend error message', async () => {
     mockedGet.mockResolvedValue(match);
     mockedSet.mockRejectedValue(
-      new Error('goalsFor and goalsAgainst must both be set, or both left empty'),
+      new Error('Fyll i både gjorda och insläppta mål, eller lämna båda tomma.'),
     );
     const { goBack, props } = setup();
     await render(
@@ -120,7 +120,7 @@ describe('SetResultScreen', () => {
     await fireEvent.press(saveButton());
 
     expect(
-      await screen.findByText('goalsFor and goalsAgainst must both be set, or both left empty'),
+      await screen.findByText('Fyll i både gjorda och insläppta mål, eller lämna båda tomma.'),
     ).toBeTruthy();
     expect(goBack).not.toHaveBeenCalled();
     expect(screen.queryByText('Resultatet är sparat')).toBeNull();

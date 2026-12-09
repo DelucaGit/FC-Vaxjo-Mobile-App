@@ -15,7 +15,7 @@ import {
   useScreenDataOnMount,
   useToast,
 } from '../components/ui';
-import { parseShirtNumber, playerSaveErrorMessage } from '../lib/players/errors';
+import { parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -118,7 +118,7 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
       toast.show('Spelaren är sparad');
       navigation.goBack();
     } catch (e) {
-      setError(playerSaveErrorMessage(e));
+      setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   }
@@ -132,7 +132,7 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
       toast.show('Spelaren är borttagen');
       navigation.goBack();
     } catch (e) {
-      setError(playerSaveErrorMessage(e));
+      setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   }

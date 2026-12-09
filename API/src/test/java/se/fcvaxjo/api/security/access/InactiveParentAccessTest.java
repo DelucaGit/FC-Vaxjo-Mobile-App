@@ -64,7 +64,7 @@ class InactiveParentAccessTest extends ClubApiTest {
                 SampleRequests.newPlayer("ny.inaktiv.foralder@example.test", "070-0000-0191", 91,
                         world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Cannot link an inactive parent"));
+                .andExpect(jsonPath("$.message").value("Det går inte att koppla en inaktiv förälder."));
     }
 
     @Test
@@ -74,7 +74,7 @@ class InactiveParentAccessTest extends ClubApiTest {
                 SampleRequests.newPlayer("ny.fel.roll@example.test", "070-0000-0192", 92,
                         world.playerBetaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("parentId must point to a user with role PARENT"));
+                .andExpect(jsonPath("$.message").value("Den valda användaren är inte en förälder."));
     }
 
     private void deactivateParentAlfa() {

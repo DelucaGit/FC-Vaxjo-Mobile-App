@@ -19,7 +19,7 @@ class ApiExceptionHandlerTest {
 
         String message = handler.handleDataIntegrity(failure).getBody().getMessage();
 
-        assertEquals("Could not save the user", message);
+        assertEquals("Det gick inte att spara användaren.", message);
         assertFalse(message.contains("SQL"));
         assertFalse(message.contains("player_number"));
         assertFalse(message.contains("Exception"));

@@ -42,7 +42,7 @@ public class MatchService {
      * is a coach. Two different texts would tell the coach that the id exists.
      */
     public static final String MANAGE_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches";
+            "Bara admin, ordförande eller lagets tränare kan hantera matcher.";
 
     private final MatchRepository matchRepository;
     private final TeamService teamService;
@@ -88,18 +88,18 @@ public class MatchService {
         assertCanManageTeam(teamId);
 
         if (teamId == null) {
-            throw new BadRequestException("teamId is required");
+            throw new BadRequestException("Välj ett lag.");
         }
         if (opponent == null || opponent.isBlank()) {
-            throw new BadRequestException("opponent is required");
+            throw new BadRequestException("Ange en motståndare.");
         }
         if (kickoffAt == null) {
-            throw new BadRequestException("kickoffAt is required");
+            throw new BadRequestException("Ange en avsparkstid.");
         }
         startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
-            throw new BadRequestException("venue is required");
+            throw new BadRequestException("Ange en plats.");
         }
 
         HomeAway homeAway = parseHomeAway(homeAwayName);
@@ -122,7 +122,7 @@ public class MatchService {
 
     public List<Match> listByTeam(Long teamId, ActivityWhen when) {
         if (teamId == null) {
-            throw new BadRequestException("teamId is required");
+            throw new BadRequestException("Välj ett lag.");
         }
         assertCanManageTeam(teamId);
         assertTeamExists(teamId);
@@ -161,17 +161,17 @@ public class MatchService {
             String homeAwayName) {
         Match match = getById(id);
         if (opponent == null || opponent.isBlank()) {
-            throw new BadRequestException("opponent is required");
+            throw new BadRequestException("Ange en motståndare.");
         }
         if (kickoffAt == null) {
-            throw new BadRequestException("kickoffAt is required");
+            throw new BadRequestException("Ange en avsparkstid.");
         }
         if (!kickoffAt.equals(match.getKickoffAt())) {
             startRule.assertNotInPast(callerAccess.current().role(), kickoffAt);
         }
         assertEndsAfterKickoff(kickoffAt, endsAt);
         if (venue == null || venue.isBlank()) {
-            throw new BadRequestException("venue is required");
+            throw new BadRequestException("Ange en plats.");
         }
         HomeAway homeAway = parseHomeAway(homeAwayName);
 
@@ -255,7 +255,7 @@ public class MatchService {
 
     public AppUser getPlayer(Long playerUserId) {
         return userRepository.findById(playerUserId)
-                .orElseThrow(() -> new NotFoundException("Player not found"));
+                .orElseThrow(() -> new NotFoundException("Spelaren hittades inte."));
     }
 
     private void assertCanManageTeam(Long teamId) {
@@ -272,7 +272,7 @@ public class MatchService {
         Caller caller = callerAccess.current();
         if (callerAccess.managesEveryTeam(caller)) {
             return matchRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Match not found"));
+                    .orElseThrow(() -> new NotFoundException("Matchen hittades inte."));
         }
         Match match = matchRepository.findById(id).orElse(null);
         if (match == null || !callerAccess.canManageTeam(caller, match.getTeamId())) {
@@ -302,27 +302,27 @@ public class MatchService {
             return;
         }
         if (goalsFor == null || goalsAgainst == null) {
-            throw new BadRequestException("goalsFor and goalsAgainst must both be set, or both left empty");
+            throw new BadRequestException("Fyll i både gjorda och insläppta mål, eller lämna båda tomma.");
         }
         if (goalsFor < 0 || goalsAgainst < 0) {
-            throw new BadRequestException("goalsFor and goalsAgainst cannot be negative");
+            throw new BadRequestException("Antalet mål kan inte vara negativt.");
         }
     }
 
     private void assertNotCancelled(Match match) {
         if (match.statusOrScheduled() == MatchStatus.CANCELLED) {
-            throw new BadRequestException("This match is cancelled");
+            throw new BadRequestException("Den här matchen är inställd.");
         }
     }
 
     private HomeAway parseHomeAway(String raw) {
         if (raw == null || raw.isBlank()) {
-            throw new BadRequestException("homeAway is required (HOME or AWAY)");
+            throw new BadRequestException("Välj hemma eller borta (HOME eller AWAY).");
         }
         try {
             return HomeAway.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("homeAway must be HOME or AWAY");
+            throw new BadRequestException("Okänt värde för hemma eller borta. Använd HOME eller AWAY.");
         }
     }
 }

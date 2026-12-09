@@ -81,7 +81,7 @@ class UserReadAccessTest {
         AccessDeniedException ex = assertThrows(AccessDeniedException.class,
                 () -> userReadAccess.assertCallerMayReadUser(31L));
 
-        assertEquals("You can only read users on a team you train", ex.getMessage());
+        assertEquals("Du kan bara se användare i lag du är tränare för.", ex.getMessage());
     }
 
     @Test
@@ -105,7 +105,7 @@ class UserReadAccessTest {
         AccessDeniedException ex = assertThrows(AccessDeniedException.class,
                 () -> userReadAccess.assertCallerMayReadUser(21L));
 
-        assertEquals("You can only read your own user record", ex.getMessage());
+        assertEquals("Du kan bara se dina egna uppgifter.", ex.getMessage());
     }
 
     @Test

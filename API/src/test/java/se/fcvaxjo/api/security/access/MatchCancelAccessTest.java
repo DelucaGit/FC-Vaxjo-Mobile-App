@@ -22,7 +22,7 @@ import se.fcvaxjo.api.support.SampleRequests;
  */
 class MatchCancelAccessTest extends ClubApiTest {
 
-    private static final String CANCELLED = "This match is cancelled";
+    private static final String CANCELLED = "Den här matchen är inställd.";
 
     // ---- roles and team scope ----
 

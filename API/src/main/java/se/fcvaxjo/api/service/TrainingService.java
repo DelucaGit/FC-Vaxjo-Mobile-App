@@ -38,7 +38,7 @@ import se.fcvaxjo.api.security.CallerAccess;
 public class TrainingService {
 
     public static final String MANAGE_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings";
+            "Bara admin, ordförande eller lagets tränare kan hantera träningar.";
 
     /** Most trainings one series call may create (issue #129). More gives 400. */
     static final int MAX_SERIES_TRAININGS = 60;
@@ -80,13 +80,13 @@ public class TrainingService {
         assertCanManageTeam(teamId);
 
         if (teamId == null) {
-            throw new BadRequestException("teamId is required");
+            throw new BadRequestException("Välj ett lag.");
         }
         if (startsAt == null || endsAt == null) {
-            throw new BadRequestException("startsAt and endsAt are required");
+            throw new BadRequestException("Ange starttid och sluttid.");
         }
         if (!endsAt.isAfter(startsAt)) {
-            throw new BadRequestException("endsAt must be after startsAt");
+            throw new BadRequestException("Sluttiden måste vara efter starttiden.");
         }
         startRule.assertNotInPast(callerAccess.current().role(), startsAt);
 
@@ -118,19 +118,19 @@ public class TrainingService {
         assertCanManageTeam(teamId);
 
         if (teamId == null) {
-            throw new BadRequestException("teamId is required");
+            throw new BadRequestException("Välj ett lag.");
         }
         if (fromDate == null || toDate == null) {
-            throw new BadRequestException("fromDate and toDate are required");
+            throw new BadRequestException("Ange startdatum och slutdatum.");
         }
         if (toDate.isBefore(fromDate)) {
-            throw new BadRequestException("toDate must not be before fromDate");
+            throw new BadRequestException("Slutdatumet kan inte vara före startdatumet.");
         }
         if (startTime == null || endTime == null) {
-            throw new BadRequestException("startTime and endTime are required");
+            throw new BadRequestException("Ange starttid och sluttid.");
         }
         if (!endTime.isAfter(startTime)) {
-            throw new BadRequestException("endTime must be after startTime");
+            throw new BadRequestException("Sluttiden måste vara efter starttiden.");
         }
         Set<DayOfWeek> days = parseWeekdays(weekdays);
         TrainingType.fromRequest(type);
@@ -148,7 +148,7 @@ public class TrainingService {
             starts.add(startsAt);
             if (starts.size() > MAX_SERIES_TRAININGS) {
                 throw new BadRequestException(
-                        "A series may create at most " + MAX_SERIES_TRAININGS + " trainings");
+                        "En serie kan skapa högst " + MAX_SERIES_TRAININGS + " träningar.");
             }
         }
 
@@ -162,7 +162,7 @@ public class TrainingService {
 
     public List<Training> listByTeam(Long teamId, ActivityWhen when) {
         if (teamId == null) {
-            throw new BadRequestException("teamId is required");
+            throw new BadRequestException("Välj ett lag.");
         }
         assertCanManageTeam(teamId);
         assertTeamExists(teamId);
@@ -182,10 +182,10 @@ public class TrainingService {
             Long id, LocalDateTime startsAt, LocalDateTime endsAt, String type, String venue) {
         Training training = getById(id);
         if (startsAt == null || endsAt == null) {
-            throw new BadRequestException("startsAt and endsAt are required");
+            throw new BadRequestException("Ange starttid och sluttid.");
         }
         if (!endsAt.isAfter(startsAt)) {
-            throw new BadRequestException("endsAt must be after startsAt");
+            throw new BadRequestException("Sluttiden måste vara efter starttiden.");
         }
         if (!startsAt.equals(training.getStartsAt())) {
             startRule.assertNotInPast(callerAccess.current().role(), startsAt);
@@ -250,14 +250,14 @@ public class TrainingService {
 
     public AppUser getPlayer(Long playerUserId) {
         return userRepository.findById(playerUserId)
-                .orElseThrow(() -> new NotFoundException("Player not found"));
+                .orElseThrow(() -> new NotFoundException("Spelaren hittades inte."));
     }
 
     private Training findAllowed(Long id) {
         Caller caller = callerAccess.current();
         if (callerAccess.managesEveryTeam(caller)) {
             return trainingRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Training not found"));
+                    .orElseThrow(() -> new NotFoundException("Träningen hittades inte."));
         }
         Training training = trainingRepository.findById(id).orElse(null);
         if (training == null || !callerAccess.canManageTeam(caller, training.getTeamId())) {
@@ -289,14 +289,14 @@ public class TrainingService {
 
     private Set<DayOfWeek> parseWeekdays(List<String> weekdays) {
         if (weekdays == null || weekdays.isEmpty()) {
-            throw new BadRequestException("weekdays must contain at least one day");
+            throw new BadRequestException("Välj minst en veckodag.");
         }
         Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
         for (String name : weekdays) {
             try {
                 days.add(DayOfWeek.valueOf(name == null ? "" : name.trim()));
             } catch (IllegalArgumentException ex) {
-                throw new BadRequestException("Unknown weekday. Use MONDAY to SUNDAY");
+                throw new BadRequestException("Okänd veckodag. Använd MONDAY till SUNDAY.");
             }
         }
         return days;

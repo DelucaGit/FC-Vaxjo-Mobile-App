@@ -171,7 +171,7 @@ describe('NewPlayerScreen', () => {
     (listTeamPlayers as jest.Mock).mockResolvedValue([
       user({ id: 10, parentId: 20, parentName: 'Anna Lind' }),
     ]);
-    (createUser as jest.Mock).mockRejectedValue(new Error('Could not create the user'));
+    (createUser as jest.Mock).mockRejectedValue(new Error('Det gick inte att skapa användaren.'));
 
     await renderScreen(1);
     await screen.findByText('Anna Lind');
@@ -179,7 +179,7 @@ describe('NewPlayerScreen', () => {
     await fireEvent.press(screen.getByTestId('parent-20'));
     await fireEvent.press(saveButton());
 
-    expect(await screen.findByText('E-post eller telefon används redan')).toBeTruthy();
+    expect(await screen.findByText('Det gick inte att skapa användaren.')).toBeTruthy();
     expect(goBack).not.toHaveBeenCalled();
   });
 });

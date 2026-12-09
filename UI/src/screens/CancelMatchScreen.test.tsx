@@ -44,7 +44,7 @@ test('an empty reason is sent as null', async () => {
 });
 
 test('an API error is shown and the screen stays', async () => {
-  jest.mocked(setMatchCancelled).mockRejectedValue(new Error('This match is cancelled'));
+  jest.mocked(setMatchCancelled).mockRejectedValue(new Error('Den här matchen är inställd.'));
 
   await render(
     <ToastProvider>
@@ -53,7 +53,7 @@ test('an API error is shown and the screen stays', async () => {
   );
   await fireEvent.press(screen.getByRole('button', { name: 'Ställ in match' }));
 
-  expect(await screen.findByText('This match is cancelled')).toBeTruthy();
+  expect(await screen.findByText('Den här matchen är inställd.')).toBeTruthy();
   expect(navigation.goBack).not.toHaveBeenCalled();
   expect(screen.queryByText('Matchen är inställd')).toBeNull();
 });

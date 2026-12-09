@@ -109,7 +109,7 @@ class IdorAccessTest extends ClubApiTest {
                         world.teamAlfaId()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message")
-                        .value("Only ADMIN, CHAIRMAN, or a coach of this team can manage its players"));
+                        .value("Bara admin, ordförande eller lagets tränare kan hantera lagets spelare."));
         assertBodyHides(response, ClubFixture.EMAIL_PLAYER_BETA, ClubFixture.PHONE_PLAYER_BETA);
     }
 
@@ -119,7 +119,7 @@ class IdorAccessTest extends ClubApiTest {
         delete(Actor.COACH_ALFA, "/api/users/" + UNKNOWN_ID)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message")
-                        .value("Only ADMIN, CHAIRMAN, or a coach of this team can manage its players"));
+                        .value("Bara admin, ordförande eller lagets tränare kan hantera lagets spelare."));
     }
 
     @Test
@@ -127,7 +127,7 @@ class IdorAccessTest extends ClubApiTest {
     void admin_missingPlayerOnDelete_isNotFound() throws Exception {
         delete(Actor.ADMIN, "/api/users/" + UNKNOWN_ID)
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
     }
 
     @Test

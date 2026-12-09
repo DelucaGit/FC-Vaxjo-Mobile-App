@@ -22,7 +22,7 @@ import se.fcvaxjo.api.security.UserReadAccess;
 public class UserSearchService {
 
     private static final String LIST_CLUB_DENIED =
-            "Only ADMIN or CHAIRMAN can list every user";
+            "Bara admin och ordförande kan se alla användare.";
 
     private final UserRepository userRepository;
     private final TeamCoachRepository teamCoachRepository;
@@ -49,7 +49,7 @@ public class UserSearchService {
 
     public List<AppUser> searchByName(String name) {
         if (name == null || name.isBlank()) {
-            throw new BadRequestException("Name cannot be null or blank");
+            throw new BadRequestException("Ange ett namn.");
         }
         if (userReadAccess.callerReadsEveryTeam()) {
             return userRepository.findByNameContainingIgnoreCaseAndActiveTrue(name);
@@ -60,7 +60,7 @@ public class UserSearchService {
 
     public AppUser searchByPlayerNumber(Integer playerNumber) {
         if (playerNumber == null) {
-            throw new BadRequestException("Player number cannot be null");
+            throw new BadRequestException("Ange ett tröjnummer.");
         }
         if (userReadAccess.callerReadsEveryTeam()) {
             return findActiveUserByPlayerNumber(playerNumber);
@@ -71,7 +71,7 @@ public class UserSearchService {
 
     public AppUser searchByMobilePhoneNumber(String mobilePhoneNumber) {
         if (mobilePhoneNumber == null || mobilePhoneNumber.isBlank()) {
-            throw new BadRequestException("Phone number cannot be null or blank");
+            throw new BadRequestException("Ange ett telefonnummer.");
         }
         if (userReadAccess.callerReadsEveryTeam()) {
             return findActiveUserByPhone(mobilePhoneNumber);
@@ -84,7 +84,7 @@ public class UserSearchService {
         if (callerAccess.current().role() == ClubRole.COACH) {
             return;
         }
-        throw new AccessDeniedException("You cannot search other people");
+        throw new AccessDeniedException("Du kan inte söka efter andra personer.");
     }
 
     private AppUser findActiveUserByPlayerNumber(Integer playerNumber) {

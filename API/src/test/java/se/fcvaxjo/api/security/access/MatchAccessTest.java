@@ -115,7 +115,7 @@ class MatchAccessTest extends ClubApiTest {
     void admin_missingMatch_isNotFound() throws Exception {
         get(Actor.ADMIN, "/api/matches/" + UNKNOWN_ID)
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Match not found"));
+                .andExpect(jsonPath("$.message").value("Matchen hittades inte."));
     }
 
     @Test

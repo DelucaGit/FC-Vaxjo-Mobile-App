@@ -37,7 +37,6 @@ public interface Activity {
     /** The freeze limit: an open, not cancelled activity freezes by itself after this time. */
     LocalDateTime autoFreezeAt();
 
-    /** "training" or "match", for the error texts. */
     String noun();
 
     /** The saved attendance rows, in the order the table gives them. */

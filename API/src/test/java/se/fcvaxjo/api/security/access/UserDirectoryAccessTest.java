@@ -278,7 +278,7 @@ class UserDirectoryAccessTest extends ClubApiTest {
         var response = post(Actor.ADMIN, "/api/users",
                 alfaPlayer("ny.troja@example.test", "070-0000-0193", ClubFixture.SHIRT_ALFA))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Shirt number already in use"));
+                .andExpect(jsonPath("$.message").value("Tröjnumret används redan."));
         assertBodyHides(response, "SQL", "constraint", "Exception", "stack");
     }
 

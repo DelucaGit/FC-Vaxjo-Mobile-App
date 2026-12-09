@@ -113,7 +113,7 @@ class BrokenTokenTest extends ClubApiTest {
 
     private void assertLoginRequired(ResultActions response) throws Exception {
         response.andExpect(status().isUnauthorized());
-        response.andExpect(jsonPath("$.message").value("Login required"));
+        response.andExpect(jsonPath("$.message").value("Du måste logga in."));
         assertBodyHides(response,
                 "Exception",
                 ClubFixture.PHONE_PARENT_ALFA,

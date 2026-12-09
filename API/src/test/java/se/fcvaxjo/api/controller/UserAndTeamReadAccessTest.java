@@ -174,7 +174,7 @@ class UserAndTeamReadAccessTest {
     void playerAndParentCannotReadSomeoneElse() throws Exception {
         mockMvc.perform(get("/api/users/" + otherPlayerId).header(HttpHeaders.AUTHORIZATION, bearer(playerToken)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("You can only read your own user record"));
+                .andExpect(jsonPath("$.message").value("Du kan bara se dina egna uppgifter."));
 
         expectForbidden(playerToken, "/api/users/" + parentId);
         // The child is another person, even when the caller is their parent.
@@ -240,7 +240,7 @@ class UserAndTeamReadAccessTest {
     void adminStillGetsNotFoundForAMissingUser() throws Exception {
         mockMvc.perform(get("/api/users/999999").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
     }
 
     @Test

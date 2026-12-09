@@ -25,7 +25,7 @@ public class AuthService {
      * and an account that has no password yet. A different text would tell
      * the caller that the email exists.
      */
-    public static final String INVALID_LOGIN_MESSAGE = "Invalid email or password";
+    public static final String INVALID_LOGIN_MESSAGE = "Fel e-post eller lösenord.";
 
     /**
      * Real BCrypt hash used only when there is no stored hash to check.
@@ -61,7 +61,7 @@ public class AuthService {
      */
     public LoginResponse login(String email, String password, String clientIp) {
         if (email == null || email.isBlank() || password == null || password.isBlank()) {
-            throw new BadRequestException("Email and password are required");
+            throw new BadRequestException("Fyll i e-post och lösenord.");
         }
 
         // Checked before the password, so a locked account gets 429 even with the right password.
@@ -87,19 +87,19 @@ public class AuthService {
     @Transactional
     public LoginResponse changePassword(String currentPassword, String newPassword) {
         if (currentPassword == null || currentPassword.isBlank()) {
-            throw new BadRequestException("Current password is required");
+            throw new BadRequestException("Fyll i ditt nuvarande lösenord.");
         }
         if (newPassword == null || newPassword.isBlank() || newPassword.length() < 8) {
-            throw new BadRequestException("New password must be at least 8 characters");
+            throw new BadRequestException("Det nya lösenordet måste ha minst 8 tecken.");
         }
 
         Long userId = callerAccess.current().userId();
         AppUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Användaren hittades inte."));
 
         if (user.getPasswordHash() == null
                 || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new BadRequestException("Current password is wrong");
+            throw new BadRequestException("Nuvarande lösenord är fel.");
         }
 
         PasswordChange.storeHash(user, passwordEncoder.encode(newPassword));
@@ -123,15 +123,15 @@ public class AuthService {
     public LoginResponse refresh() {
         Long userId = callerAccess.current().userId();
         AppUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Användaren hittades inte."));
 
         // The JWT filter already stops inactive accounts over HTTP.
         // This check stays so a direct call still refuses the account.
         // 400 "This account is inactive" would say the account exists (F11).
-        // 401 "Login required" is the same answer the filter already sends,
+        // 401 "Du måste logga in." is the same answer the filter already sends,
         // and the answer the role matrix now asks for.
         if (!user.isActive()) {
-            throw new UnauthorizedException("Login required");
+            throw new UnauthorizedException("Du måste logga in.");
         }
 
         String roleName = roleLookup.roleNameOf(user);

@@ -46,7 +46,7 @@ import se.fcvaxjo.api.activity.ClubTime;
 class TrainingAuthorizationTest {
 
     private static final String STAFF_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings";
+            "Bara admin, ordförande eller lagets tränare kan hantera träningar.";
 
     @Autowired
     private MockMvc mockMvc;

@@ -47,7 +47,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
         String message = ex.getMessage() == null || ex.getMessage().isBlank()
-                ? "You do not have permission for this action"
+                ? "Du har inte behörighet att göra det här."
                 : ex.getMessage();
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
@@ -62,6 +62,6 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("Could not save the user"));
+                .body(new ErrorResponse("Det gick inte att spara användaren."));
     }
 }

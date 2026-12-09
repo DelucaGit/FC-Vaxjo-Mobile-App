@@ -37,11 +37,11 @@ info:
 
     **Felhantering** (`ApiExceptionHandler`, `SecurityConfig`):
     - `BadRequestException` → 400 `{ "message": ... }`
-    - `UnauthorizedException` på `POST /api/auth/login` → 401 `{ "message": "Invalid email or password" }`
+    - `UnauthorizedException` på `POST /api/auth/login` → 401 `{ "message": "Fel e-post eller lösenord." }`
       (fel lösenord, okänd e-post, inaktivt konto och konto utan lösenord ger samma text)
     - `NotFoundException` → 404 `{ "message": ... }`
     - `AccessDeniedException` (även `@PreAuthorize`-nekanden) → 403 `{ "message": ... }`
-    - Saknad, ogiltig eller utgången JWT, eller en JWT för ett inaktivt konto, en roll som inte längre stämmer, eller en token utfärdad före senaste lösenordsbytet → 401 `{ "message": "Login required" }`
+    - Saknad, ogiltig eller utgången JWT, eller en JWT för ett inaktivt konto, en roll som inte längre stämmer, eller en token utfärdad före senaste lösenordsbytet → 401 `{ "message": "Du måste logga in." }`
     - Övriga fel (felaktig JSON, fel typ på path/query-parameter, DB-constraint-fel) hanteras **inte** av
       `ApiExceptionHandler` och får Springs standardsvar (400/500); formatet är inte verifierat, se öppna frågor.
 
@@ -90,9 +90,9 @@ paths:
       summary: Logga in med e-post och lösenord
       description: |
         Publik endpoint. Returnerar en JWT (giltig 120 min, `app.jwt.expiration-ms=7200000`).
-        Saknad e-post eller saknat lösenord ger **400** "Email and password are required".
+        Saknad e-post eller saknat lösenord ger **400** "Fyll i e-post och lösenord.".
         Fel lösenord, okänd e-post, inaktivt konto och konto utan lösenord ger alla
-        samma **401** "Invalid email or password". Svaret säger inte om kontot finns.
+        samma **401** "Fel e-post eller lösenord.". Svaret säger inte om kontot finns.
         När e-posten saknas körs ändå en BCrypt-jämförelse, så svaret inte blir tydligt snabbare än en vanlig kontroll.
         För många misslyckade försök ger **429** i 15 minuter (se 429 nedan och ADR 0008).
       security: []
@@ -113,11 +113,11 @@ paths:
         '401':
           description: |
             Fel lösenord, okänd e-post, inaktivt konto eller konto utan lösenord.
-            Body är alltid `{"message":"Invalid email or password"}`.
+            Body är alltid `{"message":"Fel e-post eller lösenord."}`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { message: "Invalid email or password" }
+              example: { message: "Fel e-post eller lösenord." }
         '429':
           description: |
             För många misslyckade inloggningar (#64, ADR 0008). Spärren gäller i 15 minuter,
@@ -146,11 +146,11 @@ paths:
         Kräver giltig JWT. Sätter `mustChangePassword=false` och skriver en ny hash.
         Varje ny hash, även när en användare skapas eller demo-lösenordet skrivs om,
         sätter `passwordChangedAt` (F5). En token som utfärdades i en tidigare sekund
-        får 401 på nästa anrop (`{"message":"Login required"}`). `iat` har bara
+        får 401 på nästa anrop (`{"message":"Du måste logga in."}`). `iat` har bara
         sekundprecision, så ett byte i samma sekund som token släpper den token igenom.
         Den första inloggningen efter att kontot skapats fungerar därför.
-        Fel: "Current password is required", "New password must be at least 8 characters",
-        "Current password is wrong" (400); "User not found" (404).
+        Fel: "Fyll i ditt nuvarande lösenord.", "Det nya lösenordet måste ha minst 8 tecken.",
+        "Nuvarande lösenord är fel." (400); "Användaren hittades inte." (404).
       x-roles: [ANY_AUTHENTICATED]
       x-source: AuthController.changePassword → AuthService.changePassword
       requestBody:
@@ -222,37 +222,37 @@ paths:
         ADMIN får skapa alla roller, inklusive en fristående `PARENT` (en förälder utan barn).
         CHAIRMAN får skapa `PLAYER`, `PARENT` och `COACH` i vilket lag som helst, inklusive en fristående förälder.
         CHAIRMAN som sätter `ADMIN` eller `CHAIRMAN` får 403
-        "CHAIRMAN cannot assign the role ADMIN or CHAIRMAN".
+        "Ordförande kan inte ge rollen admin eller ordförande.".
         COACH får bara skapa `PLAYER` i ett lag hen tränar.
         En förälder som COACH skapar måste skickas som `newParent` på en aktiv spelare i det laget (beslut b).
         `roleName=PARENT` från en COACH ger 400
-        "A COACH cannot create a standalone parent. Create the parent together with a player on a team you train".
-        En dubblett av e-post eller telefon ger tränaren 400 "Could not create the user",
+        "En tränare kan inte skapa en förälder ensam. Skapa föräldern tillsammans med en spelare i ett lag du är tränare för.".
+        En dubblett av e-post eller telefon ger tränaren 400 "Det gick inte att skapa användaren.",
         oavsett om personen ligger i eget lag eller inte (F7). Texten säger inte vilket fält.
-        ADMIN och CHAIRMAN får fortfarande "User already exists" och "Phone number already in use".
+        ADMIN och CHAIRMAN får fortfarande "E-postadressen används redan." och "Telefonnumret används redan.".
         Annan otillåten roll ger 403
-        "Only ADMIN, CHAIRMAN or COACH can create users. A CHAIRMAN may create PLAYER, PARENT and COACH. A COACH may only create PLAYER".
+        "Bara admin, ordförande eller tränare kan skapa användare. Ordförande kan skapa spelare, föräldrar och tränare. Tränare kan bara skapa spelare.".
 
         För `roleName=PLAYER` gäller:
-        - `teamId` krävs (400 "A PLAYER needs a teamId"),
+        - `teamId` krävs (400 "Välj ett lag för spelaren."),
         - COACH måste träna det laget (rad i `team_coaches`). Annars 403
-          "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players".
+          "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.".
           Kontrollen sker före kontrollen att laget finns, så en coach får 403 även för ett okänt lag-id,
-        - ADMIN och CHAIRMAN: laget måste finnas (400 "Team not found"),
+        - ADMIN och CHAIRMAN: laget måste finnas (400 "Laget hittades inte."),
         - exakt en av `parentId` eller `newParent` (annars 400),
         - `parentId` måste peka på en aktiv användare med roll PARENT.
-          Inaktiv förälder ger 400 "Cannot link an inactive parent".
-          Annan roll ger 400 "parentId must point to a user with role PARENT".
+          Inaktiv förälder ger 400 "Det går inte att koppla en inaktiv förälder.".
+          Annan roll ger 400 "Den valda användaren är inte en förälder.".
         `newParent` sparas bara om lagkontrollen redan har gått igenom. Då pekar spelarens `parentId` på den nya föräldern.
         För andra roller ignoreras `parentId`, `newParent` och `teamId`.
         När `roleName` är `COACH` sparas inte `playerNumber`, även om det skickas med. En tränare har inget tröjnummer.
         En ny COACH får alltså inget lag, ingen förälder och inget tröjnummer här. Att koppla tränaren till ett lag
         görs med `POST /api/teams/{id}/coaches` och ingår inte i det här anropet.
-        Ett tröjnummer som redan finns ger 400 "Shirt number already in use" för ADMIN och CHAIRMAN,
-        kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Could not create the user".
+        Ett tröjnummer som redan finns ger 400 "Tröjnumret används redan." för ADMIN och CHAIRMAN,
+        kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Det gick inte att skapa användaren.".
         Kroppen har ingen stacktrace och ingen SQL.
 
-        Övriga regler: `email` krävs och måste vara unik ("User already exists"); `mobilePhoneNumber` unik om satt.
+        Övriga regler: `email` krävs och måste vara unik ("E-postadressen används redan."); `mobilePhoneNumber` unik om satt.
         Ett temporärt lösenord (10 tecken) genereras och returneras **en gång** i svaret; `mustChangePassword=true`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: |
@@ -283,12 +283,12 @@ paths:
         Sökvärdet ligger i JSON-kroppen, inte i URL:en, så en access-logg inte sparar
         namn, tröjnummer eller telefon (F1, ADR 0004).
         Skicka **exakt ett** av fälten `name`, `playerNumber` och `phone`. Annars 400
-        "Send exactly one of name, playerNumber or phone".
+        "Sök på antingen namn, tröjnummer eller telefonnummer.".
         - `name` → delsträng, skiftlägesokänslig, bara aktiva. Returnerar **array** (kan vara tom). Tomt namn räknas inte som ifyllt.
         - `playerNumber` → exakt tröjnummer. Returnerar **ett objekt**. Saknas/inaktiv → 404
-          med texten "User not found". Numret upprepas inte (F2).
+          med texten "Användaren hittades inte.". Numret upprepas inte (F2).
         - `phone` → exakt mobilnummer. Returnerar **ett objekt**. Saknas/inaktiv → 404
-          med texten "User not found". Numret upprepas inte i feltexten (ADR 0004).
+          med texten "Användaren hittades inte.". Numret upprepas inte i feltexten (ADR 0004).
         `GET /api/users/search` finns, men svarar 405 och söker inte. Använd POST.
         Bara ADMIN, CHAIRMAN och COACH. PLAYER och PARENT får 403,
         eftersom träffen innehåller kontaktuppgifter.
@@ -297,8 +297,8 @@ paths:
         spelare med det `teamId`, tränare kopplade till de lagen, och föräldrar till aktiva spelare där.
         Namnsök mot ett annat lag ger 200 och en tom lista.
         Tröjnummer eller telefon som inte ligger på de lagen ger samma 404 som om personen saknas.
-        Telefonens 404-text är "User not found" och upprepar inte numret (S1-12).
-        Tröjnumrets 404-text är samma "User not found" och upprepar inte numret (F2).
+        Telefonens 404-text är "Användaren hittades inte." och upprepar inte numret (S1-12).
+        Tröjnumrets 404-text är samma "Användaren hittades inte." och upprepar inte numret (F2).
         Mobilappen måste byta från GET med query till den här POST-kroppen. UI/ rörs inte här.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN hela klubben. COACH endast egna lag (`team_coaches`).
@@ -334,7 +334,7 @@ paths:
       summary: Hämta en användare
       description: |
         Bara aktiva användare (`active=true`).
-        ADMIN och CHAIRMAN får 404 "User not found" både när id saknas och när raden är inaktiv (S1-13).
+        ADMIN och CHAIRMAN får 404 "Användaren hittades inte." både när id saknas och när raden är inaktiv (S1-13).
         PLAYER, PARENT och COACH får 403 i båda fallen (F3, Arkitekten). Samma text som för ett id de inte får läsa,
         så statuskoden inte säger att kontot finns. Det gäller också en rad de skulle få se om den var aktiv,
         till exempel tränaren i spelarens eget lag.
@@ -342,10 +342,10 @@ paths:
         ADMIN och CHAIRMAN får hämta vem som helst som är aktiv. De är inte begränsade till ett lag.
         COACH får hämta en aktiv person på ett lag hen tränar (spelarens `teamId`, en tränare i `team_coaches`,
         eller en förälder till en aktiv spelare där), och sitt eget id.
-        Annat id, ett id som saknas, eller en inaktiv rad ger 403 "You can only read users on a team you train".
+        Annat id, ett id som saknas, eller en inaktiv rad ger 403 "Du kan bara se användare i lag du är tränare för.".
         PLAYER och PARENT får bara hämta sitt eget id (samma id som i JWT).
-        Annat id, ett id som saknas, eller en inaktiv rad ger 403 "You can only read your own user record".
-        ADMIN eller CHAIRMAN som frågar efter ett okänt id får "User not found" (404).
+        Annat id, ett id som saknas, eller en inaktiv rad ger 403 "Du kan bara se dina egna uppgifter.".
+        ADMIN eller CHAIRMAN som frågar efter ett okänt id får "Användaren hittades inte." (404).
 
         En spelare som hämtar sig själv får sina egna fält, men inte `parentName`,
         `parentEmail` eller `parentMobilePhoneNumber` (F6, beslut c). Tränaren i laget,
@@ -367,7 +367,7 @@ paths:
         '404':
           description: |
             Okänt id, eller en inaktiv användare (`active=false`), för ADMIN och CHAIRMAN.
-            Texten är "User not found" i båda fallen.
+            Texten är "Användaren hittades inte." i båda fallen.
             PLAYER, PARENT och COACH får 403 i stället, samma som för ett id de inte får läsa (F3).
           content:
             application/json:
@@ -380,10 +380,10 @@ paths:
         Sätter `active=false` på en PLAYER. Raden och all data ligger kvar i databasen (ingen hård radering).
         Spelaren försvinner från laglistorna.
         COACH får bara göra det när spelaren ligger i ett lag coachen tränar. ADMIN och CHAIRMAN får göra det i alla lag.
-        Annars 403 "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players" (även om `team_id` saknas).
-        För en tränare är ett id som saknas samma 403 (F8). ADMIN och CHAIRMAN får 404 "User not found" när id saknas.
+        Annars 403 "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare." (även om `team_id` saknas).
+        För en tränare är ett id som saknas samma 403 (F8). ADMIN och CHAIRMAN får 404 "Användaren hittades inte." när id saknas.
         Övriga fel är 400:
-        "Only a PLAYER can be removed this way", "Player is already inactive".
+        "Bara en spelare kan tas bort på det här sättet.", "Spelaren är redan inaktiv.".
         Spelarens redan utfärdade JWT nekas med 401 från och med nästa anrop, så länge kontot är inaktivt.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: COACH endast spelare i lag där hen finns i `team_coaches`. ADMIN och CHAIRMAN alla lag.
@@ -406,15 +406,15 @@ paths:
       description: |
         ADMIN får byta till vilken roll som helst, även sin egen.
         Den som inte är ADMIN får inte byta sin egen roll. Svaret är 403
-        "You cannot change your own role".
+        "Du kan inte ändra din egen roll.".
         CHAIRMAN får bara byta en annan användares roll från PLAYER till COACH.
         Om CHAIRMAN försöker sätta rollen ADMIN eller CHAIRMAN blir det 403
-        "CHAIRMAN cannot assign the role ADMIN or CHAIRMAN".
-        Annat byte blir 403 "CHAIRMAN may only change a PLAYER to COACH".
+        "Ordförande kan inte ge rollen admin eller ordförande.".
+        Annat byte blir 403 "Ordförande kan bara ändra en spelare till tränare.".
         COACH, PLAYER och PARENT får 403. På controllern är det "Access Denied".
         Om anropet når service-lagret och gäller den egna användaren är texten
-        "You cannot change your own role".
-        Okänd roll är 400 "This role does not exist". Saknad användare är 404 "User not found".
+        "Du kan inte ändra din egen roll.".
+        Okänd roll är 400 "Rollen finns inte.". Saknad användare är 404 "Användaren hittades inte.".
 
         När en PLAYER blir COACH töms `parentId`, `playerNumber` och `teamId` (ADR 0006, S1-8).
         Förälderns eget konto ligger kvar, men kopplingen tas bort.
@@ -462,11 +462,11 @@ paths:
         filtret svarar 401 på en token som utfärdades en tidigare sekund.
 
         Ingen får återställa sitt eget lösenord. Svaret är 403
-        "You cannot reset your own password. Use change password instead".
+        "Du kan inte återställa ditt eget lösenord. Byt lösenord i stället.".
         CHAIRMAN får inte återställa ADMIN eller CHAIRMAN. Svaret är 403
-        "CHAIRMAN cannot reset the password of an ADMIN or CHAIRMAN".
+        "Ordförande kan inte återställa lösenordet för admin eller ordförande.".
         COACH, PLAYER och PARENT får 403 "Access Denied" på controllern.
-        Saknat id och inaktivt konto är 404 "User not found".
+        Saknat id och inaktivt konto är 404 "Användaren hittades inte.".
       x-roles: [ADMIN, CHAIRMAN]
       x-scope: |
         ADMIN får återställa alla utom sig själv.
@@ -496,17 +496,17 @@ paths:
         (null = lämna orört; tom `parentMobilePhoneNumber` rensar telefonnumret; tom `parentEmail` → 400).
         Tom `mobilePhoneNumber` rensar spelarens nummer.
         COACH måste träna både spelarens nuvarande lag och `teamId` i kroppen. ADMIN och CHAIRMAN har ingen laggräns.
-        Annars 403 "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players".
+        Annars 403 "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.".
         Nuvarande lag kontrolleras före övriga fel, så en coach för ett annat lag får 403 i stället för 400
         som beskriver spelaren. Ett id som saknas är samma 403 för tränaren (F8).
-        ADMIN och CHAIRMAN får 404 "User not found" när id saknas.
-        Nytt lag kontrolleras före "Team not found", så ett okänt lag-id ger 403 för COACH.
-        Okänt lag för ADMIN eller CHAIRMAN är 400 "Team not found".
-        Fel: "Only a PLAYER can be updated with this endpoint", "Cannot edit an inactive player",
-        "Name is required", "Email is required", "teamId is required (change team, do not clear it)",
-        "Team not found", "Email already in use", "Phone number already in use", "Shirt number already in use",
-        "Parent user not found", "parentId must point to a user with role PARENT", "Cannot link an inactive parent",
-        "Parent email is required" (400); "User not found" (404).
+        ADMIN och CHAIRMAN får 404 "Användaren hittades inte." när id saknas.
+        Nytt lag kontrolleras före "Laget hittades inte.", så ett okänt lag-id ger 403 för COACH.
+        Okänt lag för ADMIN eller CHAIRMAN är 400 "Laget hittades inte.".
+        Fel: "Bara en spelare kan ändras här.", "Det går inte att ändra en inaktiv spelare.",
+        "Ange ett namn.", "Ange en e-postadress.", "Välj ett lag. Laget kan bytas men inte tas bort.",
+        "Laget hittades inte.", "E-postadressen används redan.", "Telefonnumret används redan.", "Tröjnumret används redan.",
+        "Föräldern hittades inte.", "Den valda användaren är inte en förälder.", "Det går inte att koppla en inaktiv förälder.",
+        "Ange förälderns e-postadress." (400); "Användaren hittades inte." (404).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: COACH bara om hen tränar både nuvarande lag och det nya `teamId`. ADMIN och CHAIRMAN alla lag.
       x-source: UserController.updatePlayer → UserService.updatePlayer
@@ -552,7 +552,7 @@ paths:
         Bara ADMIN och CHAIRMAN får skapa lag (ADR 0006).
         COACH, PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
         `@PreAuthorize` nekar anropet innan metoden körs, så meddelandet är Springs standardtext.
-        Fel: "Team name is required", "Team already exists" (400). Namnet trimmas.
+        Fel: "Ange ett namn på laget.", "Laget finns redan." (400). Namnet trimmas.
       x-roles: [ADMIN, CHAIRMAN]
       x-source: TeamController.createTeam → TeamService.createTeam
       requestBody:
@@ -585,7 +585,7 @@ paths:
       summary: Hämta ett lag
       description: |
         Bara id och namn, ingen persondata. Därför får alla inloggade roller anropa.
-        Fel: "Team not found" (404).
+        Fel: "Laget hittades inte." (404).
       x-roles: [ANY_AUTHENTICATED]
       x-source: TeamController.getTeamById → TeamService.getTeamById
       responses:
@@ -608,7 +608,7 @@ paths:
         Returnerar fullständig `FetchUserResponse` (e-post, telefon).
         Bara ADMIN, CHAIRMAN och COACH. PLAYER och PARENT får 403.
         Behörigheten kontrolleras före existens, så en spelare får 403 även för ett lag som inte finns.
-        ADMIN och CHAIRMAN: "Team not found" (404).
+        ADMIN och CHAIRMAN: "Laget hittades inte." (404).
         Ordföranden får läsa tränare i alla lag, även lag hen inte är kopplad till.
         COACH bara lag där hen finns i `team_coaches`. Annars 403, även för ett lag som inte finns,
         så svaret inte visar vilka id som finns.
@@ -635,8 +635,8 @@ paths:
         COACH, PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
         `@PreAuthorize` nekar anropet innan metoden körs, så meddelandet är Springs standardtext.
 
-        Användaren måste ha roll COACH. Fel: "userId is required", "User not found", "Only a COACH can be added to a team",
-        "This coach is already on the team" (400); "Team not found" (404). Obs: okänd användare ger 400, inte 404.
+        Användaren måste ha roll COACH. Fel: "Välj en användare.", "Användaren hittades inte.", "Bara en tränare kan läggas till i ett lag.",
+        "Tränaren finns redan i laget." (400); "Laget hittades inte." (404). Obs: okänd användare ger 400, inte 404.
       x-roles: [ADMIN, CHAIRMAN]
       x-source: TeamController.addCoach → TeamService.addCoach
       requestBody:
@@ -677,7 +677,7 @@ paths:
         Bara ADMIN och CHAIRMAN får ta bort en tränare, och de får göra det i alla lag (ADR 0006).
         COACH, PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
         `@PreAuthorize` nekar anropet innan metoden körs, så meddelandet är Springs standardtext.
-        Fel: "Team not found", "Coach is not on this team" (404).
+        Fel: "Laget hittades inte.", "Tränaren finns inte i det här laget." (404).
       x-roles: [ADMIN, CHAIRMAN]
       x-source: TeamController.removeCoach → TeamService.removeCoach
       responses:
@@ -703,10 +703,10 @@ paths:
       description: |
         Returnerar fullständig `FetchUserResponse` inkl. förälderns namn, e-post och telefon.
         Bara ADMIN, CHAIRMAN och COACH. PLAYER och PARENT får 403, även för ett lag som inte finns
-        (behörigheten kontrolleras före "Team not found").
+        (behörigheten kontrolleras före "Laget hittades inte.").
         Ordföranden får läsa spelare i alla lag, även lag hen inte är kopplad till.
         COACH bara lag där hen finns i `team_coaches`. Annars 403, även för ett lag som inte finns.
-        ADMIN och CHAIRMAN får "Team not found" (404) för ett okänt lag.
+        ADMIN och CHAIRMAN får "Laget hittades inte." (404) för ett okänt lag.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: TeamController.listPlayers → TeamService.listPlayers
@@ -730,10 +730,10 @@ paths:
       description: |
         ADMIN och CHAIRMAN får lista träningar för vilket lag som helst.
         COACH bara lag där hen finns i `team_coaches`.
-        Fel: "teamId is required" (400; saknad parameter ger Springs standard-400);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 från service);
+        Fel: "Välj ett lag." (400; saknad parameter ger Springs standard-400);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 från service);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}` från `@PreAuthorize` innan servicen körs;
-        "Team not found" (404).
+        "Laget hittades inte." (404).
         Obs: behörighet kontrolleras före existens, så en COACH får 403 även för ett lag som inte finns.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -766,12 +766,12 @@ paths:
         ADMIN och CHAIRMAN får skapa träningen på vilket lag som helst, utan rad i `team_coaches`.
         Starttiden får inte ligga före nu (datum och klockslag, svensk tid Europe/Stockholm), annars 400 (#115).
         ADMIN är undantagen och får sätta vilken tid som helst.
-        Fel: "teamId is required", "startsAt and endsAt are required", "endsAt must be after startsAt",
+        Fel: "Välj ett lag.", "Ange starttid och sluttid.", "Sluttiden måste vara efter starttiden.",
         "Träningstyp krävs (FOOTBALL eller FITNESS)", "Okänd träningstyp. Välj FOOTBALL eller FITNESS",
         "Starttiden har redan passerat. Välj en tid som inte har varit." (400, inte ADMIN);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 från service om COACH inte tränar laget, kontrolleras först);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 från service om COACH inte tränar laget, kontrolleras först);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}` från `@PreAuthorize`;
-        "Team not found" (404).
+        "Laget hittades inte." (404).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: TrainingController.create → TrainingService.createTraining
@@ -803,14 +803,14 @@ paths:
         Datum vars starttid redan har passerat (svensk tid Europe/Stockholm) hoppas över, även för ADMIN. Det är inget fel.
         Svaret är listan med de skapade träningarna (kan vara tom om alla datum har passerat).
         Allt sparas i en transaktion: blir något fel skapas inget.
-        Fel: "teamId is required", "fromDate and toDate are required", "toDate must not be before fromDate",
-        "startTime and endTime are required", "endTime must be after startTime",
-        "weekdays must contain at least one day", "Unknown weekday. Use MONDAY to SUNDAY",
+        Fel: "Välj ett lag.", "Ange startdatum och slutdatum.", "Slutdatumet kan inte vara före startdatumet.",
+        "Ange starttid och sluttid.", "Sluttiden måste vara efter starttiden.",
+        "Välj minst en veckodag.", "Okänd veckodag. Använd MONDAY till SUNDAY.",
         "Träningstyp krävs (FOOTBALL eller FITNESS)", "Okänd träningstyp. Välj FOOTBALL eller FITNESS",
-        "A series may create at most 60 trainings" (400, räknat efter att passerade datum hoppats över);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 från service om COACH inte tränar laget, kontrolleras först);
+        "En serie kan skapa högst 60 träningar." (400, räknat efter att passerade datum hoppats över);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 från service om COACH inte tränar laget, kontrolleras först);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}` från `@PreAuthorize`;
-        "Team not found" (404).
+        "Laget hittades inte." (404).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: TrainingController.createSeries → TrainingService.createTrainingSeries
@@ -842,8 +842,8 @@ paths:
       summary: Hämta en träning
       description: |
         ADMIN och CHAIRMAN får hämta en träning i vilket lag som helst.
-        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        Fel: "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`; de läser en träning via `GET /api/my/trainings/{id}` (#260).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -867,11 +867,11 @@ paths:
         `type` krävs, precis som vid skapande. Tom `venue` rensar platsen.
         En ny `startsAt` får inte ligga före nu (svensk tid), annars 400 (#115). ADMIN är undantagen.
         Kontrollen görs bara när `startsAt` ändras: att byta plats på en gammal träning med samma tid går igenom.
-        Fel: "startsAt and endsAt are required", "endsAt must be after startsAt",
+        Fel: "Ange starttid och sluttid.", "Sluttiden måste vara efter starttiden.",
         "Träningstyp krävs (FOOTBALL eller FITNESS)", "Okänd träningstyp. Välj FOOTBALL eller FITNESS",
         "Starttiden har redan passerat. Välj en tid som inte har varit." (400, inte ADMIN);
-        "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 från `@PreAuthorize`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -902,14 +902,14 @@ paths:
       description: |
         Sätter status CANCELLED. Träningen raderas inte. Närvaroraderna ligger kvar.
         `reason` är valfri. Tom text sparas som null.
-        Det går inte att markera närvaro på en inställd träning (400 "This training is cancelled").
+        Det går inte att markera närvaro på en inställd träning (400 "Den här träningen är inställd.").
         Med `cancelled: false` aktiveras träningen igen: status blir SCHEDULED, `cancelReason` blir null
         och närvaro går att markera igen. `reason` ignoreras då. Saknas `cancelled` betyder det `true`.
         Att aktivera en träning som inte är inställd ändrar inget (200).
         Samma skrivare som när träningen skapas.
         Spelare och föräldrar ser statusen i `GET /api/my/trainings`. Personal ser den i lagets lista.
-        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        Fel: "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 från `@PreAuthorize`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -945,8 +945,8 @@ paths:
         Fryst träning: exakt de sparade raderna. Den som har slutat finns kvar, den som har kommit senare syns inte.
         Automatisk frysning (#86): om träningen inte är inställd och klockan är mer än 6 timmar efter `endsAt`
         (svensk tid) fryses den först, med de rader som redan är sparade. Inget läggs till och inget tas bort.
-        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH); "Player not found" (404);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        Fel: "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH); "Spelaren hittades inte." (404);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -981,9 +981,9 @@ paths:
         Samma roller och lagavgränsning som att markera närvaro.
         Närvarofönster (issue #124): går först från 30 minuter före `startsAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
-        Fel: "This training is cancelled" (400); "Närvaron öppnar 30 minuter före start." (400);
-        "All players must be marked before the attendance list can be frozen" (400); "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        Fel: "Den här träningen är inställd." (400); "Närvaron öppnar 30 minuter före start." (400);
+        "Alla spelare måste markeras innan närvarolistan kan låsas." (400); "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -1018,11 +1018,11 @@ paths:
         "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.".
         Närvarofönster (issue #124): går först från 30 minuter före `startsAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
-        Fel: "status is required (PRESENT, ABSENT, or EXCUSED)", "status must be PRESENT, ABSENT, or EXCUSED",
-        "This player is not on the attendance list for this training",
-        "This training is cancelled", "Närvaron öppnar 30 minuter före start.",
-        "The attendance list for this training is frozen and can no longer be changed" (400); "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
+        Fel: "Välj en status: PRESENT, ABSENT eller EXCUSED.", "Okänd status. Använd PRESENT, ABSENT eller EXCUSED.",
+        "Spelaren finns inte på närvarolistan för den här träningen.",
+        "Den här träningen är inställd.", "Närvaron öppnar 30 minuter före start.",
+        "Närvarolistan för den här träningen är låst och kan inte längre ändras." (400); "Träningen hittades inte." (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
+        "Bara admin, ordförande eller lagets tränare kan hantera träningar." (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
         ADMIN och CHAIRMAN får markera närvaro på vilket lag som helst.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -1052,10 +1052,10 @@ paths:
       description: |
         ADMIN och CHAIRMAN får lista matcher för vilket lag som helst.
         COACH bara lag där hen finns i `team_coaches`.
-        Fel: "teamId is required" (400; saknad parameter ger Springs standard-400);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403 från service);
+        Fel: "Välj ett lag." (400; saknad parameter ger Springs standard-400);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403 från service);
         PLAYER och PARENT får 403 från `@PreAuthorize` innan servicen körs;
-        "Team not found" (404).
+        "Laget hittades inte." (404).
         Behörighet kontrolleras före existens, så en COACH får 403 även för ett lag som inte finns.
         Svaret har ingen e-post och ingen telefon.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -1089,15 +1089,15 @@ paths:
         ADMIN och CHAIRMAN får skapa matchen på vilket lag som helst.
         `kickoffAt` får inte ligga före nu (datum och klockslag, svensk tid Europe/Stockholm), annars 400 (#115).
         ADMIN är undantagen och får sätta vilken tid som helst. En match flyttas med `PUT /api/matches/{id}` (#127).
-        Fel: "teamId is required", "opponent is required", "kickoffAt is required",
+        Fel: "Välj ett lag.", "Ange en motståndare.", "Ange en avsparkstid.",
         "Starttiden har redan passerat. Välj en tid som inte har varit." (400, inte ADMIN),
         "Sluttiden måste vara efter avsparken." (400, när `endsAt` är satt och inte efter `kickoffAt`, #219),
-        "venue is required", "homeAway is required (HOME or AWAY)", "homeAway must be HOME or AWAY",
-        "goalsFor and goalsAgainst must both be set, or both left empty",
-        "goalsFor and goalsAgainst cannot be negative" (400);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403 om COACH inte tränar laget, kontrolleras först);
+        "Ange en plats.", "Välj hemma eller borta (HOME eller AWAY).", "Okänt värde för hemma eller borta. Använd HOME eller AWAY.",
+        "Fyll i både gjorda och insläppta mål, eller lämna båda tomma.",
+        "Antalet mål kan inte vara negativt." (400);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403 om COACH inte tränar laget, kontrolleras först);
         PLAYER och PARENT får 403 från `@PreAuthorize`;
-        "Team not found" (404).
+        "Laget hittades inte." (404).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: MatchController.create → MatchService.createMatch
@@ -1126,7 +1126,7 @@ paths:
       summary: Hämta en match
       description: |
         ADMIN och CHAIRMAN får hämta en match i vilket lag som helst.
-        En saknad match är 404 "Match not found" för ADMIN och CHAIRMAN.
+        En saknad match är 404 "Matchen hittades inte." för ADMIN och CHAIRMAN.
         För en COACH är en saknad match och en match i ett annat lag samma 403,
         så svaret inte säger att id:t finns.
         PLAYER och PARENT får 403 från `@PreAuthorize`; de läser en match via `GET /api/my/matches/{id}` (#261).
@@ -1155,13 +1155,13 @@ paths:
         Kontrollen görs bara när `kickoffAt` ändras: att rätta platsen på en gammal match med samma tid går igenom.
         Samma 403 för en COACH när id saknas och när matchen hör till ett annat lag.
         `endsAt` ersätts också: utelämnas den töms sluttiden (#219).
-        Fel: "opponent is required", "kickoffAt is required",
+        Fel: "Ange en motståndare.", "Ange en avsparkstid.",
         "Starttiden har redan passerat. Välj en tid som inte har varit." (400, inte ADMIN),
         "Sluttiden måste vara efter avsparken." (400, #219),
-        "venue is required", "homeAway is required (HOME or AWAY)", "homeAway must be HOME or AWAY" (400);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403, kontrolleras först);
+        "Ange en plats.", "Välj hemma eller borta (HOME eller AWAY).", "Okänt värde för hemma eller borta. Använd HOME eller AWAY." (400);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403, kontrolleras först);
         PLAYER och PARENT får 403 från `@PreAuthorize`;
-        "Match not found" (404 för ADMIN och CHAIRMAN).
+        "Matchen hittades inte." (404 för ADMIN och CHAIRMAN).
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: MatchController.update → MatchService.updateMatch
@@ -1192,7 +1192,7 @@ paths:
         Issue #133. Samma form som `PUT /api/trainings/{id}/cancellation`.
         Sätter status CANCELLED. Matchen raderas inte. Närvaro och resultat ligger kvar.
         `reason` är valfri. Tom text sparas som null.
-        Medan matchen är inställd ger närvaro, "Klar" och resultat 400 "This match is cancelled".
+        Medan matchen är inställd ger närvaro, "Klar" och resultat 400 "Den här matchen är inställd.".
         En inställd match fryses inte automatiskt. Den går fortfarande att ändra (`PUT /api/matches/{id}`).
         Med `cancelled: false` aktiveras matchen igen: status blir SCHEDULED, `cancelReason` blir null.
         `reason` ignoreras då. Saknas `cancelled` betyder det `true`.
@@ -1200,7 +1200,7 @@ paths:
         Samma roller och lag som när en match ändras.
         Spelare och föräldrar ser `status` i `GET /api/my/matches`. Personal ser den i lagets lista.
         Samma 403 för en COACH när id saknas och när matchen hör till ett annat lag.
-        ADMIN och CHAIRMAN får 404 "Match not found" när id saknas.
+        ADMIN och CHAIRMAN får 404 "Matchen hittades inte." när id saknas.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: MatchController.cancel → MatchService.cancelMatch / reactivateMatch
@@ -1231,10 +1231,10 @@ paths:
         Två måltal sätter resultatet. De får inte vara negativa.
         Båda måltalen `null` tömmer resultatet (`result` blir null), t.ex. när fel resultat skrivits in.
         Bara ett av måltalen satt ger 400. Matchen raderas inte.
-        En inställd match ger 400 "This match is cancelled" (issue #133).
+        En inställd match ger 400 "Den här matchen är inställd." (issue #133).
         Samma roller och lag får tömma som får sätta.
         Samma 403 för en COACH när id saknas och när matchen hör till ett annat lag.
-        ADMIN och CHAIRMAN får 404 "Match not found" när id saknas.
+        ADMIN och CHAIRMAN får 404 "Matchen hittades inte." när id saknas.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
       x-source: MatchController.setResult → MatchService.setResult
@@ -1270,8 +1270,8 @@ paths:
         eller mer än 8 timmar efter `kickoffAt` när matchen saknar sluttid (ca 2 timmar match + 6 timmar),
         fryses matchen först, med de rader som redan är sparade.
         Inget läggs till och inget tas bort.
-        Fel: "Match not found" (404 för ADMIN och CHAIRMAN), "Player not found" (404);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403 för en COACH när matchen
+        Fel: "Matchen hittades inte." (404 för ADMIN och CHAIRMAN), "Spelaren hittades inte." (404);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403 för en COACH när matchen
         saknas eller hör till ett annat lag); PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -1304,9 +1304,9 @@ paths:
         Samma roller och lagavgränsning som att markera närvaro.
         Närvarofönster (issue #124): går först från 30 minuter före `kickoffAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
-        Fel: "Närvaron öppnar 30 minuter före start." (400); "All players must be marked before the attendance list can be frozen" (400);
-        "Match not found" (404 för ADMIN och CHAIRMAN);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403);
+        Fel: "Närvaron öppnar 30 minuter före start." (400); "Alla spelare måste markeras innan närvarolistan kan låsas." (400);
+        "Matchen hittades inte." (404 för ADMIN och CHAIRMAN);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -1340,11 +1340,11 @@ paths:
         Godkänd ledighet (issue #213): en annan status än EXCUSED för spelaren ger 400.
         Närvarofönster (issue #124): går först från 30 minuter före `kickoffAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
-        Fel: "status is required (PRESENT, ABSENT, or EXCUSED)", "status must be PRESENT, ABSENT, or EXCUSED",
-        "This player is not on the attendance list for this match", "Närvaron öppnar 30 minuter före start.",
-        "The attendance list for this match is frozen and can no longer be changed" (400);
-        "Match not found" (404 för ADMIN och CHAIRMAN);
-        "Only ADMIN, CHAIRMAN, or a coach of this team can manage matches" (403);
+        Fel: "Välj en status: PRESENT, ABSENT eller EXCUSED.", "Okänd status. Använd PRESENT, ABSENT eller EXCUSED.",
+        "Spelaren finns inte på närvarolistan för den här matchen.", "Närvaron öppnar 30 minuter före start.",
+        "Närvarolistan för den här matchen är låst och kan inte längre ändras." (400);
+        "Matchen hittades inte." (404 för ADMIN och CHAIRMAN);
+        "Bara admin, ordförande eller lagets tränare kan hantera matcher." (403);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: ADMIN och CHAIRMAN alla lag. COACH endast lag där hen finns i `team_coaches`.
@@ -1625,7 +1625,7 @@ paths:
       summary: Mitt (eller mitt barns) matchschema
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
-        - PLAYER: eget lags matcher. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PLAYER: eget lags matcher. `childId` får inte skickas (403 "En spelare kan bara se sitt eget schema.").
         - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
           föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Svaret har motståndare, tid, plats, hemma/borta och resultat. Ingen e-post, ingen telefon, inget `createdByUserId`.
@@ -1662,7 +1662,7 @@ paths:
       description: |
         Samma personkontroll som `GET /api/my/matches`, och samma frysregler och fält som listan
         (motståndare, tid, plats, hemma/borta och resultat när det finns).
-        - PLAYER: endast matcher i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PLAYER: endast matcher i eget lag. `childId` får inte skickas (403 "En spelare kan bara se sitt eget schema.").
         - PARENT: samma barnregler som listan (400 "Välj vilket barn det gäller." utan `childId`, 403
           "Du kan bara se information om dina egna barn." för ett barn som inte är förälderns eller inte finns).
           Svaret gäller det valda barnet, och aktiviteten måste ligga i barnets lag (#262).
@@ -1695,7 +1695,7 @@ paths:
       summary: Tränarna i mitt (eller mitt barns) lag, med kontaktuppgifter
       description: |
         Samma personkontroll som `GET /api/my/trainings`.
-        - PLAYER: aktiva tränare (`team_coaches`) i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PLAYER: aktiva tränare (`team_coaches`) i eget lag. `childId` får inte skickas (403 "En spelare kan bara se sitt eget schema.").
         - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
           föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Ett id som inte finns ger samma 403 (#244).
           Förälder utan barn får tom lista.
@@ -1767,13 +1767,13 @@ paths:
       operationId: listMyTrainings
       summary: Mitt (eller mitt barns) träningsschema med närvarostatus
       description: |
-        - PLAYER: eget lags träningar + egen status. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PLAYER: eget lags träningar + egen status. `childId` får inte skickas (403 "En spelare kan bara se sitt eget schema.").
         - PARENT: `childId` krävs om föräldern har barn (400 "Välj vilket barn det gäller."); barnet måste vara
           föräldrens, aktivt och PLAYER (403 "Du kan bara se information om dina egna barn."). Förälder utan barn får tom lista.
         Samma frysregler som personalens närvarolista: en träning som har passerat `endsAt` + 6 timmar fryses
         först. `status` är spelarens sparade status, eller null om spelaren inte är markerad eller inte finns
         på den frysta listan.
-        Fel: "User not found" (404). Ett barn-id som inte finns eller inte är förälderns ger 403 (#244).
+        Fel: "Användaren hittades inte." (404). Ett barn-id som inte finns eller inte är förälderns ger 403 (#244).
       x-roles: [PLAYER, PARENT]
       x-scope: PARENT endast egna (länkade, aktiva) barn; PLAYER endast sig själv.
       x-source: MyScheduleController.listTrainings → MyScheduleService.listMyTrainings
@@ -1806,7 +1806,7 @@ paths:
       summary: En träning i mitt (eller mitt barns) lag
       description: |
         Samma personkontroll som `GET /api/my/trainings`, och samma frysregler och `status` som listan.
-        - PLAYER: endast träningar i eget lag. `childId` får inte skickas (403 "Players can only view their own schedule").
+        - PLAYER: endast träningar i eget lag. `childId` får inte skickas (403 "En spelare kan bara se sitt eget schema.").
         - PARENT: samma barnregler som listan (400 "Välj vilket barn det gäller." utan `childId`, 403
           "Du kan bara se information om dina egna barn." för ett barn som inte är förälderns eller inte finns).
           Svaret gäller det valda barnet, och aktiviteten måste ligga i barnets lag (#262).
@@ -2050,13 +2050,13 @@ components:
         Saknad, ogiltig eller utgången JWT, eller en JWT för ett inaktivt konto,
         en roll som inte längre stämmer med databasen, eller en token utfärdad
         före senaste lösenordsbytet.
-        Body är alltid `{"message":"Login required"}`.
-        Misslyckad inloggning är en annan 401, med texten "Invalid email or password"
+        Body är alltid `{"message":"Du måste logga in."}`.
+        Misslyckad inloggning är en annan 401, med texten "Fel e-post eller lösenord."
         (se `POST /api/auth/login`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { message: Login required }
+          example: { message: Du måste logga in. }
     Forbidden:
       description: Rollen eller behörighetsomfånget räcker inte (`AccessDeniedException`).
       content:
@@ -2630,8 +2630,8 @@ components:
 x-open-questions:
   - Felformat för fel som inte går via ApiExceptionHandler (felaktig JSON, typfel i path/query, saknad query-parameter, DB-constraint, 500). Spring Boot 4:s standardsvar och om /error-dispatch kräver autentisering i SecurityConfig är inte verifierat.
   - "POST /api/users/search tar exakt ett av name, playerNumber och phone i JSON-kroppen (F1). GET /api/users/search är 405."
-  - Unikhet för playerNumber kontrolleras före insert (F10). ADMIN och CHAIRMAN får 400 "Shirt number already in use". En tränare får "Could not create the user". En DataIntegrityViolation som ändå slinker igenom ger 400 "Could not save the user", utan SQL.
-  - "GET /api/users/{id} för en inaktiv användare: ADMIN och CHAIRMAN får 404 \"User not found\" (S1-13). PLAYER, PARENT och COACH får 403, samma som för ett saknat id (F3). Återaktivering är en senare endpoint."
+  - Unikhet för playerNumber kontrolleras före insert (F10). ADMIN och CHAIRMAN får 400 "Tröjnumret används redan.". En tränare får "Det gick inte att skapa användaren.". En DataIntegrityViolation som ändå slinker igenom ger 400 "Det gick inte att spara användaren.", utan SQL.
+  - "GET /api/users/{id} för en inaktiv användare: ADMIN och CHAIRMAN får 404 \"Användaren hittades inte.\" (S1-13). PLAYER, PARENT och COACH får 403, samma som för ett saknat id (F3). Återaktivering är en senare endpoint."
   - "Publika GET under /api/public: lag, kommande matcher och historik. Ingen spelardata, ingen trupp (ADR 0007). Träningsschema och tränarkontakt är kvar som planerade. Rate limit (429) och CORS för fcvaxjo.se är inte byggda. Team har inget aktivt-fält."
   - "Matcher finns för personal och för /api/my/matches. ADMIN och CHAIRMAN skriver alla lag. COACH bara egna lag. PLAYER och PARENT läser sitt lag via /api/my/matches. En COACH får samma 403 för en saknad match och för ett annat lag. Öppet: serie/tävling, och om ett resultat ska kunna nollställas."
   - "CHAIRMAN (ADR 0006, S1-8): ordföranden får skapa PLAYER, PARENT och COACH, och byta en annan användares PLAYER till COACH. Ordföranden får inte sätta ADMIN eller CHAIRMAN och får inte byta sin egen roll. Öppet: ska ordföranden se beteendeanteckningar? Ska ADMIN vara en teknisk roll (Marcel) och CHAIRMAN klubbens högsta verksamhetsroll?"
