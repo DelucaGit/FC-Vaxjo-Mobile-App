@@ -157,7 +157,7 @@ export default function AttendanceScreen({ navigation, route }: Props) {
         <DateText start={header.start} end={header.end} />
         <Text style={type.heading}>{header.title}</Text>
         <Text style={type.meta}>
-          {counts.present} närvarande · {counts.absent} frånvarande · {counts.excused} ledig
+          {counts.present} närvarande · {counts.absent} frånvarande · {counts.excused} ursäktad
         </Text>
         {locked ? (
           <View style={styles.locked}>
