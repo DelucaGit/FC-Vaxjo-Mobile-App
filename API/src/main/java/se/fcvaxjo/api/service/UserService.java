@@ -1,6 +1,7 @@
 package se.fcvaxjo.api.service;
 
 import static se.fcvaxjo.api.security.UserReadAccess.userNotFound;
+import static se.fcvaxjo.api.text.Text.trimToNull;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -302,7 +303,7 @@ public class UserService {
 
         player.setName(name.trim());
         player.setEmail(email.trim());
-        player.setMobilePhoneNumber(blankToNull(mobilePhoneNumber));
+        player.setMobilePhoneNumber(trimToNull(mobilePhoneNumber));
         player.setPlayerNumber(playerNumber);
         player.setTeamId(teamId);
 
@@ -330,7 +331,7 @@ public class UserService {
                 parent.setEmail(parentEmail.trim());
             }
             if (parentMobilePhoneNumber != null) {
-                String phone = blankToNull(parentMobilePhoneNumber);
+                String phone = trimToNull(parentMobilePhoneNumber);
                 if (phone != null) {
                     assertPhoneAvailable(phone, parent.getId());
                 }
@@ -408,13 +409,6 @@ public class UserService {
             return new BadRequestException("Could not update the player");
         }
         return new BadRequestException("Shirt number already in use");
-    }
-
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
     }
 
     private void requireNonBlank(String value, String message) {

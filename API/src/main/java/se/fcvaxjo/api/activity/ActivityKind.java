@@ -1,6 +1,7 @@
 package se.fcvaxjo.api.activity;
 
 import se.fcvaxjo.api.service.MatchService;
+import se.fcvaxjo.api.service.TrainingService;
 
 /**
  * Which kind of Aktivitet a stored id points to (issue #247). A Ledighetsbegäran stores
@@ -8,8 +9,7 @@ import se.fcvaxjo.api.service.MatchService;
  * so the rest of the leave request code can work through the Activity seam.
  */
 public enum ActivityKind {
-    TRAINING("Träningen hittades inte.",
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings"),
+    TRAINING("Träningen hittades inte.", TrainingService.MANAGE_DENIED),
     MATCH("Matchen hittades inte.", MatchService.MANAGE_DENIED);
 
     private final String notFoundMessage;
