@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.seed;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;

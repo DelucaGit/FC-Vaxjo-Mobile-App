@@ -15,7 +15,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import se.fcvaxjo.api.service.AccountAccessService;
 
 /**
  * Reads a Bearer JWT and logs the request in only when the account still

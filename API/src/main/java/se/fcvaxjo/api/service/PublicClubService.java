@@ -9,6 +9,7 @@ import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
+import se.fcvaxjo.api.activity.ClubTime;
 
 /**
  * Read-only data for the public website. No login.

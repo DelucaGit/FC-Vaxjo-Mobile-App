@@ -15,7 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
-import se.fcvaxjo.api.service.LoginAttemptLimiter;
+import se.fcvaxjo.api.security.LoginAttemptLimiter;
 
 /**
  * Issue #64, ADR 0008: the prod settings for the client IP, tested on a real Tomcat.

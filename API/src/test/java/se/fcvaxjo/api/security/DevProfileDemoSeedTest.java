@@ -21,7 +21,7 @@ import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
-import se.fcvaxjo.api.service.DemoClubSeeder;
+import se.fcvaxjo.api.seed.DemoClubSeeder;
 
 /**
  * Local start with SPRING_PROFILES_ACTIVE=dev must create the demo club.

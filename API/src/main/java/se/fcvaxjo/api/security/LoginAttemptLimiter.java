@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.security;
 
 import java.time.Clock;
 import java.time.Duration;

@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.boot.jackson.JacksonComponent;
 
-import se.fcvaxjo.api.service.ClubTime;
+import se.fcvaxjo.api.activity.ClubTime;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;

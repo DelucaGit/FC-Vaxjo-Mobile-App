@@ -33,7 +33,7 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
-import se.fcvaxjo.api.service.ClubTime;
+import se.fcvaxjo.api.activity.ClubTime;
 
 /**
  * The login filter looks the person up. Each token uses a real active user,

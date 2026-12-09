@@ -23,6 +23,13 @@ import se.fcvaxjo.api.repository.LeaveRequestRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.ActivityStartRule;
+import se.fcvaxjo.api.activity.ActivityWhen;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.activity.AttendanceRow;
+import se.fcvaxjo.api.activity.ClubTime;
+import se.fcvaxjo.api.activity.TrainingActivity;
+import se.fcvaxjo.api.security.CallerAccess;
 
 @Service
 public class TrainingService {

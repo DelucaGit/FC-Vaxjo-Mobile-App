@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.seed;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -15,6 +15,7 @@ import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.security.PasswordChange;
 
 /**
  * Ensures one bootstrap ADMIN exists so you can log in after enabling security.

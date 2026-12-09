@@ -34,6 +34,8 @@ import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
+import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.LoginAttemptLimiter;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {

@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.security;
 
 import java.net.Inet4Address;
 import java.net.Inet6Address;

@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.activity;
 
 import se.fcvaxjo.api.exception.BadRequestException;
 

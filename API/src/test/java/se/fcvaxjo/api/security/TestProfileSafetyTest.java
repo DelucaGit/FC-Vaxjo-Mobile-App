@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
-import se.fcvaxjo.api.service.DemoClubSeeder;
+import se.fcvaxjo.api.seed.DemoClubSeeder;
 
 /**
  * Story S1-1 (gap analysis point 1) and point 5 are already fixed on this branch.
