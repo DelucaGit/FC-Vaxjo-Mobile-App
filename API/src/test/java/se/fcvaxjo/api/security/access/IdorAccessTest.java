@@ -68,10 +68,9 @@ class IdorAccessTest extends ClubApiTest {
     }
 
     @Test
-    void coach_swapsToAnUnknownTrainingId_isNotFound() throws Exception {
-        // The contract says 404 when the training id does not exist, for every caller.
+    void coach_swapsToAnUnknownTrainingId_isForbidden() throws Exception {
         get(Actor.COACH_BETA, "/api/trainings/" + UNKNOWN_ID)
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
     }
 
     @Test

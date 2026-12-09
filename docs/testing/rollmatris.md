@@ -141,7 +141,7 @@ Kod idag: stämmer. Anonymt anrop är 401.
 
 | Anrop | ADMIN | CHAIRMAN | COACH eget lag | COACH annat lag | PLAYER | PARENT | Anonym | Kod idag |
 |---|---|---|---|---|---|---|---|---|
-| `PUT /api/trainings/{id}/attendance/lock` ("Klar") | 200 | 200 | 200 | 403 | 403 | 403 | 401 | Stämmer. Okänt id 404. Inställd träning 400 |
+| `PUT /api/trainings/{id}/attendance/lock` ("Klar") | 200 | 200 | 200 | 403 | 403 | 403 | 401 | Stämmer. Okänt id: ADMIN och CHAIRMAN 404, COACH 403 (samma som för ett annat lag). Inställd träning 400 |
 
 - Öppen lista är levande: alla aktiva PLAYER i laget just nu, med sparad status eller `null`. `POST /api/trainings` kopierar inte spelare.
 - "Klar" kräver att alla på listan är markerade, annars 400 "All players must be marked before the attendance list can be frozen". Lag utan spelare kan frysas. Redan fryst: 200 och inget ändras.

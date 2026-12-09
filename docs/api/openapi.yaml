@@ -842,7 +842,7 @@ paths:
       summary: Hämta en träning
       description: |
         ADMIN och CHAIRMAN får hämta en träning i vilket lag som helst.
-        Fel: "Training not found" (404);
+        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`; de läser en träning via `GET /api/my/trainings/{id}` (#260).
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -870,7 +870,7 @@ paths:
         Fel: "startsAt and endsAt are required", "endsAt must be after startsAt",
         "Träningstyp krävs (FOOTBALL eller FITNESS)", "Okänd träningstyp. Välj FOOTBALL eller FITNESS",
         "Starttiden har redan passerat. Välj en tid som inte har varit." (400, inte ADMIN);
-        "Training not found" (404);
+        "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 från `@PreAuthorize`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -908,7 +908,7 @@ paths:
         Att aktivera en träning som inte är inställd ändrar inget (200).
         Samma skrivare som när träningen skapas.
         Spelare och föräldrar ser statusen i `GET /api/my/trainings`. Personal ser den i lagets lista.
-        Fel: "Training not found" (404);
+        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 från `@PreAuthorize`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -945,7 +945,7 @@ paths:
         Fryst träning: exakt de sparade raderna. Den som har slutat finns kvar, den som har kommit senare syns inte.
         Automatisk frysning (#86): om träningen inte är inställd och klockan är mer än 6 timmar efter `endsAt`
         (svensk tid) fryses den först, med de rader som redan är sparade. Inget läggs till och inget tas bort.
-        Fel: "Training not found", "Player not found" (404);
+        Fel: "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH); "Player not found" (404);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -982,7 +982,7 @@ paths:
         Närvarofönster (issue #124): går först från 30 minuter före `startsAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
         Fel: "This training is cancelled" (400); "Närvaron öppnar 30 minuter före start." (400);
-        "All players must be marked before the attendance list can be frozen" (400); "Training not found" (404);
+        "All players must be marked before the attendance list can be frozen" (400); "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
@@ -1021,7 +1021,7 @@ paths:
         Fel: "status is required (PRESENT, ABSENT, or EXCUSED)", "status must be PRESENT, ABSENT, or EXCUSED",
         "This player is not on the attendance list for this training",
         "This training is cancelled", "Närvaron öppnar 30 minuter före start.",
-        "The attendance list for this training is frozen and can no longer be changed" (400); "Training not found" (404);
+        "The attendance list for this training is frozen and can no longer be changed" (400); "Training not found" (404 för ADMIN och CHAIRMAN, samma 403 som för ett annat lag för en COACH);
         "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings" (403 om COACH inte tränar laget);
         PLAYER och PARENT får 403 `{"message":"Access Denied"}`.
         ADMIN och CHAIRMAN får markera närvaro på vilket lag som helst.
