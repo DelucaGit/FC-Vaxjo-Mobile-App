@@ -18,14 +18,7 @@ Från mappen `API`:
 ./mvnw test
 ```
 
-Det är standardbygget. Det är grönt. Tester med taggen `known-gap` körs inte.
-De är mätstickan för brister som fortfarande finns i koden. De ska faila tills storyn är fixad. Ändra inte produktionskod för att tysta dem, och mjuka inte upp förväntan.
-
-```bash
-./mvnw test -DexcludedGroups= -Dgroups=known-gap
-```
-
-Det kör bara mätstickan.
+Det är standardbygget. Det kör alla tester, och det är grönt.
 
 | Story | Gap-analys | Vad testerna mäter | I `./mvnw test` |
 |---|---|---|---|

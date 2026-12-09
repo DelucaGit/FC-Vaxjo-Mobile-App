@@ -898,3 +898,7 @@ Open before the pilot starts:
 Decision (Marcel in #257): everyone who sees a training, fitness training or match can tap it and see its details, in every role, parents included. The detail screen is the existing `ActivityDetailScreen`. A training has no coach of its own, so the screen shows the coaches of the activity's team. PLAYER and PARENT read one activity through new `GET /api/my/trainings/{id}` and `GET /api/my/matches/{id}` with the same person scope as the `/my` lists; `GET /trainings/{id}` and `GET /matches/{id}` stay staff only. "Begär ledigt" moves from the schedule rows into the detail screen. Split into vertical slices: #260 (player, training), #261 (player, match), #262 (parent), #263 (staff see the coaches).
 
 Why: a button on every row makes the schedule cluttered. New `/my` endpoints keep the person scope in one place and never expose the player list or attendance to players and parents.
+
+## known-gap removed (9/12-2026)
+
+Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups` setting in `API/pom.xml` are removed. No test has carried the tag since F6, so the job ran nothing.
