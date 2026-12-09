@@ -26,18 +26,29 @@ import se.fcvaxjo.api.DTO.UserResponseMapper;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 import se.fcvaxjo.api.service.CreatedUserResult;
+import se.fcvaxjo.api.service.UserSearchService;
 import se.fcvaxjo.api.service.UserService;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
     private final UserService userService;
+    private final UserSearchService userSearchService;
+    private final UserReadAccess userReadAccess;
     private final UserResponseMapper userResponseMapper;
     private final RoleLookup roleLookup;
 
-    public UserController(UserService userService, UserResponseMapper userResponseMapper, RoleLookup roleLookup) {
+    public UserController(
+            UserService userService,
+            UserSearchService userSearchService,
+            UserReadAccess userReadAccess,
+            UserResponseMapper userResponseMapper,
+            RoleLookup roleLookup) {
         this.userService = userService;
+        this.userSearchService = userSearchService;
+        this.userReadAccess = userReadAccess;
         this.userResponseMapper = userResponseMapper;
         this.roleLookup = roleLookup;
     }
@@ -51,7 +62,7 @@ public class UserController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN')")
     public List<FetchUserResponse> getAllUsers() {
-        return userResponseMapper.toResponses(userService.getAllUsers());
+        return userResponseMapper.toResponses(userSearchService.getAllUsers());
     }
 
     /**
@@ -85,12 +96,12 @@ public class UserController {
             throw new BadRequestException("Send exactly one of name, playerNumber or phone");
         }
         if (hasName) {
-            return ResponseEntity.ok(userResponseMapper.toResponses(userService.searchByName(request.getName())));
+            return ResponseEntity.ok(userResponseMapper.toResponses(userSearchService.searchByName(request.getName())));
         }
         if (hasShirt) {
-            return ResponseEntity.ok(userResponseMapper.toResponse(userService.searchByPlayerNumber(request.getPlayerNumber())));
+            return ResponseEntity.ok(userResponseMapper.toResponse(userSearchService.searchByPlayerNumber(request.getPlayerNumber())));
         }
-        return ResponseEntity.ok(userResponseMapper.toResponse(userService.searchByMobilePhoneNumber(request.getPhone())));
+        return ResponseEntity.ok(userResponseMapper.toResponse(userSearchService.searchByMobilePhoneNumber(request.getPhone())));
     }
 
     private boolean hasText(String value) {
@@ -108,7 +119,7 @@ public class UserController {
      */
     @GetMapping("/{id}")
     public FetchUserResponse getUserById(@PathVariable Long id) {
-        return userResponseMapper.toResponse(userService.readActiveUser(id));
+        return userResponseMapper.toResponse(userReadAccess.readActiveUser(id));
     }
 
     /**

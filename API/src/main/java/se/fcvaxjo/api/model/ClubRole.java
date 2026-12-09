@@ -1,8 +1,5 @@
 package se.fcvaxjo.api.model;
 
-import se.fcvaxjo.api.security.CallerAccess;
-import se.fcvaxjo.api.service.UserService;
-
 public enum ClubRole {
 
     ADMIN,
@@ -40,14 +37,6 @@ public enum ClubRole {
         return this == ADMIN;
     }
 
-    /**
-     * People on every team, not only the teams in team_coaches.
-     * ADMIN and CHAIRMAN look after the whole club, so the list, the search
-     * and a single user are not limited to one team.
-     * A coach is left out on purpose. A coach may read people only on teams
-     * they are linked to. ClubRole does not know those rows, so the team
-     * check stays in UserService, next to the check already used for writes.
-     */
     public boolean canReadEveryTeam() {
         return this == ADMIN || this == CHAIRMAN;
     }

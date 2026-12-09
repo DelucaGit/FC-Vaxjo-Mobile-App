@@ -24,7 +24,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.AttendanceStatus;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.Training;

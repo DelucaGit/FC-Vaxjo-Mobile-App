@@ -17,8 +17,6 @@ import se.fcvaxjo.api.model.AttendanceStatus;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.UserRepository;
-import se.fcvaxjo.api.service.MatchService;
-import se.fcvaxjo.api.service.TrainingService;
 
 /**
  * Närvaro for any Aktivitet (issue #245): the live list, marking, "Spara" and lock,

@@ -1,12 +1,10 @@
 package se.fcvaxjo.api.service;
 
+import static se.fcvaxjo.api.security.UserReadAccess.userNotFound;
+
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,21 +13,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import se.fcvaxjo.api.DTO.NewParentRequest;
 import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.RolePolicy;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.Team;
-import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.repository.RoleRepository;
-import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.Caller;
 import se.fcvaxjo.api.security.CallerAccess;
 import se.fcvaxjo.api.security.PasswordChange;
 import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 
 @Service
 public class UserService {
@@ -75,24 +71,9 @@ public class UserService {
     private static final String CHAIRMAN_CANNOT_RESET_CLUB_LEAD =
             "CHAIRMAN cannot reset the password of an ADMIN or CHAIRMAN";
 
-    private static final String READ_OWN_RECORD =
-            "You can only read your own user record";
-
-    /** A coach opened a person who is not on a team they train. */
-    private static final String READ_OWN_TEAMS_ONLY =
-            "You can only read users on a team you train";
-
-    /** Same door as the player-roster and coach-list URLs. */
-    private static final String READ_ROSTER_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can read its players and coaches";
-
-    private static final String LIST_CLUB_DENIED =
-            "Only ADMIN or CHAIRMAN can list every user";
-
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final TeamRepository teamRepository;
-    private final TeamCoachRepository teamCoachRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final CallerAccess callerAccess;
@@ -103,7 +84,6 @@ public class UserService {
             UserRepository userRepository,
             RoleRepository roleRepository,
             TeamRepository teamRepository,
-            TeamCoachRepository teamCoachRepository,
             PasswordEncoder passwordEncoder,
             Clock clock,
             CallerAccess callerAccess,
@@ -111,7 +91,6 @@ public class UserService {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.teamRepository = teamRepository;
-        this.teamCoachRepository = teamCoachRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.callerAccess = callerAccess;
@@ -445,123 +424,6 @@ public class UserService {
     }
 
     /**
-     * ADMIN and CHAIRMAN may read any user. They look after every team.
-     * A coach may read a person on a team they train, and their own row.
-     * A player or parent may read only their own id.
-     * The check runs before the controller returns the row. A forbidden id is 403,
-     * including an id that does not exist, so the caller cannot probe for rows.
-     * A coach who swaps in a player from another team gets that 403, so the phone stays out.
-     */
-    public void assertCallerMayReadUser(Long userId) {
-        Caller caller = callerAccess.current();
-        if (callerReadsEveryTeam(caller)) {
-            return;
-        }
-        if (caller.userId().equals(userId)) {
-            return;
-        }
-        if (caller.role() == ClubRole.COACH && coachMayReadUser(caller, userId)) {
-            return;
-        }
-        if (caller.role() == ClubRole.COACH) {
-            throw new AccessDeniedException(READ_OWN_TEAMS_ONLY);
-        }
-        throw new AccessDeniedException(READ_OWN_RECORD);
-    }
-
-    /**
-     * ADMIN and CHAIRMAN may open any team's roster.
-     * A coach may open only a team they train. That is the same team_coaches
-     * row already checked when they create or edit a player.
-     * Called before the team lookup, so a swapped id is 403 and does not
-     * confirm that the team exists. The player list carries the parent phone,
-     * which is why this check cannot wait until after the rows are loaded.
-     */
-    public void assertCallerMayReadTeam(Long teamId) {
-        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
-            throw new AccessDeniedException(READ_ROSTER_DENIED);
-        }
-    }
-
-    /**
-     * The rule itself is {@link ClubRole#canReadEveryTeam()}.
-     * A coach is false here. Their team check is separate, because this
-     * method does not know which rows are in team_coaches.
-     */
-    private static boolean callerReadsEveryTeam(Caller caller) {
-        return caller.role() != null && caller.role().canReadEveryTeam();
-    }
-
-    private boolean callerReadsEveryTeam() {
-        return callerReadsEveryTeam(callerAccess.current());
-    }
-
-    /**
-     * The player's team id uses the same team_coaches lookup as a write.
-     * A coach has no users.team_id, so we also look for their link.
-     * A parent has neither. They belong to the team through an active child.
-     */
-    private boolean coachMayReadUser(Caller caller, Long userId) {
-        AppUser user = userRepository.findById(userId).orElse(null);
-        if (user == null) {
-            return false;
-        }
-        if (user.getTeamId() != null && callerAccess.canManageTeam(caller, user.getTeamId())) {
-            return true;
-        }
-        List<Long> teamIds = teamIdsThisCoachTrains();
-        if (teamIds.isEmpty() || user.getId() == null) {
-            return false;
-        }
-        if (teamCoachRepository.existsByTeamIdInAndUserId(teamIds, user.getId())) {
-            return true;
-        }
-        return userRepository.existsByParentIdAndTeamIdInAndActiveTrue(user.getId(), teamIds);
-    }
-
-    /** Teams linked to the logged-in coach. Empty when they train nobody. */
-    private List<Long> teamIdsThisCoachTrains() {
-        List<Long> teamIds = new ArrayList<>();
-        for (TeamCoach link : teamCoachRepository.findByUserId(callerAccess.current().userId())) {
-            if (link.getTeamId() != null && !teamIds.contains(link.getTeamId())) {
-                teamIds.add(link.getTeamId());
-            }
-        }
-        return teamIds;
-    }
-
-    /**
-     * The person returned by GET /api/users/{id}.
-     *
-     * ADMIN and CHAIRMAN may see every team. For them a missing id and an
-     * inactive row are both 404 "User not found" (S1-13). The sentence does
-     * not say "inactive", because that would show the account exists (ADR 0004).
-     *
-     * PLAYER, PARENT and COACH already get 403 for a missing id. An inactive
-     * row uses that same 403, including when the caller could read the row if
-     * it were active (the coach of that team, or the person's own id). The
-     * Architect decided this in F3 so the status code does not reveal the row.
-     * A later endpoint will turn the account back on. This GET does not.
-     *
-     * Writes use {@link #loadPlayerTheCallerMayManage(Long)} or
-     * {@link #getUserById(Long)}, which can still see the inactive row.
-     */
-    public AppUser readActiveUser(Long id) {
-        AppUser stored = userRepository.findById(id).orElse(null);
-        if (callerReadsEveryTeam()) {
-            if (stored == null || !stored.isActive()) {
-                throw userNotFound();
-            }
-            return stored;
-        }
-        if (stored == null || !stored.isActive()) {
-            denyReadAsIfTheIdWasMissing();
-        }
-        assertCallerMayReadUser(id);
-        return stored;
-    }
-
-    /**
      * ADMIN and CHAIRMAN still get 404 when the id is missing.
      * A coach gets 403 for a missing id and for a player on another team.
      * The two answers share one sentence, so a coach cannot scan for ids (F8).
@@ -582,114 +444,9 @@ public class UserService {
         return player;
     }
 
-    /**
-     * The 403 a PLAYER, PARENT or COACH already gets when the id is not in
-     * the database. An inactive row uses the same answer (F3).
-     */
-    private void denyReadAsIfTheIdWasMissing() {
-        if (callerAccess.current().role() == ClubRole.COACH) {
-            throw new AccessDeniedException(READ_OWN_TEAMS_ONLY);
-        }
-        throw new AccessDeniedException(READ_OWN_RECORD);
-    }
-
-    /**
-     * Loads the row even when active is false.
-     * Update, soft-delete and role change need the row so they can say
-     * "already inactive" or "cannot edit". GET must use {@link #readActiveUser(Long)}.
-     */
     public AppUser getUserById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(this::userNotFound);
-    }
-
-    /** One sentence for a missing id and for a soft-deleted account. */
-    private NotFoundException userNotFound() {
-        return new NotFoundException("User not found");
-    }
-
-    /**
-     * Parent display name. Null when there is no parent, or the parent is inactive.
-     * An inactive parent must not leak a name, email or phone (F4).
-     */
-    private String getParentName(Long parentId) {
-        return fieldOnActiveParent(parentId, AppUser::getName);
-    }
-
-    /** Parent email. Null when there is no parent, or the parent is inactive. */
-    private String getParentEmail(Long parentId) {
-        return fieldOnActiveParent(parentId, AppUser::getEmail);
-    }
-
-    /** Parent phone. Null when there is no parent, or the parent is inactive. */
-    private String getParentMobilePhoneNumber(Long parentId) {
-        return fieldOnActiveParent(parentId, AppUser::getMobilePhoneNumber);
-    }
-
-    /**
-     * Decision (c): a PLAYER sees none of the parent's fields.
-     * The check is the caller's role, so it covers the player's own row and
-     * any other read a player can reach. A coach, an admin and a chairman
-     * still see the fields when the parent is active.
-     */
-    public String parentNameForCaller(Long parentId) {
-        if (callerAccess.current().role() == ClubRole.PLAYER) {
-            return null;
-        }
-        return getParentName(parentId);
-    }
-
-    public String parentEmailForCaller(Long parentId) {
-        if (callerAccess.current().role() == ClubRole.PLAYER) {
-            return null;
-        }
-        return getParentEmail(parentId);
-    }
-
-    public String parentPhoneForCaller(Long parentId) {
-        if (callerAccess.current().role() == ClubRole.PLAYER) {
-            return null;
-        }
-        return getParentMobilePhoneNumber(parentId);
-    }
-
-    /**
-     * #85: membership dates are for the people who run the club and the team.
-     * ADMIN and CHAIRMAN see every row they can read. A COACH only reaches rows
-     * on their own team, so the same check covers "the team's coach".
-     * PLAYER and PARENT get null, also on their own row (same idea as F6).
-     */
-    public LocalDate memberSinceForCaller(AppUser user) {
-        return mayReadMemberDates() ? user.getMemberSince() : null;
-    }
-
-    public LocalDate memberUntilForCaller(AppUser user) {
-        return mayReadMemberDates() ? user.getMemberUntil() : null;
-    }
-
-    private boolean mayReadMemberDates() {
-        ClubRole callerRole = callerAccess.current().role();
-        return callerRole == ClubRole.ADMIN || callerRole == ClubRole.CHAIRMAN || callerRole == ClubRole.COACH;
-    }
-
-    private String fieldOnActiveParent(Long parentId, Function<AppUser, String> field) {
-        AppUser parent = activeParentOrNull(parentId);
-        if (parent == null) {
-            return null;
-        }
-        return field.apply(parent);
-    }
-
-    /** A soft-deleted parent is treated as no parent for contact fields. */
-    private AppUser activeParentOrNull(Long parentId) {
-        if (parentId == null) {
-            return null;
-        }
-        AppUser parent = userRepository.findById(parentId).orElse(null);
-        if (parent == null || !parent.isActive()) {
-            return null;
-        }
-        return parent;
+                .orElseThrow(UserReadAccess::userNotFound);
     }
 
     /** Team display name for responses. Null if the user has no team. */
@@ -796,207 +553,6 @@ public class UserService {
         user.setParentId(null);
         user.setPlayerNumber(null);
         user.setTeamId(null);
-    }
-
-    /**
-     * The whole club. A coach does not get this list. They open one team roster.
-     * The same rule is {@link ClubRole#canReadEveryTeam()}.
-     */
-    public List<AppUser> getAllUsers() {
-        if (!callerReadsEveryTeam()) {
-            throw new AccessDeniedException(LIST_CLUB_DENIED);
-        }
-        return userRepository.findByActiveTrue();
-    }
-
-    /**
-     * Partial name search. Returns a list because several people can match
-     * the same letters. Blank or null is rejected so we do not search for
-     * everything. Inactive users are hidden.
-     * ADMIN and CHAIRMAN search the whole club. A coach searches only people
-     * on teams they train. Another team comes back as an empty list, not an error,
-     * because this URL returns a list.
-     */
-    public List<AppUser> searchByName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new BadRequestException("Name cannot be null or blank");
-        }
-        if (callerReadsEveryTeam()) {
-            return userRepository.findByNameContainingIgnoreCaseAndActiveTrue(name);
-        }
-        assertCallerMaySearchAsCoach();
-        return searchOwnTeamsByName(name);
-    }
-
-    /**
-     * Exact shirt-number search. Returns one user because the number is unique.
-     * Null is rejected. Missing number throws, same idea as getUserById.
-     * A coach who does not train that player's team gets the same 404 as a
-     * number that is not in the club. The sentence is "User not found" (F2).
-     * The number is not repeated. The caller already sent it.
-     */
-    public AppUser searchByPlayerNumber(Integer playerNumber) {
-        if (playerNumber == null) {
-            throw new BadRequestException("Player number cannot be null");
-        }
-        if (callerReadsEveryTeam()) {
-            return findActiveUserByPlayerNumber(playerNumber);
-        }
-        assertCallerMaySearchAsCoach();
-        return findShirtOnOwnTeams(playerNumber);
-    }
-
-    /**
-     * Exact phone search. Returns one user because the number is unique when set.
-     * Blank or null is rejected. A missing or inactive number throws, same idea as getUserById.
-     * The 404 text does not repeat the number. The caller already sent it, and a phone
-     * number is personal data (ADR 0004, S1-12). An inactive row uses the same text, so the
-     * answer does not reveal which of the two cases it was.
-     * A coach who does not train that person's team gets that same 404. The text stays
-     * "User not found", so another team looks like a number that is not in the club.
-     */
-    public AppUser searchByMobilePhoneNumber(String mobilePhoneNumber) {
-        if (mobilePhoneNumber == null || mobilePhoneNumber.isBlank()) {
-            throw new BadRequestException("Phone number cannot be null or blank");
-        }
-        if (callerReadsEveryTeam()) {
-            return findActiveUserByPhone(mobilePhoneNumber);
-        }
-        assertCallerMaySearchAsCoach();
-        return findPhoneOnOwnTeams(mobilePhoneNumber);
-    }
-
-    /**
-     * Player and parent are already stopped at the controller.
-     * This keeps a direct service call from searching the whole club.
-     */
-    private void assertCallerMaySearchAsCoach() {
-        if (callerAccess.current().role() == ClubRole.COACH) {
-            return;
-        }
-        throw new AccessDeniedException("You cannot search other people");
-    }
-
-    private AppUser findActiveUserByPlayerNumber(Integer playerNumber) {
-        AppUser user = userRepository.findByPlayerNumber(playerNumber)
-                .orElseThrow(this::userNotFound);
-        if (!user.isActive()) {
-            throw userNotFound();
-        }
-        return user;
-    }
-
-    private AppUser findActiveUserByPhone(String mobilePhoneNumber) {
-        AppUser user = userRepository.findByMobilePhoneNumber(mobilePhoneNumber)
-                .orElseThrow(this::userNotFound);
-        if (!user.isActive()) {
-            throw userNotFound();
-        }
-        return user;
-    }
-
-    /**
-     * Players live on users.team_id. A shirt number belongs to a player,
-     * so the other kinds of team member are not asked.
-     */
-    private AppUser findShirtOnOwnTeams(Integer playerNumber) {
-        List<Long> teamIds = teamIdsThisCoachTrains();
-        if (teamIds.isEmpty()) {
-            throw userNotFound();
-        }
-        return userRepository.findByPlayerNumberAndActiveTrueAndTeamIdIn(playerNumber, teamIds)
-                .orElseThrow(this::userNotFound);
-    }
-
-    /**
-     * Three places a phone can sit on the coach's teams: the player row,
-     * a coach linked in team_coaches, or the parent of an active player.
-     * Each query is limited to those ids. We never load the rest of the club.
-     */
-    private AppUser findPhoneOnOwnTeams(String mobilePhoneNumber) {
-        List<Long> teamIds = teamIdsThisCoachTrains();
-        if (teamIds.isEmpty()) {
-            throw userNotFound();
-        }
-        Optional<AppUser> onTeam = userRepository
-                .findByMobilePhoneNumberAndActiveTrueAndTeamIdIn(mobilePhoneNumber, teamIds);
-        if (onTeam.isPresent()) {
-            return onTeam.get();
-        }
-        List<Long> coachIds = coachIdsOnTeams(teamIds);
-        if (!coachIds.isEmpty()) {
-            Optional<AppUser> coach = userRepository
-                    .findByMobilePhoneNumberAndActiveTrueAndIdIn(mobilePhoneNumber, coachIds);
-            if (coach.isPresent()) {
-                return coach.get();
-            }
-        }
-        List<Long> parentIds = parentIdsOfActivePlayers(teamIds);
-        if (!parentIds.isEmpty()) {
-            Optional<AppUser> parent = userRepository
-                    .findByMobilePhoneNumberAndActiveTrueAndIdIn(mobilePhoneNumber, parentIds);
-            if (parent.isPresent()) {
-                return parent.get();
-            }
-        }
-        throw userNotFound();
-    }
-
-    private List<AppUser> searchOwnTeamsByName(String name) {
-        List<Long> teamIds = teamIdsThisCoachTrains();
-        if (teamIds.isEmpty()) {
-            return List.of();
-        }
-        List<AppUser> matches = new ArrayList<>(
-                userRepository.findByNameContainingIgnoreCaseAndActiveTrueAndTeamIdIn(name, teamIds));
-        addUsersNotAlreadyListed(matches, usersWithTheseIdsWhoseNameMatches(coachIdsOnTeams(teamIds), name));
-        addUsersNotAlreadyListed(matches, usersWithTheseIdsWhoseNameMatches(parentIdsOfActivePlayers(teamIds), name));
-        return matches;
-    }
-
-    private List<AppUser> usersWithTheseIdsWhoseNameMatches(List<Long> userIds, String name) {
-        if (userIds.isEmpty()) {
-            return List.of();
-        }
-        return userRepository.findByIdInAndNameContainingIgnoreCaseAndActiveTrue(userIds, name);
-    }
-
-    /** One person can match as a player and again as a coach if the data is odd. Keep one row. */
-    private void addUsersNotAlreadyListed(List<AppUser> matches, List<AppUser> more) {
-        for (AppUser user : more) {
-            if (user.getId() != null && !alreadyListed(matches, user.getId())) {
-                matches.add(user);
-            }
-        }
-    }
-
-    private boolean alreadyListed(List<AppUser> matches, Long userId) {
-        for (AppUser listed : matches) {
-            if (userId.equals(listed.getId())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private List<Long> coachIdsOnTeams(List<Long> teamIds) {
-        List<Long> coachIds = new ArrayList<>();
-        for (TeamCoach link : teamCoachRepository.findByTeamIdIn(teamIds)) {
-            if (link.getUserId() != null && !coachIds.contains(link.getUserId())) {
-                coachIds.add(link.getUserId());
-            }
-        }
-        return coachIds;
-    }
-
-    private List<Long> parentIdsOfActivePlayers(List<Long> teamIds) {
-        List<Long> parentIds = new ArrayList<>();
-        for (AppUser player : userRepository.findByTeamIdInAndActiveTrue(teamIds)) {
-            if (player.getParentId() != null && !parentIds.contains(player.getParentId())) {
-                parentIds.add(player.getParentId());
-            }
-        }
-        return parentIds;
     }
 
     private record SavedUser(AppUser user, String temporaryPassword) {

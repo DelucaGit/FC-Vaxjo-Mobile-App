@@ -17,13 +17,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
-import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceTest {
@@ -38,7 +38,7 @@ class TeamServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private UserService userService;
+    private UserReadAccess userReadAccess;
 
     @Mock
     private RoleLookup roleLookup;

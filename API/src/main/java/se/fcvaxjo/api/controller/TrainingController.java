@@ -27,7 +27,6 @@ import se.fcvaxjo.api.model.Training;
 import se.fcvaxjo.api.activity.ActivityWhen;
 import se.fcvaxjo.api.activity.AttendanceRow;
 import se.fcvaxjo.api.service.TrainingService;
-import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Staff trainings. ADMIN and CHAIRMAN manage every team

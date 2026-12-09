@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 import se.fcvaxjo.api.service.CreatedUserResult;
 import se.fcvaxjo.api.service.UserService;
 
@@ -14,10 +15,12 @@ import se.fcvaxjo.api.service.UserService;
 public class UserResponseMapper {
 
     private final UserService userService;
+    private final UserReadAccess userReadAccess;
     private final RoleLookup roleLookup;
 
-    public UserResponseMapper(UserService userService, RoleLookup roleLookup) {
+    public UserResponseMapper(UserService userService, UserReadAccess userReadAccess, RoleLookup roleLookup) {
         this.userService = userService;
+        this.userReadAccess = userReadAccess;
         this.roleLookup = roleLookup;
     }
 
@@ -51,13 +54,13 @@ public class UserResponseMapper {
         response.setPlayerNumber(user.getPlayerNumber());
         response.setMobilePhoneNumber(user.getMobilePhoneNumber());
         response.setParentId(user.getParentId());
-        response.setParentName(userService.parentNameForCaller(user.getParentId()));
-        response.setParentEmail(userService.parentEmailForCaller(user.getParentId()));
-        response.setParentMobilePhoneNumber(userService.parentPhoneForCaller(user.getParentId()));
+        response.setParentName(userReadAccess.parentNameForCaller(user.getParentId()));
+        response.setParentEmail(userReadAccess.parentEmailForCaller(user.getParentId()));
+        response.setParentMobilePhoneNumber(userReadAccess.parentPhoneForCaller(user.getParentId()));
         response.setTeamId(user.getTeamId());
         response.setTeamName(userService.getTeamName(user.getTeamId()));
         response.setActive(user.isActive());
-        response.setMemberSince(userService.memberSinceForCaller(user));
-        response.setMemberUntil(userService.memberUntilForCaller(user));
+        response.setMemberSince(userReadAccess.memberSinceForCaller(user));
+        response.setMemberUntil(userReadAccess.memberUntilForCaller(user));
     }
 }
