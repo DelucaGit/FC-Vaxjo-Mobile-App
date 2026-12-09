@@ -16,12 +16,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.Role;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 
 @ExtendWith(MockitoExtension.class)
 class TeamServiceTest {
@@ -36,7 +38,10 @@ class TeamServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private UserService userService;
+    private UserReadAccess userReadAccess;
+
+    @Mock
+    private RoleLookup roleLookup;
 
     @InjectMocks
     private TeamService teamService;
@@ -53,7 +58,7 @@ class TeamServiceTest {
 
         when(teamRepository.findById(1L)).thenReturn(Optional.of(team));
         when(userRepository.findById(5L)).thenReturn(Optional.of(parent));
-        when(userService.getRoleName(4L)).thenReturn("PARENT");
+        when(roleLookup.roleOf(parent)).thenReturn(ClubRole.PARENT);
 
         assertThrows(BadRequestException.class, () -> teamService.addCoach(1L, 5L));
     }
@@ -70,7 +75,7 @@ class TeamServiceTest {
 
         when(teamRepository.findById(1L)).thenReturn(Optional.of(team));
         when(userRepository.findById(5L)).thenReturn(Optional.of(coach));
-        when(userService.getRoleName(2L)).thenReturn("COACH");
+        when(roleLookup.roleOf(coach)).thenReturn(ClubRole.COACH);
         when(teamCoachRepository.existsByTeamIdAndUserId(1L, 5L)).thenReturn(false);
         when(teamCoachRepository.save(any(TeamCoach.class))).thenAnswer(invocation -> {
             TeamCoach saved = invocation.getArgument(0);
@@ -108,8 +113,8 @@ class TeamServiceTest {
 
         when(teamRepository.findById(1L)).thenReturn(Optional.of(team));
         when(userRepository.findByTeamIdAndActiveTrue(1L)).thenReturn(List.of(player, wrongRole));
-        when(userService.getRoleName(3L)).thenReturn("PLAYER");
-        when(userService.getRoleName(4L)).thenReturn("PARENT");
+        when(roleLookup.roleOf(player)).thenReturn(ClubRole.PLAYER);
+        when(roleLookup.roleOf(wrongRole)).thenReturn(ClubRole.PARENT);
 
         List<AppUser> players = teamService.listPlayers(1L);
 

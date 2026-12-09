@@ -55,7 +55,7 @@ class CallerAccessTest {
         teamCoaches = mock(TeamCoachRepository.class);
         users = mock(UserRepository.class);
         roles = mock(RoleRepository.class);
-        access = new CallerAccess(teamCoaches, users, roles);
+        access = new CallerAccess(teamCoaches, users, new RoleLookup(roles));
         when(roles.findById(PLAYER_ROLE_ID)).thenReturn(Optional.of(role(PLAYER_ROLE_ID, "PLAYER")));
         when(roles.findById(COACH_ROLE_ID)).thenReturn(Optional.of(role(COACH_ROLE_ID, "COACH")));
     }

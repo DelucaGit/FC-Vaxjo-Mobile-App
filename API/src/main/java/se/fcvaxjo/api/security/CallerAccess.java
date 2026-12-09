@@ -13,8 +13,6 @@ import org.springframework.stereotype.Component;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.ClubRole;
-import se.fcvaxjo.api.model.Role;
-import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
@@ -40,19 +38,17 @@ public class CallerAccess {
     static final String CHILD_ID_REQUIRED = "Välj vilket barn det gäller.";
     public static final String CHILD_NOT_LINKED = "Du kan bara se information om dina egna barn.";
 
-    private static final String PLAYER = "PLAYER";
-
     private final TeamCoachRepository teamCoachRepository;
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final RoleLookup roleLookup;
 
     public CallerAccess(
             TeamCoachRepository teamCoachRepository,
             UserRepository userRepository,
-            RoleRepository roleRepository) {
+            RoleLookup roleLookup) {
         this.teamCoachRepository = teamCoachRepository;
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+        this.roleLookup = roleLookup;
     }
 
     /**
@@ -150,12 +146,11 @@ public class CallerAccess {
     }
 
     private boolean isActivePlayer(AppUser user) {
-        if (!user.isActive() || user.getRoleId() == null) {
+        if (!user.isActive()) {
             return false;
         }
-        return roleRepository.findById(user.getRoleId())
-                .map(Role::getName)
-                .filter(PLAYER::equals)
+        return roleLookup.findRole(user.getRoleId())
+                .filter(ClubRole.PLAYER::equals)
                 .isPresent();
     }
 

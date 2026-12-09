@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.model;
 
-import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Who may hand out which club role (issue #252, ADR 0006).

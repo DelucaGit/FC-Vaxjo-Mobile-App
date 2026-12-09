@@ -6,8 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import se.fcvaxjo.api.model.AppUser;
-import se.fcvaxjo.api.model.Role;
-import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
 /**
@@ -22,11 +20,11 @@ import se.fcvaxjo.api.repository.UserRepository;
 public class AccountAccessService {
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final RoleLookup roleLookup;
 
-    public AccountAccessService(UserRepository userRepository, RoleRepository roleRepository) {
+    public AccountAccessService(UserRepository userRepository, RoleLookup roleLookup) {
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+        this.roleLookup = roleLookup;
     }
 
     /**
@@ -50,7 +48,7 @@ public class AccountAccessService {
             return false;
         }
 
-        String currentRoleName = findRoleName(user.getRoleId());
+        String currentRoleName = roleLookup.findRoleName(user.getRoleId()).orElse(null);
         return roleNameInToken.equals(currentRoleName);
     }
 
@@ -83,17 +81,5 @@ public class AccountAccessService {
             return true;
         }
         return passwordChangedAt.getEpochSecond() > issuedAt.getEpochSecond();
-    }
-
-    private String findRoleName(Long roleId) {
-        if (roleId == null) {
-            return null;
-        }
-
-        Role role = roleRepository.findById(roleId).orElse(null);
-        if (role == null) {
-            return null;
-        }
-        return role.getName();
     }
 }

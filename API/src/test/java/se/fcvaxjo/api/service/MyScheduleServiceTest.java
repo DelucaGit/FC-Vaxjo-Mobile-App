@@ -35,6 +35,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.service.MyScheduleService.ScheduleRow;
 import se.fcvaxjo.api.activity.AttendanceRoster;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class MyScheduleServiceTest {
@@ -68,7 +69,7 @@ class MyScheduleServiceTest {
     @BeforeEach
     void setUp() {
         // Real caller access on the same mocked tables, so the person rule (#244) runs for real.
-        CallerAccess callerAccess = new CallerAccess(teamCoachRepository, userRepository, roleRepository);
+        CallerAccess callerAccess = new CallerAccess(teamCoachRepository, userRepository, new RoleLookup(roleRepository));
         myScheduleService = new MyScheduleService(
                 userRepository, trainingRepository, attendanceRepository, matchRepository, null, null,
                 teamCoachRepository, teamService, attendance, null, callerAccess);

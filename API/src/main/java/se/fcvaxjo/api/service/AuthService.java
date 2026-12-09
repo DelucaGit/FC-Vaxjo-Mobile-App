@@ -15,6 +15,7 @@ import se.fcvaxjo.api.security.JwtService;
 import se.fcvaxjo.api.security.CallerAccess;
 import se.fcvaxjo.api.security.LoginAttemptLimiter;
 import se.fcvaxjo.api.security.PasswordChange;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @Service
 public class AuthService {
@@ -34,7 +35,7 @@ public class AuthService {
     static final String TIMING_BCRYPT_HASH = new BCryptPasswordEncoder().encode("timing-placeholder");
 
     private final UserRepository userRepository;
-    private final UserService userService;
+    private final RoleLookup roleLookup;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginAttemptLimiter loginLimiter;
@@ -42,13 +43,13 @@ public class AuthService {
 
     public AuthService(
             UserRepository userRepository,
-            UserService userService,
+            RoleLookup roleLookup,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             LoginAttemptLimiter loginLimiter,
             CallerAccess callerAccess) {
         this.userRepository = userRepository;
-        this.userService = userService;
+        this.roleLookup = roleLookup;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginLimiter = loginLimiter;
@@ -73,7 +74,7 @@ public class AuthService {
         }
         loginLimiter.recordSuccess(email, clientIp);
 
-        String roleName = userService.getRoleName(user.getRoleId());
+        String roleName = roleLookup.roleNameOf(user);
         String token = jwtService.createToken(user.getId(), user.getEmail(), roleName);
         return new LoginResponse(
                 token,
@@ -105,7 +106,7 @@ public class AuthService {
         user.setMustChangePassword(false);
         userRepository.save(user);
 
-        String roleName = userService.getRoleName(user.getRoleId());
+        String roleName = roleLookup.roleNameOf(user);
         String token = jwtService.createToken(user.getId(), user.getEmail(), roleName);
         return new LoginResponse(
                 token,
@@ -133,7 +134,7 @@ public class AuthService {
             throw new UnauthorizedException("Login required");
         }
 
-        String roleName = userService.getRoleName(user.getRoleId());
+        String roleName = roleLookup.roleNameOf(user);
         String token = jwtService.createToken(user.getId(), user.getEmail(), roleName);
         return new LoginResponse(
                 token,

@@ -11,7 +11,6 @@ import se.fcvaxjo.api.support.Actor;
 import se.fcvaxjo.api.support.ClubApiTest;
 import se.fcvaxjo.api.support.ClubFixture;
 import se.fcvaxjo.api.support.SampleRequests;
-import se.fcvaxjo.api.service.TrainingService;
 
 /**
  * Trainings enforce the team scope in TrainingService.

@@ -32,7 +32,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import se.fcvaxjo.api.DTO.NewParentRequest;
 import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.Team;
@@ -41,6 +40,7 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -76,8 +76,9 @@ class UserServiceTest {
         // Built by hand so the service gets a fixed clock (#85).
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         userService = new UserService(
-                userRepository, roleRepository, teamRepository, teamCoachRepository, passwordEncoder, clock,
-                new CallerAccess(teamCoachRepository, userRepository, roleRepository));
+                userRepository, roleRepository, teamRepository, passwordEncoder, clock,
+                new CallerAccess(teamCoachRepository, userRepository, new RoleLookup(roleRepository)),
+                new RoleLookup(roleRepository));
         login(1L, "ADMIN");
     }
 
@@ -92,36 +93,6 @@ class UserServiceTest {
                 null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + roleName)));
         SecurityContextHolder.getContext().setAuthentication(auth);
-    }
-
-    @Test
-    void searchByPlayerNumber_returnsUser() {
-        AppUser erik = new AppUser();
-        erik.setId(1L);
-        erik.setName("Erik");
-        erik.setPlayerNumber(7);
-        erik.setActive(true);
-
-        when(userRepository.findByPlayerNumber(7)).thenReturn(Optional.of(erik));
-
-        AppUser result = userService.searchByPlayerNumber(7);
-
-        assertEquals("Erik", result.getName());
-        assertEquals(7, result.getPlayerNumber());
-    }
-
-    @Test
-    void searchByPlayerNumber_throwsWhenMissing() {
-        when(userRepository.findByPlayerNumber(99)).thenReturn(Optional.empty());
-
-        assertThrows(NotFoundException.class,
-                () -> userService.searchByPlayerNumber(99));
-    }
-
-    @Test
-    void searchByPlayerNumber_throwsWhenNull() {
-        assertThrows(BadRequestException.class,
-                () -> userService.searchByPlayerNumber(null));
     }
 
     @Test
@@ -531,84 +502,6 @@ class UserServiceTest {
         player.setActive(true);
         player.setTeamId(teamId);
         return player;
-    }
-
-    @Test
-    void readUser_adminMayReadAnyone() {
-        userService.assertCallerMayReadUser(99L);
-    }
-
-    @Test
-    void readUser_coachMayReadPlayerOnOwnTeam() {
-        login(2L, "COACH");
-        when(userRepository.findById(30L)).thenReturn(Optional.of(activePlayerOnTeam(30L, 10L)));
-        when(teamCoachRepository.existsByTeamIdAndUserId(10L, 2L)).thenReturn(true);
-
-        userService.assertCallerMayReadUser(30L);
-    }
-
-    @Test
-    void readUser_coachMayNotReadPlayerOnAnotherTeam() {
-        login(2L, "COACH");
-        when(userRepository.findById(31L)).thenReturn(Optional.of(activePlayerOnTeam(31L, 11L)));
-        when(teamCoachRepository.existsByTeamIdAndUserId(11L, 2L)).thenReturn(false);
-
-        AccessDeniedException ex = assertThrows(AccessDeniedException.class,
-                () -> userService.assertCallerMayReadUser(31L));
-
-        assertEquals("You can only read users on a team you train", ex.getMessage());
-    }
-
-    @Test
-    void searchByPlayerNumber_coachGetsTheSameNotFoundWhenTheShirtIsNotOnTheirTeam() {
-        login(2L, "COACH");
-
-        NotFoundException ex = assertThrows(NotFoundException.class,
-                () -> userService.searchByPlayerNumber(22));
-
-        assertEquals("User not found", ex.getMessage());
-    }
-
-    @Test
-    void readUser_chairmanMayReadAnyone() {
-        login(4L, "CHAIRMAN");
-
-        userService.assertCallerMayReadUser(99L);
-    }
-
-    @Test
-    void readUser_playerMayReadSelf() {
-        login(20L, "PLAYER");
-
-        userService.assertCallerMayReadUser(20L);
-    }
-
-    @Test
-    void readUser_playerMayNotReadSomeoneElse() {
-        login(20L, "PLAYER");
-
-        AccessDeniedException ex = assertThrows(AccessDeniedException.class,
-                () -> userService.assertCallerMayReadUser(21L));
-
-        assertEquals("You can only read your own user record", ex.getMessage());
-    }
-
-    @Test
-    void readUser_parentMayReadSelfButNotTheirChild() {
-        login(50L, "PARENT");
-
-        userService.assertCallerMayReadUser(50L);
-
-        assertThrows(AccessDeniedException.class,
-                () -> userService.assertCallerMayReadUser(20L));
-    }
-
-    @Test
-    void readUser_withoutLoginIsDenied() {
-        SecurityContextHolder.clearContext();
-
-        assertThrows(AccessDeniedException.class,
-                () -> userService.assertCallerMayReadUser(20L));
     }
 
     @Test

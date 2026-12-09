@@ -24,7 +24,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import se.fcvaxjo.api.exception.BadRequestException;
-import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.AttendanceStatus;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.Training;
@@ -41,6 +40,7 @@ import se.fcvaxjo.api.activity.AttendanceRoster;
 import se.fcvaxjo.api.activity.AttendanceRow;
 import se.fcvaxjo.api.activity.TrainingActivity;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class TrainingServiceTest {
@@ -84,7 +84,7 @@ class TrainingServiceTest {
                 trainingRepository,
                 attendanceRepository,
                 teamService,
-                new CallerAccess(teamCoachRepository, userRepository, roleRepository),
+                new CallerAccess(teamCoachRepository, userRepository, new RoleLookup(roleRepository)),
                 userRepository,
                 attendance,
                 null,

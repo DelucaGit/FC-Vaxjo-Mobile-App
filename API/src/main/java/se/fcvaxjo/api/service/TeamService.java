@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
@@ -16,6 +17,8 @@ import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.Caller;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 
 @Service
 public class TeamService {
@@ -23,20 +26,23 @@ public class TeamService {
     private final TeamRepository teamRepository;
     private final TeamCoachRepository teamCoachRepository;
     private final UserRepository userRepository;
-    private final UserService userService;
+    private final UserReadAccess userReadAccess;
     private final CallerAccess callerAccess;
+    private final RoleLookup roleLookup;
 
     public TeamService(
             TeamRepository teamRepository,
             TeamCoachRepository teamCoachRepository,
             UserRepository userRepository,
-            UserService userService,
-            CallerAccess callerAccess) {
+            UserReadAccess userReadAccess,
+            CallerAccess callerAccess,
+            RoleLookup roleLookup) {
         this.teamRepository = teamRepository;
         this.teamCoachRepository = teamCoachRepository;
         this.userRepository = userRepository;
-        this.userService = userService;
+        this.userReadAccess = userReadAccess;
         this.callerAccess = callerAccess;
+        this.roleLookup = roleLookup;
     }
 
     public Team createTeam(String name) {
@@ -81,8 +87,7 @@ public class TeamService {
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new BadRequestException("User not found"));
 
-        String roleName = userService.getRoleName(user.getRoleId());
-        if (!"COACH".equals(roleName)) {
+        if (roleLookup.roleOf(user) != ClubRole.COACH) {
             throw new BadRequestException("Only a COACH can be added to a team");
         }
 
@@ -99,7 +104,7 @@ public class TeamService {
     public List<AppUser> listCoaches(Long teamId) {
         // Before "team not found", same idea as trainings. A coach of another team
         // gets 403, not a 404 that confirms the id.
-        userService.assertCallerMayReadTeam(teamId);
+        userReadAccess.assertCallerMayReadTeam(teamId);
         getTeamById(teamId);
         List<TeamCoach> links = teamCoachRepository.findByTeamId(teamId);
         List<AppUser> coaches = new ArrayList<>();
@@ -141,12 +146,12 @@ public class TeamService {
     public List<AppUser> listPlayers(Long teamId) {
         // A coach who swaps the team id in the URL must not see the other parent's phone.
         // The check stays in the service, on the same team_coaches row as a write.
-        userService.assertCallerMayReadTeam(teamId);
+        userReadAccess.assertCallerMayReadTeam(teamId);
         getTeamById(teamId);
         List<AppUser> onTeam = userRepository.findByTeamIdAndActiveTrue(teamId);
         List<AppUser> players = new ArrayList<>();
         for (AppUser user : onTeam) {
-            if ("PLAYER".equals(userService.getRoleName(user.getRoleId()))) {
+            if (roleLookup.roleOf(user) == ClubRole.PLAYER) {
                 players.add(user);
             }
         }

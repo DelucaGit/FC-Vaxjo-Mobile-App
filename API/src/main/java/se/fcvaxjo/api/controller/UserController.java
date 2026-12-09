@@ -1,6 +1,5 @@
 package se.fcvaxjo.api.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -23,18 +22,35 @@ import se.fcvaxjo.api.DTO.FetchUserResponse;
 import se.fcvaxjo.api.DTO.PasswordResetResponse;
 import se.fcvaxjo.api.DTO.SearchUsersRequest;
 import se.fcvaxjo.api.DTO.UpdatePlayerRequest;
+import se.fcvaxjo.api.DTO.UserResponseMapper;
 import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.security.RoleLookup;
+import se.fcvaxjo.api.security.UserReadAccess;
 import se.fcvaxjo.api.service.CreatedUserResult;
+import se.fcvaxjo.api.service.UserSearchService;
 import se.fcvaxjo.api.service.UserService;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
     private final UserService userService;
+    private final UserSearchService userSearchService;
+    private final UserReadAccess userReadAccess;
+    private final UserResponseMapper userResponseMapper;
+    private final RoleLookup roleLookup;
 
-    public UserController(UserService userService) {
+    public UserController(
+            UserService userService,
+            UserSearchService userSearchService,
+            UserReadAccess userReadAccess,
+            UserResponseMapper userResponseMapper,
+            RoleLookup roleLookup) {
         this.userService = userService;
+        this.userSearchService = userSearchService;
+        this.userReadAccess = userReadAccess;
+        this.userResponseMapper = userResponseMapper;
+        this.roleLookup = roleLookup;
     }
 
     /**
@@ -46,14 +62,7 @@ public class UserController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN')")
     public List<FetchUserResponse> getAllUsers() {
-        List<AppUser> databaseUsers = userService.getAllUsers();
-        List<FetchUserResponse> responseUsers = new ArrayList<>();
-
-        for (AppUser databaseUser : databaseUsers) {
-            responseUsers.add(toFetchResponse(databaseUser));
-        }
-
-        return responseUsers;
+        return userResponseMapper.toResponses(userSearchService.getAllUsers());
     }
 
     /**
@@ -87,24 +96,16 @@ public class UserController {
             throw new BadRequestException("Send exactly one of name, playerNumber or phone");
         }
         if (hasName) {
-            return ResponseEntity.ok(toList(userService.searchByName(request.getName())));
+            return ResponseEntity.ok(userResponseMapper.toResponses(userSearchService.searchByName(request.getName())));
         }
         if (hasShirt) {
-            return ResponseEntity.ok(toFetchResponse(userService.searchByPlayerNumber(request.getPlayerNumber())));
+            return ResponseEntity.ok(userResponseMapper.toResponse(userSearchService.searchByPlayerNumber(request.getPlayerNumber())));
         }
-        return ResponseEntity.ok(toFetchResponse(userService.searchByMobilePhoneNumber(request.getPhone())));
+        return ResponseEntity.ok(userResponseMapper.toResponse(userSearchService.searchByMobilePhoneNumber(request.getPhone())));
     }
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private List<FetchUserResponse> toList(List<AppUser> databaseUsers) {
-        List<FetchUserResponse> responseUsers = new ArrayList<>();
-        for (AppUser databaseUser : databaseUsers) {
-            responseUsers.add(toFetchResponse(databaseUser));
-        }
-        return responseUsers;
     }
 
     /**
@@ -118,7 +119,7 @@ public class UserController {
      */
     @GetMapping("/{id}")
     public FetchUserResponse getUserById(@PathVariable Long id) {
-        return toFetchResponse(userService.readActiveUser(id));
+        return userResponseMapper.toResponse(userReadAccess.readActiveUser(id));
     }
 
     /**
@@ -138,7 +139,7 @@ public class UserController {
                 request.getNewParent(),
                 request.getTeamId());
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(toCreateResponse(created));
+        return ResponseEntity.status(HttpStatus.CREATED).body(userResponseMapper.toCreateResponse(created));
     }
 
     // CHAIRMAN may turn a player into a coach. The service still blocks ADMIN and CHAIRMAN as the new role.
@@ -152,7 +153,7 @@ public class UserController {
                 id,
                 request.getRoleName());
 
-        String roleName = userService.getRoleName(updatedUser.getRoleId());
+        String roleName = roleLookup.roleNameOf(updatedUser);
 
         return new ChangeRoleResponse(
                 updatedUser.getId(),
@@ -188,7 +189,7 @@ public class UserController {
                 request.getParentName(),
                 request.getParentEmail(),
                 request.getParentMobilePhoneNumber());
-        return toFetchResponse(updated);
+        return userResponseMapper.toResponse(updated);
     }
 
     /** Soft-delete: sets active=false. Player disappears from team lists. */
@@ -197,46 +198,5 @@ public class UserController {
     public ResponseEntity<Void> softDeletePlayer(@PathVariable Long id) {
         userService.softDeletePlayer(id);
         return ResponseEntity.noContent().build();
-    }
-
-    private FetchUserResponse toFetchResponse(AppUser user) {
-        return new FetchUserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                userService.getRoleName(user.getRoleId()),
-                user.getPlayerNumber(),
-                user.getMobilePhoneNumber(),
-                user.getParentId(),
-                userService.parentNameForCaller(user.getParentId()),
-                userService.parentEmailForCaller(user.getParentId()),
-                userService.parentPhoneForCaller(user.getParentId()),
-                user.getTeamId(),
-                userService.getTeamName(user.getTeamId()),
-                user.isActive(),
-                userService.memberSinceForCaller(user),
-                userService.memberUntilForCaller(user));
-    }
-
-    private CreateUserResponse toCreateResponse(CreatedUserResult created) {
-        AppUser user = created.getUser();
-        return new CreateUserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                userService.getRoleName(user.getRoleId()),
-                user.getPlayerNumber(),
-                user.getMobilePhoneNumber(),
-                user.getParentId(),
-                userService.parentNameForCaller(user.getParentId()),
-                userService.parentEmailForCaller(user.getParentId()),
-                userService.parentPhoneForCaller(user.getParentId()),
-                user.getTeamId(),
-                userService.getTeamName(user.getTeamId()),
-                user.isActive(),
-                userService.memberSinceForCaller(user),
-                userService.memberUntilForCaller(user),
-                created.getTemporaryPassword(),
-                created.getParentTemporaryPassword());
     }
 }
