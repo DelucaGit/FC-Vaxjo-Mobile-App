@@ -141,20 +141,20 @@ test('opens with every unmarked player as Närvarande and keeps saved marks', as
   expect(player(12).getByText('Närvarande')).toBeTruthy();
   expect(player(13).getByText('Närvarande')).toBeTruthy();
   expect(player(11).getByText('#7')).toBeTruthy();
-  expect(screen.getByText('2 närvarande · 1 frånvarande · 1 ledig')).toBeTruthy();
+  expect(screen.getByText('2 närvarande · 1 frånvarande · 1 ursäktad')).toBeTruthy();
   expect(screen.queryByText(/ej markerade/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Spara' })).toBeEnabled();
   // The old flow is gone.
   expect(screen.queryByRole('button', { name: /Klar|Markera alla/ })).toBeNull();
 });
 
-test('approved leave shows as Ledig and cannot be tapped', async () => {
+test('approved leave shows as Ursäktad and cannot be tapped', async () => {
   await renderScreen();
   await screen.findByText('Fotbollsträning');
 
-  expect(player(14).getByText('Ledig')).toBeTruthy();
+  expect(player(14).getByText('Ursäktad')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Dani Holm' })).toBeNull();
-  expect(screen.queryByText('Ursäktad')).toBeNull();
+  expect(screen.queryByText('Ledig')).toBeNull();
 });
 
 test('tapping a player toggles the mark locally and sends nothing', async () => {
@@ -163,7 +163,7 @@ test('tapping a player toggles the mark locally and sends nothing', async () => 
 
   await tap('Bo Ek');
   expect(player(12).getByText('Frånvarande')).toBeTruthy();
-  expect(screen.getByText('1 närvarande · 2 frånvarande · 1 ledig')).toBeTruthy();
+  expect(screen.getByText('1 närvarande · 2 frånvarande · 1 ursäktad')).toBeTruthy();
 
   await tap('Bo Ek');
   expect(player(12).getByText('Närvarande')).toBeTruthy();
@@ -194,7 +194,7 @@ test('Spara asks first; cancelling sends nothing and locks nothing', async () =>
   expect(screen.getByRole('button', { name: 'Spara' })).toBeEnabled();
 });
 
-test('confirming writes one mark per player (not Ledig), then locks', async () => {
+test('confirming writes one mark per player (not Ursäktad), then locks', async () => {
   await renderScreen();
   await screen.findByText('Fotbollsträning');
 
@@ -216,8 +216,7 @@ test('confirming writes one mark per player (not Ledig), then locks', async () =
   expect(screen.queryByRole('button', { name: 'Spara' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Bo Ek' })).toBeNull();
   expect(player(12).getByText('Frånvarande')).toBeTruthy();
-  // Approved leave stays Ledig after Spara.
-  expect(player(14).getByText('Ledig')).toBeTruthy();
+  expect(player(14).getByText('Ursäktad')).toBeTruthy();
 });
 
 test('a failed write: no lock, a Swedish error, and the marks are kept', async () => {
@@ -265,7 +264,7 @@ test('a locked list is read-only and shows "Närvaro låst"', async () => {
 
   expect(await screen.findByText('Närvaro låst')).toBeTruthy();
   expect(player(11).getByText('Närvarande')).toBeTruthy();
-  expect(player(12).getByText('Ledig')).toBeTruthy();
+  expect(player(12).getByText('Ursäktad')).toBeTruthy();
   expect(screen.queryByText('Cleo Lind')).toBeNull();
   expect(screen.queryByRole('button', { name: /Spara|Alva Berg|Bo Ek/ })).toBeNull();
 });
@@ -301,7 +300,7 @@ describe('match', () => {
 
     expect(await screen.findByText('Match mot Öster')).toBeTruthy();
     expect(player(12).getByText('Närvarande')).toBeTruthy();
-    expect(player(14).getByText('Ledig')).toBeTruthy();
+    expect(player(14).getByText('Ursäktad')).toBeTruthy();
   });
 
   test('confirming writes every mark with the match calls, then locks', async () => {
@@ -388,7 +387,7 @@ test('a 403 shows the Swedish message', async () => {
 
 test('pulling the list down loads the attendance again', async () => {
   await renderScreen();
-  expect(await screen.findByText('2 närvarande · 1 frånvarande · 1 ledig')).toBeTruthy();
+  expect(await screen.findByText('2 närvarande · 1 frånvarande · 1 ursäktad')).toBeTruthy();
 
   // Another coach saved Bo as absent in the meantime.
   t.listTrainingAttendance.mockResolvedValue(
@@ -396,7 +395,7 @@ test('pulling the list down loads the attendance again', async () => {
   );
   await pullToRefresh();
 
-  expect(await screen.findByText('1 närvarande · 2 frånvarande · 1 ledig')).toBeTruthy();
+  expect(await screen.findByText('1 närvarande · 2 frånvarande · 1 ursäktad')).toBeTruthy();
   expect(t.listTrainingAttendance).toHaveBeenCalledTimes(2);
 });
 

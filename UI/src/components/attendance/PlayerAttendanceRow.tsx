@@ -26,7 +26,6 @@ export function PlayerAttendanceRow({ row, locked, onToggle }: Props) {
     </>
   );
 
-  // Ledig comes from an approved leave, so the coach cannot tap it away here.
   if (locked || row.status === 'EXCUSED') {
     return (
       <View testID={`player-${row.playerUserId}`} style={styles.row}>
