@@ -182,7 +182,7 @@ class AttendanceRosterTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "training", "match" })
-    void approvedLeave_keepsThePlayerLedig(String kind) {
+    void approvedLeave_keepsThePlayerExcused(String kind) {
         Kind k = kind(kind);
         k.approvedLeave.add(PLAYER_A);
 

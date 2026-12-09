@@ -19,7 +19,6 @@ import se.fcvaxjo.api.support.SampleRequests;
  * PLAYER and PARENT are refused on the lists, the search, and someone else's row.
  * A coach is limited to teams they are linked to in team_coaches (S1-10).
  * A player's own row hides the parent's name, email and phone (F6, decision c).
- * Those tests run in the normal suite. No test is tagged {@code known-gap}.
  * A missing phone number is not repeated in the 404 text (gap 6, story S1-12).
  */
 class KnownPiiLeakTest extends ClubApiTest {

@@ -42,7 +42,6 @@ jobs:
 
       - name: Run the normal build
         # verify = compile, test, and package.
-        # API/pom.xml sets excludedGroups to known-gap, so those tests are not part of this run.
         # The test profile is not an env var. Most Spring tests have @ActiveProfiles("test"),
         # which loads API/src/test/resources/application-test.properties (in-memory H2).
         # The no-profile check and the dev-seed check bring their own H2 settings.
@@ -54,38 +53,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: API/target/surefire-reports
-
-  known-gap:
-    name: Known-gap tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-          cache-dependency-path: API/pom.xml
-
-      - name: Run only the known-gap tests
-        # These tests are a measuring stick. They fail until the story that fixes them is done.
-        # continue-on-error is on this step, not the whole job: the log still shows the failures,
-        # the check stays green, and the upload below still runs. A red check would look like
-        # the pull request is broken, and we do not want that to block the merge.
-        # -DexcludedGroups= clears the pom default. Without it, Surefire would skip the same
-        # tests this job asks to run. -Dgroups=known-gap keeps every other test out.
-        working-directory: API
-        run: bash mvnw -B verify -DexcludedGroups= -Dgroups=known-gap
-        continue-on-error: true
-
-      - name: Upload known-gap reports
-        # always: we want the report when the tests fail, and also when they start passing.
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: surefire-reports-known-gap
           path: API/target/surefire-reports

@@ -87,9 +87,9 @@ _Avoid_: Anmäld, kommer, bekräftad, "du är med"
 **Närvarande / Frånvarande** (Present / Absent):
 Det tränaren noterar för en spelare på en aktivitet: var med eller var inte med.
 
-**Ledig** (Excused):
+**Ursäktad** (Excused):
 En spelare som har en godkänd ledighetsbegäran för aktiviteten.
-_Avoid_: Ursäktad, anmäld frånvaro
+_Avoid_: Ledig, anmäld frånvaro
 
 **Låst närvaro** (Locked attendance):
 En närvarolista som är klar och inte längre kan ändras.

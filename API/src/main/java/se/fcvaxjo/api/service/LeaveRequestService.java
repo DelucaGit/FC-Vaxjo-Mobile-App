@@ -44,7 +44,7 @@ import se.fcvaxjo.api.security.CallerAccess;
  *
  * Trainings and matches are handled the same way, through the Activity seam (issue #247).
  * The only place that tells them apart is ActivityRef, which maps the stored ids to a kind.
- * Approving writes Ledig through Närvaro (AttendanceRoster).
+ * Approving writes Ursäktad through Närvaro (AttendanceRoster).
  */
 @Service
 public class LeaveRequestService {

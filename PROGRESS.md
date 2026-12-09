@@ -899,6 +899,14 @@ Decision (Marcel in #257): everyone who sees a training, fitness training or mat
 
 Why: a button on every row makes the schedule cluttered. New `/my` endpoints keep the person scope in one place and never expose the player list or attendance to players and parents.
 
+## EXCUSED is shown as Ursäktad (9/12-2026)
+
+Decision (Marcel): EXCUSED is shown as "Ursäktad" everywhere, in the attendance list, the player's schedule and the API error text. GLOSSARY.md now uses Ursäktad and lists Ledig under Avoid. "Ledighetsbegäran" keeps its name.
+
+## known-gap removed (9/12-2026)
+
+Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups` setting in `API/pom.xml` are removed. No test has carried the tag since F6, so the job ran nothing.
+
 ## API error texts in Swedish (9/12-2026)
 
 Decision (Marcel): every error message the API sends to the app is in Swedish. Only texts no user can see stay in English, such as startup and configuration failures and log lines. The app no longer translates English server texts; it shows the server message as it is.

@@ -5,8 +5,7 @@ import type { ActivityKind } from '../../navigation/types';
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
   PRESENT: 'Närvarande',
   ABSENT: 'Frånvarande',
-  // GLOSSARY.md: "Ledig" is a player with approved leave (EXCUSED in the API).
-  EXCUSED: 'Ledig',
+  EXCUSED: 'Ursäktad',
 };
 
 /** "Närvarande" for PRESENT, and so on. */
@@ -19,13 +18,11 @@ export function withDefaultPresent(rows: AttendanceRow[]): AttendanceRow[] {
   return rows.map((row) => (row.status === null ? { ...row, status: 'PRESENT' } : row));
 }
 
-/** Tapping a player switches Närvarande and Frånvarande. Ledig is never changed by a tap. */
 export function toggled(status: AttendanceRow['status']): AttendanceRow['status'] {
   if (status === 'EXCUSED') return status;
   return status === 'ABSENT' ? 'PRESENT' : 'ABSENT';
 }
 
-/** What "Spara" writes: one mark per player, except Ledig (that comes from the leave). */
 export function marksToSave(
   rows: AttendanceRow[],
 ): { playerId: number; status: 'PRESENT' | 'ABSENT' }[] {

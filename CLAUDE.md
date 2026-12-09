@@ -38,13 +38,12 @@ Commands run from `API/`. Tests need no PostgreSQL and no `.env`, because they u
 
 ```bash
 bash mvnw -B verify                                         # normal build + tests (same as CI)
-bash mvnw -B verify -DexcludedGroups= -Dgroups=known-gap    # only the known-gap tests
 bash mvnw test -Dtest=TeamAccessTest                        # one test class
 bash mvnw test -Dtest=TeamAccessTest#methodName             # one test method
 SPRING_PROFILES_ACTIVE=dev bash mvnw spring-boot:run        # run locally (http://localhost:8080/api)
 ```
 
-PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-DexcludedGroups="`).
+PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-Dtest=TeamAccessTest"`).
 
 - **Profiles.** No profile is active by default, which is deliberately safe: SQL logging is off and no demo data is seeded. `dev` turns on SQL logging and `DemoClubSeeder`. `prod` keeps logging off. Set the profile in the shell, not in `API/.env`, because `springboot4-dotenv` loads `.env` after the profile has already been chosen.
 - **Secrets.** `API/.env` (see `.env.example`) holds `DB_PASSWORD` and `JWT_SECRET`. The API will not start if `JWT_SECRET` is missing or under 32 bytes. It also holds `BOOTSTRAP_ADMIN_PASSWORD` and `DEMO_PASSWORD`; if one is empty, that seeder does nothing.
@@ -74,7 +73,6 @@ PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-DexcludedGroups="`).
 - **Tests.**
   - Access tests extend `support/ClubApiTest`: a `@SpringBootTest` with MockMvc and the `test` profile that rolls back after each test. `ClubFixture` seeds two teams, Alfa and Beta. `Actor` sends a given person's token, and `Actor.ANON` sends none.
   - `security/access/` holds one test class per area, and `docs/testing/rollmatris.md` is the matrix they follow.
-  - JUnit tag `known-gap` marks rules the code still breaks. The pom excludes it by default. CI runs it in a separate job that is allowed to fail.
 
 ## App (`UI/`)
 

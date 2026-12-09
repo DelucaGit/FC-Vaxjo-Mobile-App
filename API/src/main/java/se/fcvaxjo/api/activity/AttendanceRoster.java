@@ -20,7 +20,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 
 /**
  * Närvaro for any Aktivitet (issue #245): the live list, marking, "Spara" and lock,
- * auto-freeze, and keeping Ledig for approved leave. The rules are in ADR 0010.
+ * auto-freeze, and keeping Ursäktad for approved leave. The rules are in ADR 0010.
  * It replaces the two copies that were once in the training and match services.
  *
  * Open activity: the active players on the team right now, with their saved status.
@@ -34,7 +34,7 @@ public class AttendanceRoster {
 
     /** Issue #213: an approved leave request keeps the player EXCUSED. */
     static final String APPROVED_LEAVE_KEEPS_EXCUSED =
-            "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.";
+            "Spelaren har godkänd ledighet och står som ursäktad. Det går inte att ändra.";
 
     static final String SOMEONE_UNMARKED =
             "Alla spelare måste markeras innan närvarolistan kan låsas.";

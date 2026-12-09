@@ -56,9 +56,7 @@ Production turns SQL logging off. Set the environment variable `SPRING_PROFILES_
 
 Run the tests from the `API` folder. You do not need local PostgreSQL or `API/.env`.
 
-Most Spring tests turn on the `test` profile with `@ActiveProfiles("test")`. That loads `API/src/test/resources/application-test.properties`: an in-memory H2 database and a test-only JWT secret. Two profile checks do not use that file: one starts with no profile, and one uses `@ActiveProfiles("dev")` on its own H2 database. GitHub Actions runs the same two commands (`.github/workflows/backend-ci.yml`).
-
-The normal build skips tests tagged `known-gap`. That tag marks rules the code still breaks. `API/pom.xml` sets `excludedGroups` to `known-gap`, so `./mvnw test` stays green. After F6 no test carries that tag. The known-gap command is still there for the next rule that needs a measuring stick.
+Most Spring tests turn on the `test` profile with `@ActiveProfiles("test")`. That loads `API/src/test/resources/application-test.properties`: an in-memory H2 database and a test-only JWT secret. Two profile checks do not use that file: one starts with no profile, and one uses `@ActiveProfiles("dev")` on its own H2 database. GitHub Actions runs the same command (`.github/workflows/backend-ci.yml`).
 
 Normal build, Git Bash on Windows and Linux or Mac:
 
@@ -66,20 +64,10 @@ Normal build, Git Bash on Windows and Linux or Mac:
 bash mvnw -B verify
 ```
 
-Known-gap only. `-DexcludedGroups=` (empty) clears the skip in `pom.xml`. Without it, Maven would skip the tests you just asked for. `-Dgroups=known-gap` runs only that tag.
-
-```bash
-bash mvnw -B verify -DexcludedGroups= -Dgroups=known-gap
-```
-
-Same two commands in PowerShell:
+Same command in PowerShell:
 
 ```powershell
 .\mvnw.cmd -B verify
-```
-
-```powershell
-.\mvnw.cmd -B verify "-DexcludedGroups=" "-Dgroups=known-gap"
 ```
 
 ## Secrets: never commit them

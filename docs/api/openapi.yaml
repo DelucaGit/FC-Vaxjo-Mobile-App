@@ -1015,7 +1015,7 @@ paths:
         Status är skiftlägesokänslig (trimmas och görs om till versaler). Spelaren måste vara en aktiv PLAYER
         i träningens lag just nu; raden skapas om den saknas. Fryst träning (även automatiskt fryst, se listan) nekas.
         Godkänd ledighet (issue #213): en annan status än EXCUSED för spelaren ger 400
-        "Spelaren har godkänd ledighet och står som ledig. Det går inte att ändra.".
+        "Spelaren har godkänd ledighet och står som ursäktad. Det går inte att ändra.".
         Närvarofönster (issue #124): går först från 30 minuter före `startsAt` (svensk tid), för alla roller.
         Tidigare ges 400 "Närvaron öppnar 30 minuter före start.". Fönstret stängs av den automatiska frysningen.
         Fel: "Välj en status: PRESENT, ABSENT eller EXCUSED.", "Okänd status. Använd PRESENT, ABSENT eller EXCUSED.",
