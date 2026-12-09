@@ -3,10 +3,12 @@ package se.fcvaxjo.api.security.access;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
 
+import se.fcvaxjo.api.service.TrainingService;
 import se.fcvaxjo.api.support.Actor;
 import se.fcvaxjo.api.support.ClubApiTest;
 import se.fcvaxjo.api.support.ClubFixture;
@@ -19,6 +21,8 @@ import se.fcvaxjo.api.support.SampleRequests;
  * The older matrix expected 403 for CHAIRMAN. That expectation is out of date.
  */
 class TrainingAccessTest extends ClubApiTest {
+
+    private static final long UNKNOWN_ID = 9_000_000L;
 
     @Test
     void admin_canListTrainingsForAnyTeam() throws Exception {
@@ -71,6 +75,32 @@ class TrainingAccessTest extends ClubApiTest {
     @Test
     void coachFromOtherTeam_cannotReadTraining() throws Exception {
         get(Actor.COACH_BETA, oneTraining()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void coach_missingTraining_getsTheSameMessageAsAnotherTeam() throws Exception {
+        get(Actor.COACH_ALFA, "/api/trainings/" + UNKNOWN_ID)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(TrainingService.MANAGE_DENIED));
+    }
+
+    @Test
+    void coach_cannotChangeMissingTraining() throws Exception {
+        put(Actor.COACH_ALFA, "/api/trainings/" + UNKNOWN_ID + "/attendance/lock", null)
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void admin_missingTraining_isNotFound() throws Exception {
+        get(Actor.ADMIN, "/api/trainings/" + UNKNOWN_ID)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Training not found"));
+    }
+
+    @Test
+    void chairman_missingTraining_isNotFound() throws Exception {
+        get(Actor.CHAIRMAN, "/api/trainings/" + UNKNOWN_ID)
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -31,6 +31,7 @@ import se.fcvaxjo.api.activity.AttendanceRoster;
 import se.fcvaxjo.api.activity.AttendanceRow;
 import se.fcvaxjo.api.activity.ClubTime;
 import se.fcvaxjo.api.activity.TrainingActivity;
+import se.fcvaxjo.api.security.Caller;
 import se.fcvaxjo.api.security.CallerAccess;
 
 @Service
@@ -173,10 +174,7 @@ public class TrainingService {
     }
 
     public Training getById(Long id) {
-        Training training = trainingRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Training not found"));
-        assertCanManageTeam(training.getTeamId());
-        return freezeIfDue(training);
+        return freezeIfDue(findAllowed(id));
     }
 
     @Transactional
@@ -253,6 +251,19 @@ public class TrainingService {
     public AppUser getPlayer(Long playerUserId) {
         return userRepository.findById(playerUserId)
                 .orElseThrow(() -> new NotFoundException("Player not found"));
+    }
+
+    private Training findAllowed(Long id) {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
+            return trainingRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Training not found"));
+        }
+        Training training = trainingRepository.findById(id).orElse(null);
+        if (training == null || !callerAccess.canManageTeam(caller, training.getTeamId())) {
+            throw new AccessDeniedException(MANAGE_DENIED);
+        }
+        return training;
     }
 
     private void assertCanManageTeam(Long teamId) {
