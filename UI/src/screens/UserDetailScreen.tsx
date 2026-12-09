@@ -4,7 +4,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Button,
   Confirm,
-  errorMessage,
   InfoRow,
   List,
   MailLink,
@@ -14,9 +13,10 @@ import {
   SelectField,
   SkeletonList,
   TelLink,
-  useScreenData,
 } from '../components/ui';
-import { viewerFromSession } from '../components/users/userHelpers';
+import { errorMessage } from '../lib/errorMessage';
+import { useScreenData } from '../hooks/useScreenData';
+import { viewerFromSession } from '../lib/users/userHelpers';
 import { CreatedAccounts } from '../components/players/CreatedAccounts';
 import { changeUserRole, getUser, resetPassword } from '../api/users';
 import { useAuth } from '../auth/AuthContext';

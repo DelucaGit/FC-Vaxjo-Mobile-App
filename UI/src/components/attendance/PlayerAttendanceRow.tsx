@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AttendanceRow } from '../../api/trainings';
 import { colors, sizes, spacing, type } from '../../theme';
-import { statusLabel } from './attendance';
+import { statusLabel } from '../../lib/attendance/attendance';
 
 type Props = {
   row: AttendanceRow;

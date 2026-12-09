@@ -2,19 +2,12 @@ import { useCallback, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getTeam, removeTeamCoach } from '../api/teams';
 import type { ClubUser } from '../api/users';
-import {
-  Button,
-  Confirm,
-  errorMessage,
-  ErrorText,
-  Screen,
-  SkeletonList,
-  useRefresh,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { Button, Confirm, ErrorText, Screen, SkeletonList, useToast } from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
+import { useRefresh } from '../hooks/useRefresh';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { TeamRoster } from '../components/teams/TeamRoster';
-import { useTeamRoster } from '../components/teams/useTeamRoster';
+import { useTeamRoster } from '../hooks/useTeamRoster';
 import type { AppStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'TeamDetail'>;

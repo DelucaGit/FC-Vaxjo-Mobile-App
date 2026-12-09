@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { listMyChildren, type MyChild } from '../../api/mySchedule';
 import { spacing } from '../../theme';
-import { Segmented, useScreenDataOnMount } from '../ui';
+import { Segmented } from '../ui';
+import { useScreenDataOnMount } from '../../hooks/useScreenData';
 
 /** "Elsa Lind" -> "Elsa". The picker only has room for first names (spec section 7). */
 export function firstName(name: string): string {

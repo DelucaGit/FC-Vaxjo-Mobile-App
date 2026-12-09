@@ -7,7 +7,7 @@ import {
   forbiddenError,
   makeNavigation,
   makeUser,
-} from '../components/teams/testData';
+} from '../test/teamTestData';
 import AddCoachScreen from './AddCoachScreen';
 
 jest.mock('../api/teams');

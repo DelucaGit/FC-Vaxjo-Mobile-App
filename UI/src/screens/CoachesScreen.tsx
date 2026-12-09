@@ -14,8 +14,8 @@ import {
   SectionLabel,
   SkeletonList,
   TelLink,
-  useScreenDataOnMount,
 } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { colors, spacing, type } from '../theme';
 
 type Data = { teamName: string | null; coaches: MyCoach[] };

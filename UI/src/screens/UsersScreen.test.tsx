@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listUsers } from '../api/users';
-import { makeNavigation, makeUser } from '../components/users/testUtils';
+import { makeNavigation, makeUser } from '../test/userTestData';
 import { pullToRefresh } from '../test/pullToRefresh';
 import UsersScreen from './UsersScreen';
 

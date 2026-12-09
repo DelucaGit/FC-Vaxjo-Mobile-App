@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Field } from '../ui';
 import { spacing } from '../../theme';
-import type { TrainingFormValues } from './trainingValues';
+import type { TrainingFormValues } from '../../lib/activities/trainingValues';
 
 type Props = {
   values: TrainingFormValues;

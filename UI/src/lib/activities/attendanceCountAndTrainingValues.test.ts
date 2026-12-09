@@ -1,6 +1,6 @@
 import type { Match } from '../../api/matches';
 import type { Training } from '../../api/trainings';
-import { fromMatch, fromTraining } from '../../lib/activities/aktivitet';
+import { fromMatch, fromTraining } from './aktivitet';
 import { isPartlyMarked, needsAttendanceCount } from './attendanceCount';
 import { formValuesFrom, NEW_TRAINING_DEFAULTS, toTrainingPayload } from './trainingValues';
 

@@ -10,8 +10,8 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useScreenData,
 } from '../components/ui';
+import { useScreenData } from '../hooks/useScreenData';
 import type { AppStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Teams'>;

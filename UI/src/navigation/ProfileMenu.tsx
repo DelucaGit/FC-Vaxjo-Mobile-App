@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyRound, LogOut, type LucideIcon } from 'lucide-react-native';
 import { getUser } from '../api/users';
 import { roleLabel } from '../auth/roles';
-import { useScreenDataOnMount } from '../components/ui/useScreenData';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { colors, radii, shadows, sizes, spacing, type } from '../theme';
 
 /**

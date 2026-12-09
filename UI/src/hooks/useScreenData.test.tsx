@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { deferred } from '../../test/deferred';
-import { FALLBACK_ERROR, useScreenData, useScreenDataOnMount } from './useScreenData';
+import { deferred } from '../test/deferred';
+import { FALLBACK_ERROR } from '../lib/errorMessage';
+import { useScreenData, useScreenDataOnMount } from './useScreenData';
 
 /**
  * A stand-in for the navigator: the focus effect runs on `focus()` and its

@@ -5,7 +5,6 @@ import { addTeamCoach, listTeamCoaches } from '../api/teams';
 import { listUsers, type ClubUser } from '../api/users';
 import {
   Empty,
-  errorMessage,
   ErrorText,
   Field,
   List,
@@ -14,9 +13,10 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import type { AppStackParamList } from '../navigation/types';
 import { spacing } from '../theme';
 

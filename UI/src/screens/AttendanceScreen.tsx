@@ -3,14 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Lock } from 'lucide-react-native';
 import type { AttendanceRow } from '../api/trainings';
+import { attendanceApi, type ActivityHeader } from '../lib/activities/attendanceApi';
 import {
-  attendanceApi,
   countStatuses,
   marksToSave,
   toggled,
   withDefaultPresent,
-  type ActivityHeader,
-} from '../components/attendance/attendance';
+} from '../lib/attendance/attendance';
 import { PlayerAttendanceRow } from '../components/attendance/PlayerAttendanceRow';
 import {
   Button,
@@ -20,9 +19,9 @@ import {
   List,
   Screen,
   SkeletonList,
-  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import {
   ATTENDANCE_NOT_OPEN_MESSAGE,
   isAttendanceOpen,

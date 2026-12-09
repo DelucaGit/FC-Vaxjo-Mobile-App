@@ -15,15 +15,8 @@ import {
   parentRequest,
   type ParentChoice,
 } from '../components/players/ParentPicker';
-import {
-  Button,
-  Field,
-  Screen,
-  SectionLabel,
-  SelectField,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { Button, Field, Screen, SectionLabel, SelectField, useToast } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';

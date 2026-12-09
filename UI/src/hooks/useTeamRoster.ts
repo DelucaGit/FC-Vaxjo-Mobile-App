@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { listTeamCoaches, listTeamPlayers } from '../../api/teams';
-import type { ClubUser } from '../../api/users';
-import { useScreenData } from '../ui/useScreenData';
+import { listTeamCoaches, listTeamPlayers } from '../api/teams';
+import type { ClubUser } from '../api/users';
+import { useScreenData } from './useScreenData';
 
 const NONE: ClubUser[] = [];
 

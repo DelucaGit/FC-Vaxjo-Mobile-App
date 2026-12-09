@@ -12,9 +12,9 @@ import {
   SectionLabel,
   SelectField,
   SkeletonList,
-  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
