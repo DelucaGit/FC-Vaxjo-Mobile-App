@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Screen, TextArea, useToast } from '../ui';
-import { ErrorText } from './TrainingForm';
+import { Button, ErrorText, Screen, TextArea, useToast } from '../ui';
 import { spacing } from '../../theme';
 
 type Props = {

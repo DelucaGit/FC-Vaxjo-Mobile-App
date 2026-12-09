@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { Team } from '../api/teams';
 import { createUser, type CreateUserInput } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import { assignableRoles } from '../auth/permissions';
@@ -17,9 +16,17 @@ import {
   ParentPicker,
   parentRequest,
   type ParentChoice,
-  type ParentOption,
 } from '../components/players/ParentPicker';
-import { Button, Field, Screen, SectionLabel, Segmented, SelectField, useToast } from '../components/ui';
+import {
+  Button,
+  Field,
+  Screen,
+  SectionLabel,
+  Segmented,
+  SelectField,
+  useScreenDataOnMount,
+  useToast,
+} from '../components/ui';
 import { parseShirtNumber, playerSaveErrorMessage } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
@@ -41,8 +48,15 @@ export default function NewUserScreen({ navigation }: Props) {
   const roles = assignableRoles(role);
   const roleOptions = roles.map((r) => ({ label: roleLabel(r), value: r }));
 
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [parents, setParents] = useState<ParentOption[]>([]);
+  const load = useCallback(async () => {
+    const teams = await loadVisibleTeams(role);
+    const parents = await loadParentOptions(role, teams);
+    return { teams, parents };
+  }, [role]);
+  const { data: options, error: loadError } = useScreenDataOnMount(load);
+  const teams = options?.teams ?? [];
+  const parents = options?.parents ?? [];
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -50,29 +64,11 @@ export default function NewUserScreen({ navigation }: Props) {
   const [shirt, setShirt] = useState('');
   const [teamId, setTeamId] = useState<number | null>(null);
   const [parent, setParent] = useState<ParentChoice>(EMPTY_PARENT_CHOICE);
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedAccount[] | null>(null);
 
-  // Teams and parents are only needed for a player, but loading them up front
-  // keeps the form simple and switching role instant.
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const visible = await loadVisibleTeams(role);
-        const options = await loadParentOptions(role, visible);
-        if (!active) return;
-        setTeams(visible);
-        setParents(options);
-      } catch (e) {
-        if (active) setError(playerSaveErrorMessage(e));
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [role]);
+  const error = saveError ?? loadError;
 
   const isPlayer = newRole === 'PLAYER';
   const shirtNumber = parseShirtNumber(shirt);
@@ -98,13 +94,13 @@ export default function NewUserScreen({ navigation }: Props) {
     const request = buildRequest();
     if (request == null) return;
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
       const user = await createUser(request);
       setCreated(createdAccounts(user));
       toast.show('Användaren är skapad');
     } catch (e) {
-      setError(playerSaveErrorMessage(e));
+      setSaveError(playerSaveErrorMessage(e));
       setSaving(false);
     }
   }

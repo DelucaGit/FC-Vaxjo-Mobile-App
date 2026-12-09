@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { Team } from '../api/teams';
@@ -12,6 +12,7 @@ import {
   SectionLabel,
   SelectField,
   SkeletonList,
+  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
 import { parseShirtNumber, playerSaveErrorMessage } from '../lib/players/errors';
@@ -21,61 +22,79 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'PlayerProfile'>;
 
-/**
- * Spelarprofil (spec section 7). The only screen that edits or removes a user.
- * The parent's contact details are edited here too and saved on the parent.
- */
+type PlayerValues = {
+  name: string;
+  email: string;
+  phone: string;
+  shirt: string;
+  teamId: number | null;
+  parentName: string;
+  parentPhone: string;
+  parentEmail: string;
+};
+
+function valuesFrom(player: ClubUser): PlayerValues {
+  return {
+    name: player.name,
+    email: player.email,
+    phone: player.mobilePhoneNumber ?? '',
+    shirt: player.playerNumber == null ? '' : String(player.playerNumber),
+    teamId: player.teamId,
+    parentName: player.parentName ?? '',
+    parentPhone: player.parentMobilePhoneNumber ?? '',
+    parentEmail: player.parentEmail ?? '',
+  };
+}
+
 export default function PlayerProfileScreen({ navigation, route }: Props) {
-  const toast = useToast();
   const { userId } = route.params;
   const role = useAuth().session?.roleName;
 
-  const [player, setPlayer] = useState<ClubUser | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [shirt, setShirt] = useState('');
-  const [teamId, setTeamId] = useState<number | null>(null);
-  const [parentName, setParentName] = useState('');
-  const [parentPhone, setParentPhone] = useState('');
-  const [parentEmail, setParentEmail] = useState('');
+  const load = useCallback(async () => {
+    const [player, teams] = await Promise.all([getUser(userId), loadVisibleTeams(role)]);
+    return { player, teams };
+  }, [userId, role]);
+  const { data, error } = useScreenDataOnMount(load);
+
+  if (data) {
+    return <PlayerProfileForm player={data.player} teams={data.teams} navigation={navigation} />;
+  }
+
+  return (
+    <Screen
+      title="Spelare"
+      onBack={() => navigation.goBack()}
+      bottom={<Button title="Spara" block disabled />}
+    >
+      {error ? <Text style={styles.error}>{error}</Text> : <SkeletonList rows={5} />}
+    </Screen>
+  );
+}
+
+type FormProps = {
+  player: ClubUser;
+  teams: Team[];
+  navigation: Props['navigation'];
+};
+
+function PlayerProfileForm({ player, teams, navigation }: FormProps) {
+  const toast = useToast();
+  const userId = player.id;
+
+  const [values, setValues] = useState(() => valuesFrom(player));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([getUser(userId), loadVisibleTeams(role)])
-      .then(([user, visible]) => {
-        if (!active) return;
-        setPlayer(user);
-        setTeams(visible);
-        setName(user.name);
-        setEmail(user.email);
-        setPhone(user.mobilePhoneNumber ?? '');
-        setShirt(user.playerNumber == null ? '' : String(user.playerNumber));
-        setTeamId(user.teamId);
-        setParentName(user.parentName ?? '');
-        setParentPhone(user.parentMobilePhoneNumber ?? '');
-        setParentEmail(user.parentEmail ?? '');
-      })
-      .catch((e) => {
-        if (active) setError(playerSaveErrorMessage(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId, role]);
+  function update(change: Partial<PlayerValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
 
-  const hasParent = player?.parentId != null;
+  const { name, email, phone, shirt, teamId, parentName, parentPhone, parentEmail } = values;
+  const hasParent = player.parentId != null;
   const shirtNumber = parseShirtNumber(shirt);
   const valid =
-    player != null &&
-    name.trim() !== '' &&
-    email.trim() !== '' &&
-    teamId != null &&
-    shirtNumber !== undefined;
+    name.trim() !== '' && email.trim() !== '' && teamId != null && shirtNumber !== undefined;
 
   async function save() {
     if (!valid || teamId == null) return;
@@ -88,8 +107,6 @@ export default function PlayerProfileScreen({ navigation, route }: Props) {
         mobilePhoneNumber: phone.trim() || null,
         playerNumber: shirtNumber ?? null,
         teamId,
-        // Only sent when the player has a parent; the server writes them on the parent row.
-        // A blank parent name or email is left out, so the old value stays.
         ...(hasParent
           ? {
               parentName: parentName.trim() || null,
@@ -126,33 +143,34 @@ export default function PlayerProfileScreen({ navigation, route }: Props) {
       onBack={() => navigation.goBack()}
       bottom={<Button title="Spara" block disabled={!valid || busy} onPress={save} />}
     >
-      {/* Grey rows until the player arrives, so nobody types into an empty form. */}
-      {!player && !error ? <SkeletonList rows={5} /> : null}
-      {player ? (
-        <View style={styles.fields}>
-          <Field label="Namn" value={name} onChangeText={setName} />
-          <Field
-            label="E-post"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-          <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-          <Field
-            label="Tröjnummer (valfritt)"
-            value={shirt}
-            onChangeText={setShirt}
-            keyboardType="number-pad"
-          />
-          <SelectField
-            label="Lag"
-            value={teamId}
-            options={teams.map((t) => ({ label: t.name, value: t.id }))}
-            onChange={setTeamId}
-          />
-        </View>
-      ) : null}
+      <View style={styles.fields}>
+        <Field label="Namn" value={name} onChangeText={(name) => update({ name })} />
+        <Field
+          label="E-post"
+          value={email}
+          onChangeText={(email) => update({ email })}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <Field
+          label="Telefon"
+          value={phone}
+          onChangeText={(phone) => update({ phone })}
+          keyboardType="phone-pad"
+        />
+        <Field
+          label="Tröjnummer (valfritt)"
+          value={shirt}
+          onChangeText={(shirt) => update({ shirt })}
+          keyboardType="number-pad"
+        />
+        <SelectField
+          label="Lag"
+          value={teamId}
+          options={teams.map((t) => ({ label: t.name, value: t.id }))}
+          onChange={(teamId) => update({ teamId })}
+        />
+      </View>
 
       {hasParent ? (
         <>
@@ -162,20 +180,20 @@ export default function PlayerProfileScreen({ navigation, route }: Props) {
               label="Namn"
               accessibilityLabel="Förälderns namn"
               value={parentName}
-              onChangeText={setParentName}
+              onChangeText={(parentName) => update({ parentName })}
             />
             <Field
               label="Telefon"
               accessibilityLabel="Förälderns telefon"
               value={parentPhone}
-              onChangeText={setParentPhone}
+              onChangeText={(parentPhone) => update({ parentPhone })}
               keyboardType="phone-pad"
             />
             <Field
               label="E-post"
               accessibilityLabel="Förälderns e-post"
               value={parentEmail}
-              onChangeText={setParentEmail}
+              onChangeText={(parentEmail) => update({ parentEmail })}
               keyboardType="email-address"
               autoCapitalize="none"
             />
@@ -185,17 +203,15 @@ export default function PlayerProfileScreen({ navigation, route }: Props) {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {player ? (
-        <View style={styles.fields}>
-          <Button
-            title="Ta bort spelare"
-            variant="danger"
-            block
-            disabled={busy}
-            onPress={() => setConfirmDelete(true)}
-          />
-        </View>
-      ) : null}
+      <View style={styles.fields}>
+        <Button
+          title="Ta bort spelare"
+          variant="danger"
+          block
+          disabled={busy}
+          onPress={() => setConfirmDelete(true)}
+        />
+      </View>
 
       <Confirm
         visible={confirmDelete}

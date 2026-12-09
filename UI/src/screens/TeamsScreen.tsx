@@ -1,9 +1,9 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listTeamCoaches, listTeamPlayers, listTeams, type Team } from '../api/teams';
-import { ErrorText } from '../components/teams/ErrorText';
 import {
   Button,
   Empty,
+  ErrorText,
   List,
   Row,
   RowMeta,

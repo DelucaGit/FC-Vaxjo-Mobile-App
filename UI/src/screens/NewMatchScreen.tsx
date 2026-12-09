@@ -1,15 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Users } from 'lucide-react-native';
 import { createMatch, type CreateMatchInput, type HomeAway } from '../api/matches';
 import type { Team } from '../api/teams';
 import { useAuth } from '../auth/AuthContext';
 import { canSetPastActivityTime } from '../auth/permissions';
-import { Field, Screen, SkeletonList, useToast } from '../components/ui';
+import {
+  ErrorText,
+  Field,
+  Screen,
+  SkeletonList,
+  useScreenDataOnMount,
+  useToast,
+} from '../components/ui';
 import { Guide, GuideOption, type GuideStep } from '../components/ui/Guide';
 import { MonthCalendar } from '../components/ui/MonthCalendar';
 import { TimeWheel } from '../components/ui/TimeWheel';
-import { ErrorText } from '../components/activities/TrainingForm';
 import { venueGuideStep } from '../components/activities/VenueStep';
 import { homeAwayLabel } from '../lib/activities/aktivitet';
 import { PAST_START_MESSAGE, isPastStart } from '../lib/activities/startTime';
@@ -57,37 +63,16 @@ function startTeam(teams: readonly Team[], wanted: number | undefined): number |
   return teams.length === 1 ? teams[0].id : null;
 }
 
-/**
- * "Ny match" as a Guide (issue #220): Lag, Motståndare, Hemma/Borta, Dag, Tid, Plats,
- * then a summary. Plats is a saved venue or a typed address. Opened from the menu
- * (no params) or from the start page's plus button (team picked there).
- * After saving the coach lands on the start page. The result is set later.
- */
 export default function NewMatchScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { session } = useAuth();
   const role = session?.roleName;
   const wantedTeam = route.params?.teamId;
-  const [teams, setTeams] = useState<Team[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadTeams = useCallback(() => loadVisibleTeams(role), [role]);
+  const { data: teams, error: loadError } = useScreenDataOnMount(loadTeams);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // Plats step's edit mode. Its "Redigera" sits in the Guide's question row.
   const [editingVenues, setEditingVenues] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    loadVisibleTeams(role)
-      .then((list) => {
-        if (active) setTeams(list);
-      })
-      .catch((e: Error) => {
-        if (active) setLoadError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [role]);
 
   const exit = () => navigation.goBack();
 

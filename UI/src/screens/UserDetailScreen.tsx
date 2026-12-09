@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Button,
   Confirm,
+  errorMessage,
   InfoRow,
   List,
   MailLink,
@@ -14,11 +14,11 @@ import {
   SelectField,
   SkeletonList,
   TelLink,
-  errorMessage,
+  useScreenData,
 } from '../components/ui';
 import { viewerFromSession } from '../components/users/userHelpers';
 import { CreatedAccounts } from '../components/players/CreatedAccounts';
-import { changeUserRole, getUser, resetPassword, type ClubUser } from '../api/users';
+import { changeUserRole, getUser, resetPassword } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import {
   assignableRoles,
@@ -35,45 +35,20 @@ type Props = NativeStackScreenProps<AppStackParamList, 'UserDetail'>;
 const ROLE_CHANGE_WARNING = 'Tröjnummer, lag och förälder tas bort.';
 const RESET_WARNING = 'Det gamla lösenordet slutar fungera direkt.';
 
-/**
- * "Användardetalj" (spec section 7): Ordförande, Admin.
- * Everyone is shown read-only. A player gets a row that opens Spelarprofil,
- * where editing and removing happen. Role changes always ask first.
- */
 export default function UserDetailScreen({ navigation, route }: Props) {
   const { userId } = route.params;
   const viewer = viewerFromSession(useAuth().session);
 
-  const [user, setUser] = useState<ClubUser | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // The role waiting for "Bekräfta" in the dialog. null: no dialog.
+  const load = useCallback(() => getUser(userId), [userId]);
+  const { data: user, error: loadError, reload } = useScreenData(load);
+
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingRole, setPendingRole] = useState<ClubRoleName | null>(null);
   const [saving, setSaving] = useState(false);
-  // "Återställ lösenord": the dialog, then the new password, shown once.
   const [confirmReset, setConfirmReset] = useState(false);
   const [newPassword, setNewPassword] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    let active = true;
-    getUser(userId)
-      .then((next) => {
-        if (active) {
-          setUser(next);
-          setError(null);
-        }
-      })
-      .catch((e) => {
-        if (active) {
-          setError(errorMessage(e));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId]);
-
-  // Reload when coming back from Spelarprofil, where the player may have been edited.
-  useFocusEffect(load);
+  const error = actionError ?? loadError;
 
   async function confirmRole() {
     if (!pendingRole) {
@@ -82,12 +57,12 @@ export default function UserDetailScreen({ navigation, route }: Props) {
     const role = pendingRole;
     setPendingRole(null);
     setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
       await changeUserRole(userId, role);
-      load();
+      void reload();
     } catch (e) {
-      setError(errorMessage(e));
+      setActionError(errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -96,12 +71,12 @@ export default function UserDetailScreen({ navigation, route }: Props) {
   async function confirmPasswordReset() {
     setConfirmReset(false);
     setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
       const result = await resetPassword(userId);
       setNewPassword(result.temporaryPassword);
     } catch (e) {
-      setError(errorMessage(e));
+      setActionError(errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -110,7 +85,6 @@ export default function UserDetailScreen({ navigation, route }: Props) {
   const goBack = () => navigation.goBack();
 
   if (user && newPassword) {
-    // "Klar" forgets the password, so it is never shown again.
     return (
       <CreatedAccounts
         title="Nytt lösenord"
@@ -132,7 +106,6 @@ export default function UserDetailScreen({ navigation, route }: Props) {
   const isPlayer = user.roleName === 'PLAYER';
   const showMakeCoach = canMakeCoach(viewer, user);
   const showChangeRole = canChangeRole(viewer, user);
-  // An inactive account answers 404, so the button is hidden for it.
   const showResetPassword = user.active && canResetPassword(viewer, user);
   const roleOptions = assignableRoles(viewer.role).map((role) => ({
     label: roleLabel(role),
