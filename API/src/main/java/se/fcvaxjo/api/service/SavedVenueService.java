@@ -14,6 +14,7 @@ import se.fcvaxjo.api.exception.BadRequestException;
 import se.fcvaxjo.api.exception.NotFoundException;
 import se.fcvaxjo.api.model.SavedVenue;
 import se.fcvaxjo.api.repository.SavedVenueRepository;
+import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * The club's shared list of saved venues (issue #217). No team scope: every coach sees and

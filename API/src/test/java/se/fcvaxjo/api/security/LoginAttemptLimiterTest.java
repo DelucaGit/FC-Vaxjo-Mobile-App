@@ -1,13 +1,13 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static se.fcvaxjo.api.service.LoginAttemptLimiter.MAX_FAILURES_EMAIL;
-import static se.fcvaxjo.api.service.LoginAttemptLimiter.MAX_FAILURES_EMAIL_AND_IP;
-import static se.fcvaxjo.api.service.LoginAttemptLimiter.MAX_FAILURES_IP;
+import static se.fcvaxjo.api.security.LoginAttemptLimiter.MAX_FAILURES_EMAIL;
+import static se.fcvaxjo.api.security.LoginAttemptLimiter.MAX_FAILURES_EMAIL_AND_IP;
+import static se.fcvaxjo.api.security.LoginAttemptLimiter.MAX_FAILURES_IP;
 
 import java.time.Duration;
 

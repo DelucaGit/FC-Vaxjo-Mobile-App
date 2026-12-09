@@ -25,9 +25,10 @@ import se.fcvaxjo.api.DTO.UpdateAttendanceRequest;
 import se.fcvaxjo.api.DTO.UpdateMatchRequest;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Match;
-import se.fcvaxjo.api.service.ActivityWhen;
-import se.fcvaxjo.api.service.AttendanceRow;
+import se.fcvaxjo.api.activity.ActivityWhen;
+import se.fcvaxjo.api.activity.AttendanceRow;
 import se.fcvaxjo.api.service.MatchService;
+import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Staff matches. ADMIN and CHAIRMAN manage every team

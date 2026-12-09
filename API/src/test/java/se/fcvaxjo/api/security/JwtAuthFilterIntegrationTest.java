@@ -29,7 +29,6 @@ import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.UserRepository;
-import se.fcvaxjo.api.service.PasswordChange;
 import se.fcvaxjo.api.support.SampleRequests;
 
 /**

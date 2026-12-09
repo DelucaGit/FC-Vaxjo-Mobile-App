@@ -12,6 +12,9 @@ import se.fcvaxjo.api.exception.UnauthorizedException;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
+import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.LoginAttemptLimiter;
+import se.fcvaxjo.api.security.PasswordChange;
 
 @Service
 public class AuthService {

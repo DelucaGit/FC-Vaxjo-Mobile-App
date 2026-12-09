@@ -40,6 +40,7 @@ import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.security.CallerAccess;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {

@@ -20,7 +20,7 @@ import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.Training;
-import se.fcvaxjo.api.service.ActivityWhen;
+import se.fcvaxjo.api.activity.ActivityWhen;
 import se.fcvaxjo.api.service.MyScheduleService;
 import se.fcvaxjo.api.service.MyScheduleService.ScheduleRow;
 import se.fcvaxjo.api.service.TeamService;

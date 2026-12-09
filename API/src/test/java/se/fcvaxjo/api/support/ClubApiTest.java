@@ -29,7 +29,7 @@ import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
-import se.fcvaxjo.api.service.LoginAttemptLimiter;
+import se.fcvaxjo.api.security.LoginAttemptLimiter;
 
 /**
  * Shared setup for the role tests.

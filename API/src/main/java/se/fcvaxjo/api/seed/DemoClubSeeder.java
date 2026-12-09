@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.seed;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,6 +33,8 @@ import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.security.PasswordChange;
+import se.fcvaxjo.api.service.UserService;
 
 /**
  * Local demo data for every team: 1 coach + up to 10 players (each with one parent)

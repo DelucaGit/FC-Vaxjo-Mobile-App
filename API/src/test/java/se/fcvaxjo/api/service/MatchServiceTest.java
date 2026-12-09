@@ -33,6 +33,9 @@ import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.ActivityStartRule;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.security.CallerAccess;
 
 @ExtendWith(MockitoExtension.class)
 class MatchServiceTest {

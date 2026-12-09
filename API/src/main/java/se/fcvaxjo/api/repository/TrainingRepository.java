@@ -6,8 +6,8 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import se.fcvaxjo.api.model.Training;
-import se.fcvaxjo.api.service.ActivityWhen;
-import se.fcvaxjo.api.service.ClubTime;
+import se.fcvaxjo.api.activity.ActivityWhen;
+import se.fcvaxjo.api.activity.ClubTime;
 
 public interface TrainingRepository extends JpaRepository<Training, Long> {
 

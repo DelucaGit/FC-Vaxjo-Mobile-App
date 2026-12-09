@@ -21,6 +21,13 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.ActivityWhen;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.activity.ClubTime;
+import se.fcvaxjo.api.activity.MatchActivity;
+import se.fcvaxjo.api.activity.TrainingActivity;
+import se.fcvaxjo.api.security.Caller;
+import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Read-only schedule for PLAYER (own team) and PARENT (linked child).

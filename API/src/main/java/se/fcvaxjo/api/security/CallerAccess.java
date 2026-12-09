@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.security;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +38,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 public class CallerAccess {
 
     static final String CHILD_ID_REQUIRED = "Välj vilket barn det gäller.";
-    static final String CHILD_NOT_LINKED = "Du kan bara se information om dina egna barn.";
+    public static final String CHILD_NOT_LINKED = "Du kan bara se information om dina egna barn.";
 
     private static final String PLAYER = "PLAYER";
 

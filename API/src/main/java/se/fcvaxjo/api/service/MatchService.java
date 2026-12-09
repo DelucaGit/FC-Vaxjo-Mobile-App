@@ -18,6 +18,14 @@ import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.ActivityStartRule;
+import se.fcvaxjo.api.activity.ActivityWhen;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.activity.AttendanceRow;
+import se.fcvaxjo.api.activity.ClubTime;
+import se.fcvaxjo.api.activity.MatchActivity;
+import se.fcvaxjo.api.security.Caller;
+import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Staff matches. ADMIN and CHAIRMAN may write every team.

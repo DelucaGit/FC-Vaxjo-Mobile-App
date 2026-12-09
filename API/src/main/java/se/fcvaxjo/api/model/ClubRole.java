@@ -1,5 +1,8 @@
 package se.fcvaxjo.api.model;
 
+import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.service.UserService;
+
 public enum ClubRole {
 
     ADMIN,

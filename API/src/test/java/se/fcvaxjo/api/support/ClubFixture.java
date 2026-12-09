@@ -20,6 +20,7 @@ import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
+import se.fcvaxjo.api.seed.RoleSeeder;
 
 /**
  * Fake club used by the role tests. Nothing here is a real person.

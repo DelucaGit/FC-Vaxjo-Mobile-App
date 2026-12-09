@@ -26,6 +26,9 @@ import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.security.Caller;
+import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.PasswordChange;
 
 @Service
 public class UserService {

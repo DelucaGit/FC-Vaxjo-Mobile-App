@@ -24,7 +24,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import jakarta.servlet.FilterChain;
-import se.fcvaxjo.api.service.AccountAccessService;
 
 @ExtendWith(MockitoExtension.class)
 class JwtAuthFilterTest {

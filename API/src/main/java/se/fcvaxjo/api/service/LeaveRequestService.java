@@ -27,6 +27,14 @@ import se.fcvaxjo.api.repository.LeaveRequestRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.Activity;
+import se.fcvaxjo.api.activity.ActivityKind;
+import se.fcvaxjo.api.activity.ActivityLookup;
+import se.fcvaxjo.api.activity.ActivityStartRule;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.activity.ClubTime;
+import se.fcvaxjo.api.security.Caller;
+import se.fcvaxjo.api.security.CallerAccess;
 
 /**
  * Leave requests for PLAYER (self) and PARENT (own children), issue #210.

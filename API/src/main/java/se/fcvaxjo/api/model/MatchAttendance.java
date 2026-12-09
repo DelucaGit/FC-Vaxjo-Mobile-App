@@ -11,6 +11,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.Setter;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.service.MatchService;
 
 /**
  * One player's attendance row for one match. Same shape as TrainingAttendance.

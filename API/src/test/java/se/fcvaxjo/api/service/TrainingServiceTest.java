@@ -36,6 +36,11 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
+import se.fcvaxjo.api.activity.ActivityStartRule;
+import se.fcvaxjo.api.activity.AttendanceRoster;
+import se.fcvaxjo.api.activity.AttendanceRow;
+import se.fcvaxjo.api.activity.TrainingActivity;
+import se.fcvaxjo.api.security.CallerAccess;
 
 @ExtendWith(MockitoExtension.class)
 class TrainingServiceTest {

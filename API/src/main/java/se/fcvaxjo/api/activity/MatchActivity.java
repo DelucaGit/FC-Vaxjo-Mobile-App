@@ -1,4 +1,4 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.activity;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

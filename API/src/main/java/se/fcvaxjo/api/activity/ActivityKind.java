@@ -1,4 +1,6 @@
-package se.fcvaxjo.api.service;
+package se.fcvaxjo.api.activity;
+
+import se.fcvaxjo.api.service.MatchService;
 
 /**
  * Which kind of Aktivitet a stored id points to (issue #247). A Ledighetsbegäran stores

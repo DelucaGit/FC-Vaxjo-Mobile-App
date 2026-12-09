@@ -15,7 +15,7 @@ import org.springframework.core.env.Environment;
 
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
-import se.fcvaxjo.api.service.DemoClubSeeder;
+import se.fcvaxjo.api.seed.DemoClubSeeder;
 
 /**
  * F9: a start with no SPRING_PROFILES_ACTIVE must stay on the base file.
