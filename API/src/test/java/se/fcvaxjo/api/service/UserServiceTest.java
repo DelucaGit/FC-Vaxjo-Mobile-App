@@ -41,6 +41,7 @@ import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -77,7 +78,8 @@ class UserServiceTest {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         userService = new UserService(
                 userRepository, roleRepository, teamRepository, teamCoachRepository, passwordEncoder, clock,
-                new CallerAccess(teamCoachRepository, userRepository, roleRepository));
+                new CallerAccess(teamCoachRepository, userRepository, new RoleLookup(roleRepository)),
+                new RoleLookup(roleRepository));
         login(1L, "ADMIN");
     }
 

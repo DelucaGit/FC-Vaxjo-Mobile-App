@@ -36,6 +36,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.activity.ActivityStartRule;
 import se.fcvaxjo.api.activity.AttendanceRoster;
 import se.fcvaxjo.api.security.CallerAccess;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class MatchServiceTest {
@@ -74,7 +75,7 @@ class MatchServiceTest {
         matchService = new MatchService(
                 matchRepository,
                 teamService,
-                new CallerAccess(teamCoachRepository, userRepository, roleRepository),
+                new CallerAccess(teamCoachRepository, userRepository, new RoleLookup(roleRepository)),
                 attendanceRepository,
                 userRepository,
                 attendance,

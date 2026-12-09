@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.model.ClubRole;
 import se.fcvaxjo.api.model.HomeAway;
 import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.Role;
@@ -34,7 +35,7 @@ import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.PasswordChange;
-import se.fcvaxjo.api.service.UserService;
+import se.fcvaxjo.api.security.RoleLookup;
 
 /**
  * Local demo data for every team: 1 coach + up to 10 players (each with one parent)
@@ -65,7 +66,7 @@ public class DemoClubSeeder implements CommandLineRunner {
     private final TrainingAttendanceRepository attendanceRepository;
     private final MatchRepository matchRepository;
     private final PasswordEncoder passwordEncoder;
-    private final UserService userService;
+    private final RoleLookup roleLookup;
     private final String demoPassword;
     private final String adminEmail;
     private final String adminPassword;
@@ -81,7 +82,7 @@ public class DemoClubSeeder implements CommandLineRunner {
             TrainingAttendanceRepository attendanceRepository,
             MatchRepository matchRepository,
             PasswordEncoder passwordEncoder,
-            UserService userService,
+            RoleLookup roleLookup,
             @Value("${app.seed.demo-password:}") String demoPassword,
             @Value("${app.seed.admin-email}") String adminEmail,
             @Value("${app.seed.admin-password:}") String adminPassword,
@@ -95,7 +96,7 @@ public class DemoClubSeeder implements CommandLineRunner {
         this.attendanceRepository = attendanceRepository;
         this.matchRepository = matchRepository;
         this.passwordEncoder = passwordEncoder;
-        this.userService = userService;
+        this.roleLookup = roleLookup;
         this.demoPassword = demoPassword;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
@@ -168,7 +169,7 @@ public class DemoClubSeeder implements CommandLineRunner {
 
         int existingDemoPlayers = 0;
         for (AppUser user : userRepository.findByTeamIdAndActiveTrue(team.getId())) {
-            if ("PLAYER".equals(userService.getRoleName(user.getRoleId()))
+            if (roleLookup.roleOf(user) == ClubRole.PLAYER
                     && user.getEmail() != null
                     && user.getEmail().endsWith("@demo.fcvaxjo.se")
                     && user.getEmail().startsWith("player")) {
@@ -334,7 +335,7 @@ public class DemoClubSeeder implements CommandLineRunner {
     private List<AppUser> listActivePlayers(Long teamId) {
         List<AppUser> players = new ArrayList<>();
         for (AppUser user : userRepository.findByTeamIdAndActiveTrue(teamId)) {
-            if ("PLAYER".equals(userService.getRoleName(user.getRoleId()))) {
+            if (roleLookup.roleOf(user) == ClubRole.PLAYER) {
                 players.add(user);
             }
         }

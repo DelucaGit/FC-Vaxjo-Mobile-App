@@ -7,9 +7,9 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -27,8 +27,12 @@ class AccountAccessServiceTest {
     @Mock
     private RoleRepository roleRepository;
 
-    @InjectMocks
     private AccountAccessService accountAccessService;
+
+    @BeforeEach
+    void setUp() {
+        accountAccessService = new AccountAccessService(userRepository, new RoleLookup(roleRepository));
+    }
 
     /** Whole-second iat. Password checks below move around this instant. */
     private static final Instant ISSUED_AT = Instant.parse("2026-11-05T12:00:00Z");

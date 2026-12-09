@@ -36,6 +36,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
 import se.fcvaxjo.api.security.CallerAccess;
 import se.fcvaxjo.api.security.LoginAttemptLimiter;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -44,7 +45,7 @@ class AuthServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private UserService userService;
+    private RoleLookup roleLookup;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -60,7 +61,7 @@ class AuthServiceTest {
     private CallerAccess callerAccess = new CallerAccess(
             Mockito.mock(TeamCoachRepository.class),
             Mockito.mock(UserRepository.class),
-            Mockito.mock(RoleRepository.class));
+            new RoleLookup(Mockito.mock(RoleRepository.class)));
 
     @InjectMocks
     private AuthService authService;
@@ -82,7 +83,7 @@ class AuthServiceTest {
 
         when(userRepository.findByEmail("admin@fcvaxjo.se")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("test-current-password", "hashed")).thenReturn(true);
-        when(userService.getRoleName(1L)).thenReturn("ADMIN");
+        when(roleLookup.roleNameOf(user)).thenReturn("ADMIN");
         when(jwtService.createToken(5L, "admin@fcvaxjo.se", "ADMIN")).thenReturn("jwt-token");
 
         LoginResponse response = authService.login("admin@fcvaxjo.se", "test-current-password", "198.51.100.1");
@@ -162,7 +163,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("test-current-password", "old-hash")).thenReturn(true);
         when(passwordEncoder.encode("test-new-password")).thenReturn("new-hash");
         when(userRepository.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userService.getRoleName(1L)).thenReturn("ADMIN");
+        when(roleLookup.roleNameOf(user)).thenReturn("ADMIN");
         when(jwtService.createToken(eq(5L), anyString(), eq("ADMIN"))).thenReturn("new-jwt");
 
         LoginResponse response = authService.changePassword("test-current-password", "test-new-password");
@@ -191,7 +192,7 @@ class AuthServiceTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
 
         when(userRepository.findById(5L)).thenReturn(Optional.of(user));
-        when(userService.getRoleName(1L)).thenReturn("ADMIN");
+        when(roleLookup.roleNameOf(user)).thenReturn("ADMIN");
         when(jwtService.createToken(5L, "admin@fcvaxjo.se", "ADMIN")).thenReturn("refreshed-jwt");
 
         LoginResponse response = authService.refresh();

@@ -29,6 +29,7 @@ import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.Caller;
 import se.fcvaxjo.api.security.CallerAccess;
 import se.fcvaxjo.api.security.PasswordChange;
+import se.fcvaxjo.api.security.RoleLookup;
 
 @Service
 public class UserService {
@@ -95,6 +96,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final CallerAccess callerAccess;
+    private final RoleLookup roleLookup;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public UserService(
@@ -104,7 +106,8 @@ public class UserService {
             TeamCoachRepository teamCoachRepository,
             PasswordEncoder passwordEncoder,
             Clock clock,
-            CallerAccess callerAccess) {
+            CallerAccess callerAccess,
+            RoleLookup roleLookup) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.teamRepository = teamRepository;
@@ -112,6 +115,7 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.callerAccess = callerAccess;
+        this.roleLookup = roleLookup;
     }
 
     /**
@@ -129,10 +133,11 @@ public class UserService {
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new BadRequestException("This role does not exist"));
 
+        ClubRole requestedRole = ClubRole.fromName(roleName);
         String parentTemporaryPassword = null;
         Long resolvedParentId = null;
         Long resolvedTeamId = null;
-        if ("PLAYER".equals(roleName)) {
+        if (requestedRole == ClubRole.PLAYER) {
             // A player always belongs to one team. Missing team is a bad request, not a permission error.
             if (teamId == null) {
                 throw new BadRequestException("A PLAYER needs a teamId");
@@ -146,9 +151,7 @@ public class UserService {
             resolvedTeamId = resolveTeamIdForPlayer(teamId);
         }
 
-        // A coach has no shirt number. The column is unique, so a number sent
-        // by mistake must not block a player from using it later.
-        Integer shirtNumber = "COACH".equals(roleName) ? null : playerNumber;
+        Integer shirtNumber = requestedRole == ClubRole.COACH ? null : playerNumber;
 
         SavedUser saved = saveNewUser(
                 name, email, role.getId(), shirtNumber, mobilePhoneNumber, resolvedParentId, resolvedTeamId);
@@ -203,8 +206,7 @@ public class UserService {
         if (hasExisting) {
             AppUser parent = userRepository.findById(parentId)
                     .orElseThrow(() -> new BadRequestException("Parent user not found"));
-            String parentRoleName = getRoleName(parent.getRoleId());
-            if (!"PARENT".equals(parentRoleName)) {
+            if (roleLookup.roleOf(parent) != ClubRole.PARENT) {
                 throw new BadRequestException("parentId must point to a user with role PARENT");
             }
             if (!parent.isActive()) {
@@ -299,7 +301,7 @@ public class UserService {
         // Current team before other checks, so a coach of another team gets 403
         // and not a 400 that describes this player's state.
         assertCanManageTeam(player.getTeamId());
-        if (!"PLAYER".equals(getRoleName(player.getRoleId()))) {
+        if (roleLookup.roleOf(player) != ClubRole.PLAYER) {
             throw new BadRequestException("Only a PLAYER can be updated with this endpoint");
         }
         if (!player.isActive()) {
@@ -328,7 +330,7 @@ public class UserService {
         if (parentId != null) {
             AppUser parent = userRepository.findById(parentId)
                     .orElseThrow(() -> new BadRequestException("Parent user not found"));
-            if (!"PARENT".equals(getRoleName(parent.getRoleId()))) {
+            if (roleLookup.roleOf(parent) != ClubRole.PARENT) {
                 throw new BadRequestException("parentId must point to a user with role PARENT");
             }
             if (!parent.isActive()) {
@@ -368,7 +370,7 @@ public class UserService {
         AppUser player = loadPlayerTheCallerMayManage(id);
         // Same team rule as create and update. A player with no team is not "on my team".
         assertCanManageTeam(player.getTeamId());
-        if (!"PLAYER".equals(getRoleName(player.getRoleId()))) {
+        if (roleLookup.roleOf(player) != ClubRole.PLAYER) {
             throw new BadRequestException("Only a PLAYER can be removed this way");
         }
         if (!player.isActive()) {
@@ -606,12 +608,6 @@ public class UserService {
         return new NotFoundException("User not found");
     }
 
-    public String getRoleName(Long roleId) {
-        return roleRepository.findById(roleId)
-                .orElseThrow(() -> new NotFoundException("This role does not exist"))
-                .getName();
-    }
-
     /**
      * Parent display name. Null when there is no parent, or the parent is inactive.
      * An inactive parent must not leak a name, email or phone (F4).
@@ -718,10 +714,11 @@ public class UserService {
         Role newRole = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new BadRequestException("This role does not exist"));
 
-        String currentRoleName = getRoleName(user.getRoleId());
-        assertCallerMayChangeRole(user.getId(), currentRoleName, newRole.getName());
+        ClubRole currentRole = roleLookup.roleOf(user);
+        ClubRole requestedRole = ClubRole.fromName(newRole.getName());
+        assertCallerMayChangeRole(user.getId(), currentRole, requestedRole);
 
-        if (RolePolicy.clearsPlayerFields(ClubRole.fromName(currentRoleName), ClubRole.fromName(newRole.getName()))) {
+        if (RolePolicy.clearsPlayerFields(currentRole, requestedRole)) {
             clearPlayerOnlyFields(user);
         }
 
@@ -730,11 +727,10 @@ public class UserService {
     }
 
     /** The rule is {@link RolePolicy#changeRole}. This method only picks the error. */
-    private void assertCallerMayChangeRole(Long targetUserId, String currentRoleName, String newRoleName) {
+    private void assertCallerMayChangeRole(Long targetUserId, ClubRole currentRole, ClubRole requestedRole) {
         Caller caller = callerAccess.current();
         boolean ownAccount = targetUserId != null && targetUserId.equals(caller.userId());
-        switch (RolePolicy.changeRole(
-                caller.role(), ownAccount, ClubRole.fromName(currentRoleName), ClubRole.fromName(newRoleName))) {
+        switch (RolePolicy.changeRole(caller.role(), ownAccount, currentRole, requestedRole)) {
             case ALLOWED -> {
                 return;
             }
@@ -776,10 +772,9 @@ public class UserService {
     private void assertCallerMayResetPassword(AppUser target) {
         Caller caller = callerAccess.current();
         boolean ownAccount = target.getId().equals(caller.userId());
-        // The target's role is read only when it matters, as before (own account and ADMIN never need it).
         ClubRole targetRole = ownAccount || caller.role() != ClubRole.CHAIRMAN
                 ? null
-                : ClubRole.fromName(getRoleName(target.getRoleId()));
+                : roleLookup.roleOf(target);
         switch (RolePolicy.resetPassword(caller.role(), ownAccount, targetRole)) {
             case ALLOWED -> {
                 return;

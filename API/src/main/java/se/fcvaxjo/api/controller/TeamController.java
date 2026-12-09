@@ -18,6 +18,7 @@ import se.fcvaxjo.api.DTO.AddCoachRequest;
 import se.fcvaxjo.api.DTO.CreateTeamRequest;
 import se.fcvaxjo.api.DTO.FetchUserResponse;
 import se.fcvaxjo.api.DTO.TeamResponse;
+import se.fcvaxjo.api.DTO.UserResponseMapper;
 import se.fcvaxjo.api.model.AppUser;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.model.TeamCoach;
@@ -30,10 +31,12 @@ public class TeamController {
 
     private final TeamService teamService;
     private final UserService userService;
+    private final UserResponseMapper userResponseMapper;
 
-    public TeamController(TeamService teamService, UserService userService) {
+    public TeamController(TeamService teamService, UserService userService, UserResponseMapper userResponseMapper) {
         this.teamService = teamService;
         this.userService = userService;
+        this.userResponseMapper = userResponseMapper;
     }
 
     @PostMapping
@@ -66,7 +69,7 @@ public class TeamController {
             @RequestBody AddCoachRequest request) {
         TeamCoach link = teamService.addCoach(id, request.getUserId());
         AppUser coach = userService.getUserById(link.getUserId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(toFetchResponse(coach));
+        return ResponseEntity.status(HttpStatus.CREATED).body(userResponseMapper.toResponse(coach));
     }
 
     /**
@@ -77,11 +80,7 @@ public class TeamController {
     @GetMapping("/{id}/coaches")
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN', 'COACH')")
     public List<FetchUserResponse> listCoaches(@PathVariable Long id) {
-        List<FetchUserResponse> responses = new ArrayList<>();
-        for (AppUser coach : teamService.listCoaches(id)) {
-            responses.add(toFetchResponse(coach));
-        }
-        return responses;
+        return userResponseMapper.toResponses(teamService.listCoaches(id));
     }
 
     /**
@@ -93,11 +92,7 @@ public class TeamController {
     @GetMapping("/{id}/players")
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN', 'COACH')")
     public List<FetchUserResponse> listPlayers(@PathVariable Long id) {
-        List<FetchUserResponse> responses = new ArrayList<>();
-        for (AppUser player : teamService.listPlayers(id)) {
-            responses.add(toFetchResponse(player));
-        }
-        return responses;
+        return userResponseMapper.toResponses(teamService.listPlayers(id));
     }
 
     // Same rule as addCoach: only ADMIN and CHAIRMAN, and they may do it on any team.
@@ -108,24 +103,5 @@ public class TeamController {
             @PathVariable Long userId) {
         teamService.removeCoach(id, userId);
         return ResponseEntity.noContent().build();
-    }
-
-    private FetchUserResponse toFetchResponse(AppUser user) {
-        return new FetchUserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                userService.getRoleName(user.getRoleId()),
-                user.getPlayerNumber(),
-                user.getMobilePhoneNumber(),
-                user.getParentId(),
-                userService.parentNameForCaller(user.getParentId()),
-                userService.parentEmailForCaller(user.getParentId()),
-                userService.parentPhoneForCaller(user.getParentId()),
-                user.getTeamId(),
-                teamService.getTeamName(user.getTeamId()),
-                user.isActive(),
-                userService.memberSinceForCaller(user),
-                userService.memberUntilForCaller(user));
     }
 }
