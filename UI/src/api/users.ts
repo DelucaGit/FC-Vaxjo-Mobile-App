@@ -1,6 +1,4 @@
-import { API_BASE_URL } from './config';
-import { apiFetch, readErrorMessage } from './http';
-import { requestJson, withJson } from './request';
+import { requestJson, requestVoid, withJson } from './request';
 import { ClubRoleName } from '../auth/roles';
 
 export type ClubUser = {
@@ -53,48 +51,20 @@ export type UpdatePlayerInput = {
   parentMobilePhoneNumber?: string | null;
 };
 
-export async function createUser(input: CreateUserInput): Promise<ClubUser> {
-  const response = await apiFetch(`${API_BASE_URL}/users`, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
+export function createUser(input: CreateUserInput): Promise<ClubUser> {
+  return requestJson('/users', withJson('POST', input));
 }
 
-export async function updatePlayer(id: number, input: UpdatePlayerInput): Promise<ClubUser> {
-  const response = await apiFetch(`${API_BASE_URL}/users/${id}/player`, {
-    method: 'PUT',
-    body: JSON.stringify(input),
-  });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
+export function updatePlayer(id: number, input: UpdatePlayerInput): Promise<ClubUser> {
+  return requestJson(`/users/${id}/player`, withJson('PUT', input));
 }
 
-export async function deletePlayer(id: number): Promise<void> {
-  const response = await apiFetch(`${API_BASE_URL}/users/${id}`, {
-    method: 'DELETE',
-  });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
+export function deletePlayer(id: number): Promise<void> {
+  return requestVoid(`/users/${id}`, { method: 'DELETE' });
 }
 
-export async function getUser(id: number): Promise<ClubUser> {
-  const response = await apiFetch(`${API_BASE_URL}/users/${id}`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function getUser(id: number): Promise<ClubUser> {
+  return requestJson(`/users/${id}`);
 }
 
 /**
@@ -106,49 +76,20 @@ export type UserSearch =
   | { playerNumber: number }
   | { phone: string };
 
-/**
- * Search is POST with a JSON body, not a query string (F1, ADR 0004).
- * The phone number stays out of the URL, so an access log does not store it.
- * GET /api/users/search is 405.
- */
-function postUserSearch(body: UserSearch): Promise<Response> {
-  return apiFetch(`${API_BASE_URL}/users/search`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+function postUserSearch<T>(body: UserSearch): Promise<T> {
+  return requestJson('/users/search', withJson('POST', body));
 }
 
-/** Name search returns a list. No match is an empty list, not an error. */
-export async function searchByName(name: string): Promise<ClubUser[]> {
-  const response = await postUserSearch({ name });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
+export function searchByName(name: string): Promise<ClubUser[]> {
+  return postUserSearch({ name });
 }
 
-/** Shirt search returns one user. A miss is 404 "User not found". */
-export async function searchByShirtNumber(number: number): Promise<ClubUser> {
-  const response = await postUserSearch({ playerNumber: number });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
+export function searchByShirtNumber(number: number): Promise<ClubUser> {
+  return postUserSearch({ playerNumber: number });
 }
 
-/** Phone search returns one user. A miss is 404 "User not found". */
-export async function searchByPhone(phone: string): Promise<ClubUser> {
-  const response = await postUserSearch({ phone });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
+export function searchByPhone(phone: string): Promise<ClubUser> {
+  return postUserSearch({ phone });
 }
 
 /** Every user in the club. ADMIN and CHAIRMAN only. */
