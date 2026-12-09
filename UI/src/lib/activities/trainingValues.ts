@@ -3,7 +3,7 @@
  * Pure functions so the rule is easy to test without a screen.
  * The training type is not a field: the screen knows it (button choice or saved training).
  */
-import { isValidDay, localDateTime, parseClock } from '../../lib/dates';
+import { isValidDay, localDateTime, parseClock } from '../dates';
 
 export type TrainingFormValues = {
   /** "2026-11-12" */

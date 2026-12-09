@@ -7,18 +7,8 @@ import {
   type SetStateAction,
 } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { errorMessage } from '../lib/errorMessage';
 import { useRefresh, type RefreshState } from './useRefresh';
-
-/** The one text we show when an error has no message of its own. */
-export const FALLBACK_ERROR = 'Något gick fel';
-
-/**
- * The API modules throw an Error whose message is already Swedish
- * (the server's "message", or the friendly 403 from `readErrorMessage`).
- */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : FALLBACK_ERROR;
-}
 
 export type ScreenData<T> = {
   /** null until the first load has answered. A failed reload keeps the old data. */

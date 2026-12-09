@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { searchUsers } from '../api/users';
-import { makeNavigation, makeSession, makeUser } from '../components/users/testUtils';
+import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import SearchScreen from './SearchScreen';
 
 jest.mock('../api/users', () => ({ searchUsers: jest.fn() }));

@@ -10,11 +10,11 @@ import {
   SectionLabel,
   Segmented,
   SkeletonList,
-  useRefresh,
-  useScreenDataOnMount,
 } from '../components/ui';
+import { useRefresh } from '../hooks/useRefresh';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { TeamRoster } from '../components/teams/TeamRoster';
-import { useTeamRoster } from '../components/teams/useTeamRoster';
+import { useTeamRoster } from '../hooks/useTeamRoster';
 import type { AppStackParamList } from '../navigation/types';
 import { spacing } from '../theme';
 

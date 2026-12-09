@@ -12,9 +12,9 @@ import {
   Screen,
   Segmented,
   type Option,
-  errorMessage,
 } from '../components/ui';
-import { isNotFound, roleAndTeam } from '../components/users/userHelpers';
+import { errorMessage } from '../lib/errorMessage';
+import { isNotFound, roleAndTeam } from '../lib/users/userHelpers';
 import { searchUsers, type ClubUser, type UserSearch } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import type { AppStackParamList } from '../navigation/types';

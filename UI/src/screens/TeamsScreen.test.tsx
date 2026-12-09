@@ -6,7 +6,7 @@ import {
   forbiddenError,
   makeNavigation,
   makeUser,
-} from '../components/teams/testData';
+} from '../test/teamTestData';
 import { deferred } from '../test/deferred';
 import { pullToRefresh } from '../test/pullToRefresh';
 import TeamsScreen from './TeamsScreen';

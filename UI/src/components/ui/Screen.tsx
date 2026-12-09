@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Menu } from 'lucide-react-native';
 import { useMenu, useProfileMenu } from '../../navigation/menuContext';
 import { colors, radii, sizes, spacing, type } from '../../theme';
-import type { RefreshState } from './useRefresh';
+import type { RefreshState } from '../../hooks/useRefresh';
 
 const logo = require('../../../assets/fc-logo.png');
 

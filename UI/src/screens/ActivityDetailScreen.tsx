@@ -10,7 +10,6 @@ import { isMember } from '../auth/roles';
 import {
   Button,
   DateText,
-  errorMessage,
   ErrorText,
   InfoRow,
   List,
@@ -20,15 +19,16 @@ import {
   Screen,
   SectionLabel,
   SkeletonList,
-  useScreenData,
   useToast,
 } from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
+import { useScreenData } from '../hooks/useScreenData';
 import {
   countAttendance,
   needsAttendanceCount,
   unmarkedLabel,
   type AttendanceCount,
-} from '../components/activities/attendanceCount';
+} from '../lib/activities/attendanceCount';
 import { CoachList, type Coach } from '../components/activities/CoachList';
 import { MemberActivityInfo, type MemberDetail } from '../components/activities/MemberActivityInfo';
 import { activityAdapter } from '../lib/activities/activityAdapter';

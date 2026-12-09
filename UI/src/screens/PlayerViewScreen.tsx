@@ -14,9 +14,9 @@ import {
   SectionLabel,
   SkeletonList,
   TelLink,
-  useScreenData,
 } from '../components/ui';
-import { viewerFromSession } from '../components/users/userHelpers';
+import { useScreenData } from '../hooks/useScreenData';
+import { viewerFromSession } from '../lib/users/userHelpers';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing } from '../theme';
 

@@ -1,6 +1,6 @@
 import type { AttendanceRow } from '../../api/trainings';
-import type { Aktivitet } from '../../lib/activities/aktivitet';
-import { startInstant } from '../../lib/dates';
+import type { Aktivitet } from './aktivitet';
+import { startInstant } from '../dates';
 
 /**
  * Only an activity that has started, is not locked and is not cancelled can have

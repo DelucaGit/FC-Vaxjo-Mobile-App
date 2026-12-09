@@ -1,4 +1,4 @@
-import type { ClubUser } from '../../api/users';
+import type { ClubUser } from '../api/users';
 
 /** Test helpers for the team screens. Only imported by *.test.tsx files. */
 
@@ -26,7 +26,7 @@ export function makeNavigation() {
 
 /** The real Swedish text the API layer makes from a generic Spring 403. */
 export async function forbiddenError(): Promise<Error> {
-  const { readErrorMessage } = jest.requireActual('../../api/http');
+  const { readErrorMessage } = jest.requireActual('../api/http');
   const response = new Response(JSON.stringify({ message: 'Access Denied' }), { status: 403 });
   return new Error(await readErrorMessage(response));
 }

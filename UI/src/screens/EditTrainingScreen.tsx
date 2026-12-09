@@ -5,17 +5,11 @@ import { getTraining, updateTraining, type Training } from '../api/trainings';
 import { trainingTypeName } from '../api/trainingTypes';
 import { useAuth } from '../auth/AuthContext';
 import { canSetPastActivityTime } from '../auth/permissions';
-import {
-  Button,
-  errorMessage,
-  ErrorText,
-  Screen,
-  SkeletonList,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { Button, ErrorText, Screen, SkeletonList, useToast } from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { TrainingForm } from '../components/activities/TrainingForm';
-import { formValuesFrom, toTrainingPayload } from '../components/activities/trainingValues';
+import { formValuesFrom, toTrainingPayload } from '../lib/activities/trainingValues';
 import { PAST_START_MESSAGE, isPastStart } from '../lib/activities/startTime';
 import type { AppStackParamList } from '../navigation/types';
 

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createTeam } from '../api/teams';
-import { FORBIDDEN_TEXT, forbiddenError, makeNavigation } from '../components/teams/testData';
+import { FORBIDDEN_TEXT, forbiddenError, makeNavigation } from '../test/teamTestData';
 import { ToastProvider } from '../components/ui';
 import NewTeamScreen from './NewTeamScreen';
 

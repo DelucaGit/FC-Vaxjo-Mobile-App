@@ -2,14 +2,8 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getMatch, setMatchResult, type Match } from '../api/matches';
-import {
-  Button,
-  Field,
-  Screen,
-  SkeletonList,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { Button, Field, Screen, SkeletonList, useToast } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { toGoals } from '../lib/matches/kickoff';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';

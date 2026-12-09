@@ -12,19 +12,14 @@ import {
 import { trainingTypeName } from '../api/trainingTypes';
 import { useAuth } from '../auth/AuthContext';
 import { canSetPastActivityTime } from '../auth/permissions';
-import {
-  errorMessage,
-  ErrorText,
-  Screen,
-  SkeletonList,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
+import { ErrorText, Screen, SkeletonList, useToast } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import { Guide, GuideOption, type GuideStep } from '../components/ui/Guide';
 import { MonthCalendar } from '../components/ui/MonthCalendar';
 import { TimeWheel } from '../components/ui/TimeWheel';
 import { venueGuideStep } from '../components/activities/VenueStep';
-import { toTrainingPayload } from '../components/activities/trainingValues';
+import { toTrainingPayload } from '../lib/activities/trainingValues';
 import { PAST_START_MESSAGE, isPastStart } from '../lib/activities/startTime';
 import {
   MAX_SERIES_TRAININGS,

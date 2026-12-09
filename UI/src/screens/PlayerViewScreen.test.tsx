@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyTeams } from '../api/teams';
 import { getUser } from '../api/users';
-import { makeNavigation, makeSession, makeUser } from '../components/users/testUtils';
+import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import PlayerViewScreen from './PlayerViewScreen';
 
 jest.mock('../api/users', () => ({ getUser: jest.fn() }));

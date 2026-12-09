@@ -1,12 +1,15 @@
 import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import { listMyMatches, listMyTrainings } from '../api/mySchedule';
 import type { ActivityWhen } from '../api/request';
 import { useAuth } from '../auth/AuthContext';
 import { HomeTimelineView } from '../components/home';
 import { ChildPicker, firstName, useChildPicker } from '../components/schedule/ChildPicker';
-import { statusLabel } from '../components/schedule/activities';
+import { statusLabel } from '../lib/attendance/attendance';
 import {
   DateText,
   Empty,
@@ -16,10 +19,9 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useScreenData,
-  useScreenDataOnMount,
   WeekLabel,
 } from '../components/ui';
+import { useScreenData, useScreenDataOnMount } from '../hooks/useScreenData';
 import {
   cancelledLabel,
   fromMyMatch,

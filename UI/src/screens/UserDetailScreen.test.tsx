@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { changeUserRole, getUser, resetPassword } from '../api/users';
-import { makeNavigation, makeSession, makeUser } from '../components/users/testUtils';
+import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import UserDetailScreen from './UserDetailScreen';
 
 jest.mock('../api/users', () => ({

@@ -11,9 +11,9 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
-  useScreenData,
 } from '../components/ui';
-import { roleAndTeam } from '../components/users/userHelpers';
+import { useScreenData } from '../hooks/useScreenData';
+import { roleAndTeam } from '../lib/users/userHelpers';
 import { listUsers } from '../api/users';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing } from '../theme';

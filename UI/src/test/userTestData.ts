@@ -1,4 +1,4 @@
-import type { ClubUser } from '../../api/users';
+import type { ClubUser } from '../api/users';
 
 /** A user as the API sends it, with only the fields a test cares about changed. */
 export function makeUser(overrides: Partial<ClubUser>): ClubUser {

@@ -4,14 +4,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getMatch, updateMatch, type Match } from '../api/matches';
 import { useAuth } from '../auth/AuthContext';
 import { canSetPastActivityTime } from '../auth/permissions';
-import {
-  Button,
-  ErrorText,
-  Screen,
-  SkeletonList,
-  useScreenDataOnMount,
-  useToast,
-} from '../components/ui';
+import { Button, ErrorText, Screen, SkeletonList, useToast } from '../components/ui';
+import { useScreenDataOnMount } from '../hooks/useScreenData';
 import {
   MatchForm,
   matchValuesFrom,

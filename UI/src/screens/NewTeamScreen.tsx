@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createTeam } from '../api/teams';
-import { Button, errorMessage, ErrorText, Field, Screen, useToast } from '../components/ui';
+import { Button, ErrorText, Field, Screen, useToast } from '../components/ui';
+import { errorMessage } from '../lib/errorMessage';
 import type { AppStackParamList } from '../navigation/types';
 import { spacing } from '../theme';
 

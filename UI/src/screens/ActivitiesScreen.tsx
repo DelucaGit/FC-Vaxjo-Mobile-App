@@ -26,17 +26,17 @@ import {
   Screen,
   Segmented,
   SkeletonList,
-  useRefresh,
-  useScreenData,
   WeekLabel,
 } from '../components/ui';
+import { useRefresh } from '../hooks/useRefresh';
+import { useScreenData } from '../hooks/useScreenData';
 import {
   countAttendance,
   isPartlyMarked,
   needsAttendanceCount,
   unmarkedLabel,
   type AttendanceCount,
-} from '../components/activities/attendanceCount';
+} from '../lib/activities/attendanceCount';
 import { HomeTimelineView } from '../components/home';
 import {
   cancelledLabel,
