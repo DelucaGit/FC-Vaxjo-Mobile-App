@@ -15,13 +15,9 @@ export function roleAndTeam(user: Pick<ClubUser, 'roleName' | 'teamName'>): stri
   return role;
 }
 
-/**
- * Search on shirt number or phone answers 404 "User not found" on a miss.
- * That is not an error for the user, it just means "Inga träffar".
- */
 export function isNotFound(error: unknown): boolean {
   const message = error instanceof Error ? error.message : '';
-  return /not found|\(404\)/i.test(message);
+  return /hittades inte|\(404\)/i.test(message);
 }
 
 /**

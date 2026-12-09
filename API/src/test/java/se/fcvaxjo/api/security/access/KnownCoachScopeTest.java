@@ -55,8 +55,8 @@ class KnownCoachScopeTest extends ClubApiTest {
                 SampleRequests.newPlayer(ClubFixture.EMAIL_PLAYER_BETA, "070-0000-0281", 81,
                         world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Could not create the user"));
-        assertBodyHides(response, "User already exists", "Phone number already in use",
+                .andExpect(jsonPath("$.message").value("Det gick inte att skapa användaren."));
+        assertBodyHides(response, "E-postadressen används redan.", "Telefonnumret används redan.",
                 ClubFixture.NAME_PLAYER_BETA);
     }
 
@@ -67,8 +67,8 @@ class KnownCoachScopeTest extends ClubApiTest {
                 SampleRequests.newPlayer("ny.telefon@example.test", ClubFixture.PHONE_PLAYER_BETA, 82,
                         world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Could not create the user"));
-        assertBodyHides(response, "User already exists", "Phone number already in use",
+                .andExpect(jsonPath("$.message").value("Det gick inte att skapa användaren."));
+        assertBodyHides(response, "E-postadressen används redan.", "Telefonnumret används redan.",
                 ClubFixture.NAME_PLAYER_BETA);
     }
 
@@ -80,7 +80,7 @@ class KnownCoachScopeTest extends ClubApiTest {
                 SampleRequests.newPlayer(ClubFixture.EMAIL_PLAYER_ALFA, "070-0000-0283", 83,
                         world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Could not create the user"));
+                .andExpect(jsonPath("$.message").value("Det gick inte att skapa användaren."));
     }
 
     @Test
@@ -90,8 +90,8 @@ class KnownCoachScopeTest extends ClubApiTest {
                 SampleRequests.newPlayer("ny.troja.tranare@example.test", "070-0000-0285",
                         ClubFixture.SHIRT_BETA, world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Could not create the user"));
-        assertBodyHides(response, "Shirt number already in use", ClubFixture.NAME_PLAYER_BETA);
+                .andExpect(jsonPath("$.message").value("Det gick inte att skapa användaren."));
+        assertBodyHides(response, "Tröjnumret används redan.", ClubFixture.NAME_PLAYER_BETA);
     }
 
     @Test
@@ -101,6 +101,6 @@ class KnownCoachScopeTest extends ClubApiTest {
                 SampleRequests.newPlayer(ClubFixture.EMAIL_PLAYER_BETA, "070-0000-0284", 84,
                         world.parentBetaId(), world.teamBetaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("User already exists"));
+                .andExpect(jsonPath("$.message").value("E-postadressen används redan."));
     }
 }

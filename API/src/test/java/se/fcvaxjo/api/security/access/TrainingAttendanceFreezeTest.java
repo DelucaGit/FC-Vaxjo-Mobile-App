@@ -105,7 +105,7 @@ class TrainingAttendanceFreezeTest extends ClubApiTest {
         put(Actor.COACH_ALFA, lock(), null)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
-                        "All players must be marked before the attendance list can be frozen"));
+                        "Alla spelare måste markeras innan närvarolistan kan låsas."));
 
         get(Actor.COACH_ALFA, oneTraining())
                 .andExpect(jsonPath("$.attendanceLockedAt").value(nullValue()));
@@ -187,7 +187,7 @@ class TrainingAttendanceFreezeTest extends ClubApiTest {
         put(Actor.COACH_ALFA, markExtra(), Map.of("status", "PRESENT"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
-                        "The attendance list for this training is frozen and can no longer be changed"));
+                        "Närvarolistan för den här träningen är låst och kan inte längre ändras."));
     }
 
     @Test

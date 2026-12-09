@@ -19,13 +19,13 @@ import se.fcvaxjo.api.repository.UserRepository;
 public class UserReadAccess {
 
     private static final String READ_OWN_RECORD =
-            "You can only read your own user record";
+            "Du kan bara se dina egna uppgifter.";
 
     private static final String READ_OWN_TEAMS_ONLY =
-            "You can only read users on a team you train";
+            "Du kan bara se användare i lag du är tränare för.";
 
     private static final String READ_ROSTER_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can read its players and coaches";
+            "Bara admin, ordförande eller lagets tränare kan se lagets spelare och tränare.";
 
     private final UserRepository userRepository;
     private final TeamCoachRepository teamCoachRepository;
@@ -41,7 +41,7 @@ public class UserReadAccess {
     }
 
     public static NotFoundException userNotFound() {
-        return new NotFoundException("User not found");
+        return new NotFoundException("Användaren hittades inte.");
     }
 
     public AppUser readActiveUser(Long id) {

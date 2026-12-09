@@ -40,11 +40,11 @@ describe('LoginScreen against the real login function', () => {
 
   test('shows "Fel e-post eller lösenord" when the API answers 401', async () => {
     (globalThis.fetch as jest.Mock).mockResolvedValue(
-      new Response(JSON.stringify({ message: 'Invalid email or password' }), { status: 401 }),
+      new Response(JSON.stringify({ message: 'Fel e-post eller lösenord.' }), { status: 401 }),
     );
 
     await tryLogin();
 
-    expect(await screen.findByText('Fel e-post eller lösenord')).toBeTruthy();
+    expect(await screen.findByText('Fel e-post eller lösenord.')).toBeTruthy();
   });
 });

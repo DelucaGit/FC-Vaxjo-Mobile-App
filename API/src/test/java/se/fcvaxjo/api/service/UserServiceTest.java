@@ -46,10 +46,10 @@ import se.fcvaxjo.api.security.RoleLookup;
 class UserServiceTest {
 
     private static final String NOT_THIS_TEAM =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players";
+            "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.";
 
     private static final String STANDALONE_PARENT_DENIED =
-            "A COACH cannot create a standalone parent. Create the parent together with a player on a team you train";
+            "En tränare kan inte skapa en förälder ensam. Skapa föräldern tillsammans med en spelare i ett lag du är tränare för.";
 
     @Mock
     private UserRepository userRepository;
@@ -118,7 +118,7 @@ class UserServiceTest {
                 () -> userService.createUser(
                         "Kid", "kid@fcvaxjo.se", "PLAYER", 10, null, 20L, null, null));
 
-        assertEquals("A PLAYER needs a teamId", error.getMessage());
+        assertEquals("Välj ett lag för spelaren.", error.getMessage());
     }
 
     @Test
@@ -173,7 +173,7 @@ class UserServiceTest {
                         "Other Coach", "coach2@fcvaxjo.se", "COACH", null, null, null, null, null));
 
         assertEquals(
-                "Only ADMIN, CHAIRMAN or COACH can create users. A CHAIRMAN may create PLAYER, PARENT and COACH. A COACH may only create PLAYER",
+                "Bara admin, ordförande eller tränare kan skapa användare. Ordförande kan skapa spelare, föräldrar och tränare. Tränare kan bara skapa spelare.",
                 error.getMessage());
     }
 
@@ -350,7 +350,7 @@ class UserServiceTest {
                 () -> userService.createUser(
                         "Boss", "boss@fcvaxjo.se", "ADMIN", null, null, null, null, null));
 
-        assertEquals("CHAIRMAN cannot assign the role ADMIN or CHAIRMAN", error.getMessage());
+        assertEquals("Ordförande kan inte ge rollen admin eller ordförande.", error.getMessage());
     }
 
     @Test
@@ -361,7 +361,7 @@ class UserServiceTest {
                 () -> userService.createUser(
                         "Other Chair", "chair2@fcvaxjo.se", "CHAIRMAN", null, null, null, null, null));
 
-        assertEquals("CHAIRMAN cannot assign the role ADMIN or CHAIRMAN", error.getMessage());
+        assertEquals("Ordförande kan inte ge rollen admin eller ordförande.", error.getMessage());
     }
 
     @Test
@@ -549,7 +549,7 @@ class UserServiceTest {
         AccessDeniedException error = assertThrows(AccessDeniedException.class,
                 () -> userService.changeUserRole(30L, "ADMIN"));
 
-        assertEquals("CHAIRMAN cannot assign the role ADMIN or CHAIRMAN", error.getMessage());
+        assertEquals("Ordförande kan inte ge rollen admin eller ordförande.", error.getMessage());
         assertEquals(7, player.getPlayerNumber());
     }
 
@@ -566,7 +566,7 @@ class UserServiceTest {
         AccessDeniedException error = assertThrows(AccessDeniedException.class,
                 () -> userService.changeUserRole(4L, "COACH"));
 
-        assertEquals("You cannot change your own role", error.getMessage());
+        assertEquals("Du kan inte ändra din egen roll.", error.getMessage());
         verify(userRepository, never()).save(any());
     }
 
@@ -583,7 +583,7 @@ class UserServiceTest {
         AccessDeniedException error = assertThrows(AccessDeniedException.class,
                 () -> userService.changeUserRole(2L, "PLAYER"));
 
-        assertEquals("You cannot change your own role", error.getMessage());
+        assertEquals("Du kan inte ändra din egen roll.", error.getMessage());
     }
 
     @Test

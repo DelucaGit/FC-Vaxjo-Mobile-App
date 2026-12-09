@@ -50,10 +50,10 @@ import se.fcvaxjo.api.security.JwtService;
 class CoachOwnTeamIntegrationTest {
 
     private static final String NOT_THIS_TEAM =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players";
+            "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.";
 
     private static final String STANDALONE_PARENT_DENIED =
-            "A COACH cannot create a standalone parent. Create the parent together with a player on a team you train";
+            "En tränare kan inte skapa en förälder ensam. Skapa föräldern tillsammans med en spelare i ett lag du är tränare för.";
 
     @Autowired
     private MockMvc mockMvc;

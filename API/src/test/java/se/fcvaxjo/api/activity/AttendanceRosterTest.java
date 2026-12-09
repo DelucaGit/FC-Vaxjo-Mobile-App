@@ -132,7 +132,7 @@ class AttendanceRosterTest {
     void mark_rejectsPlayerNotOnTheLiveList(String kind) {
         Kind k = kind(kind);
 
-        assertMessage("This player is not on the attendance list for this " + kind,
+        assertMessage("Spelaren finns inte på närvarolistan för den här " + definiteNoun(kind) + ".",
                 () -> roster.mark(k.activity(), 99L, "PRESENT"));
     }
 
@@ -141,9 +141,9 @@ class AttendanceRosterTest {
     void mark_rejectsMissingOrUnknownStatus(String kind) {
         Kind k = kind(kind);
 
-        assertMessage("status is required (PRESENT, ABSENT, or EXCUSED)",
+        assertMessage("Välj en status: PRESENT, ABSENT eller EXCUSED.",
                 () -> roster.mark(k.activity(), PLAYER_A, " "));
-        assertMessage("status must be PRESENT, ABSENT, or EXCUSED",
+        assertMessage("Okänd status. Använd PRESENT, ABSENT eller EXCUSED.",
                 () -> roster.mark(k.activity(), PLAYER_A, "LATE"));
     }
 
@@ -155,7 +155,7 @@ class AttendanceRosterTest {
         roster.mark(k.activity(), PLAYER_B, "PRESENT");
         roster.lock(k.activity());
 
-        assertMessage("The attendance list for this " + kind + " is frozen and can no longer be changed",
+        assertMessage("Närvarolistan för den här " + definiteNoun(kind) + " är låst och kan inte längre ändras.",
                 () -> roster.mark(k.activity(), PLAYER_A, "ABSENT"));
     }
 
@@ -165,8 +165,8 @@ class AttendanceRosterTest {
         Kind k = kind(kind);
         k.cancel();
 
-        assertMessage("This " + kind + " is cancelled", () -> roster.mark(k.activity(), PLAYER_A, "PRESENT"));
-        assertMessage("This " + kind + " is cancelled", () -> roster.lock(k.activity()));
+        assertMessage("Den här " + definiteNoun(kind) + " är inställd.", () -> roster.mark(k.activity(), PLAYER_A, "PRESENT"));
+        assertMessage("Den här " + definiteNoun(kind) + " är inställd.", () -> roster.lock(k.activity()));
     }
 
     @ParameterizedTest
@@ -358,6 +358,10 @@ class AttendanceRosterTest {
     private static void assertMessage(String expected, Runnable call) {
         BadRequestException ex = assertThrows(BadRequestException.class, call::run);
         assertEquals(expected, ex.getMessage());
+    }
+
+    private String definiteNoun(String kind) {
+        return kind.equals("training") ? "träningen" : "matchen";
     }
 
     private Kind kind(String name) {

@@ -198,6 +198,6 @@ class KnownPiiLeakTest extends ClubApiTest {
         both.setPhone(ClubFixture.PHONE_PLAYER_ALFA);
         post(Actor.ADMIN, "/api/users/search", both)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Send exactly one of name, playerNumber or phone"));
+                .andExpect(jsonPath("$.message").value("Sök på antingen namn, tröjnummer eller telefonnummer."));
     }
 }

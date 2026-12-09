@@ -220,7 +220,7 @@ class AuthServiceTest {
 
         UnauthorizedException error = assertThrows(UnauthorizedException.class, () -> authService.refresh());
 
-        assertEquals("Login required", error.getMessage());
+        assertEquals("Du måste logga in.", error.getMessage());
     }
 
     private AppUser activeUser(String email, String passwordHash) {

@@ -59,13 +59,13 @@ describe('ChangePasswordScreen (forced first-login change)', () => {
   });
 
   test('shows the server error in Swedish', async () => {
-    mockChangePassword.mockRejectedValue(new Error('Current password is wrong'));
+    mockChangePassword.mockRejectedValue(new Error('Nuvarande lösenord är fel.'));
     await render(<ChangePasswordScreen />);
 
     await fill('fel', 'nyttlosen1', 'nyttlosen1');
     await fireEvent.press(screen.getByRole('button', { name: 'Spara' }));
 
-    expect(await screen.findByText('Nuvarande lösenord är fel')).toBeTruthy();
+    expect(await screen.findByText('Nuvarande lösenord är fel.')).toBeTruthy();
   });
 
   test('"Logga ut" logs out', async () => {

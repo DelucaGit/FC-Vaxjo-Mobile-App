@@ -14,7 +14,7 @@ import se.fcvaxjo.api.support.SampleRequests;
 /**
  * Story S1-4, gap analysis point 4, and story S1-13, updated by F3.
  * The JWT filter reads the database, so an old token for an inactive account
- * is rejected. ADMIN and CHAIRMAN still get 404 "User not found" for that row.
+ * is rejected. ADMIN and CHAIRMAN still get 404 "Användaren hittades inte." for that row.
  * PLAYER, PARENT and COACH get the same 403 as a missing id, so the status
  * code does not say the row exists. The Architect decided that in F3.
  * The callers are real active users from {@link ClubFixture}.
@@ -23,9 +23,9 @@ class KnownInactiveUserTest extends ClubApiTest {
 
     private static final long MISSING_USER_ID = 9_000_000L;
     private static final String COACH_CANNOT_READ =
-            "You can only read users on a team you train";
+            "Du kan bara se användare i lag du är tränare för.";
     private static final String OWN_RECORD_ONLY =
-            "You can only read your own user record";
+            "Du kan bara se dina egna uppgifter.";
 
     @Test
     @DisplayName("S1-4: inaktiv token ska inte lista lag")
@@ -106,7 +106,7 @@ class KnownInactiveUserTest extends ClubApiTest {
     void chairman_missingUser_isNotFound() throws Exception {
         get(Actor.CHAIRMAN, "/api/users/" + MISSING_USER_ID)
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
     }
 
     @Test
@@ -122,13 +122,13 @@ class KnownInactiveUserTest extends ClubApiTest {
                 ClubFixture.EMAIL_INACTIVE);
         post(Actor.ADMIN, "/api/users/search", SampleRequests.searchByPhone(ClubFixture.PHONE_INACTIVE))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
         post(Actor.ADMIN, "/api/users/search", SampleRequests.searchByShirt(44))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
         var missingShirt = post(Actor.ADMIN, "/api/users/search", SampleRequests.searchByShirt(99))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
         assertBodyHides(missingShirt, "99");
         assertBodyHides(
                 get(Actor.ADMIN, "/api/teams/" + world.teamAlfaId() + "/players")
@@ -140,7 +140,7 @@ class KnownInactiveUserTest extends ClubApiTest {
         // Same sentence as a missing id. The word "inactive" would show the account exists.
         get(actor, "/api/users/" + world.inactivePlayerId())
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"));
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
     }
 
     private void expectHiddenLikeAMissingId(Actor actor, String message) throws Exception {

@@ -47,11 +47,11 @@ public class TeamService {
 
     public Team createTeam(String name) {
         if (name == null || name.isBlank()) {
-            throw new BadRequestException("Team name is required");
+            throw new BadRequestException("Ange ett namn på laget.");
         }
         String trimmed = name.trim();
         if (teamRepository.findByName(trimmed).isPresent()) {
-            throw new BadRequestException("Team already exists");
+            throw new BadRequestException("Laget finns redan.");
         }
         Team team = new Team();
         team.setName(trimmed);
@@ -64,7 +64,7 @@ public class TeamService {
 
     public Team getTeamById(Long id) {
         return teamRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Team not found"));
+                .orElseThrow(() -> new NotFoundException("Laget hittades inte."));
     }
 
     public String getTeamName(Long teamId) {
@@ -81,18 +81,18 @@ public class TeamService {
         getTeamById(teamId);
 
         if (userId == null) {
-            throw new BadRequestException("userId is required");
+            throw new BadRequestException("Välj en användare.");
         }
 
         AppUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new BadRequestException("User not found"));
+                .orElseThrow(() -> new BadRequestException("Användaren hittades inte."));
 
         if (roleLookup.roleOf(user) != ClubRole.COACH) {
-            throw new BadRequestException("Only a COACH can be added to a team");
+            throw new BadRequestException("Bara en tränare kan läggas till i ett lag.");
         }
 
         if (teamCoachRepository.existsByTeamIdAndUserId(teamId, userId)) {
-            throw new BadRequestException("This coach is already on the team");
+            throw new BadRequestException("Tränaren finns redan i laget.");
         }
 
         TeamCoach link = new TeamCoach();
@@ -162,7 +162,7 @@ public class TeamService {
     public void removeCoach(Long teamId, Long userId) {
         getTeamById(teamId);
         TeamCoach link = teamCoachRepository.findByTeamIdAndUserId(teamId, userId)
-                .orElseThrow(() -> new NotFoundException("Coach is not on this team"));
+                .orElseThrow(() -> new NotFoundException("Tränaren finns inte i det här laget."));
         teamCoachRepository.delete(link);
     }
 }

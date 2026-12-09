@@ -31,7 +31,7 @@ class AnonymousAccessTest extends ClubApiTest {
     @Test
     void login_staysOpenWithoutAToken() throws Exception {
         // The route is public. A bad password is 401 with the same text as
-        // every other failed login (S1-9). That text is not "Login required",
+        // every other failed login (S1-9). That text is not "Du måste logga in.",
         // so the login service answered. The filter did not lock the door.
         post(Actor.ANON, "/api/auth/login",
                 SampleRequests.login("ingen@example.test", "not-the-shared-login"))

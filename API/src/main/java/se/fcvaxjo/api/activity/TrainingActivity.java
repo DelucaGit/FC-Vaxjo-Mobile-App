@@ -72,7 +72,7 @@ public class TrainingActivity implements Activity {
 
     @Override
     public String noun() {
-        return "training";
+        return "träningen";
     }
 
     @Override

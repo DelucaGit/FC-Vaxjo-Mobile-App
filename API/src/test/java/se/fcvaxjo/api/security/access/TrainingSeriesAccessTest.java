@@ -83,7 +83,7 @@ class TrainingSeriesAccessTest extends ClubApiTest {
         int before = alfaTrainingCount();
         post(Actor.COACH_ALFA, SERIES, everyDay(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 4, 2)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("A series may create at most 60 trainings"));
+                .andExpect(jsonPath("$.message").value("En serie kan skapa högst 60 träningar."));
         assertEquals(before, alfaTrainingCount());
     }
 
@@ -93,7 +93,7 @@ class TrainingSeriesAccessTest extends ClubApiTest {
         post(Actor.COACH_ALFA, SERIES, series(world.teamAlfaId(),
                 LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 1), LocalTime.of(18, 0)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("toDate must not be before fromDate"));
+                .andExpect(jsonPath("$.message").value("Slutdatumet kan inte vara före startdatumet."));
         assertEquals(before, alfaTrainingCount());
     }
 
@@ -121,7 +121,7 @@ class TrainingSeriesAccessTest extends ClubApiTest {
         request.setEndTime(LocalTime.of(18, 0));
         post(Actor.COACH_ALFA, SERIES, request)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("endTime must be after startTime"));
+                .andExpect(jsonPath("$.message").value("Sluttiden måste vara efter starttiden."));
         assertEquals(before, alfaTrainingCount());
     }
 

@@ -906,3 +906,9 @@ Decision (Marcel): EXCUSED is shown as "Ursäktad" everywhere, in the attendance
 ## known-gap removed (9/12-2026)
 
 Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups` setting in `API/pom.xml` are removed. No test has carried the tag since F6, so the job ran nothing.
+
+## API error texts in Swedish (9/12-2026)
+
+Decision (Marcel): every error message the API sends to the app is in Swedish. Only texts no user can see stay in English, such as startup and configuration failures and log lines. The app no longer translates English server texts; it shows the server message as it is.
+
+Why: the app shows the server message as-is, so one language means no translation layer in the app.

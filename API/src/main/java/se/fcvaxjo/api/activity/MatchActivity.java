@@ -81,7 +81,7 @@ public class MatchActivity implements Activity {
 
     @Override
     public String noun() {
-        return "match";
+        return "matchen";
     }
 
     @Override

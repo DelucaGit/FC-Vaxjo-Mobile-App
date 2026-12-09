@@ -41,7 +41,7 @@ import se.fcvaxjo.api.security.JwtService;
 class ChairmanCoachAuthorizationTest {
 
     private static final String CANNOT_ASSIGN_CLUB_LEAD =
-            "CHAIRMAN cannot assign the role ADMIN or CHAIRMAN";
+            "Ordförande kan inte ge rollen admin eller ordförande.";
 
     @Autowired
     private MockMvc mockMvc;
@@ -156,7 +156,7 @@ class ChairmanCoachAuthorizationTest {
         // A coach is the wrong starting role. ADMIN and CHAIRMAN are refused before that rule.
         expectRoleChangeForbidden(playerId, "ADMIN", CANNOT_ASSIGN_CLUB_LEAD);
         expectRoleChangeForbidden(playerId, "CHAIRMAN", CANNOT_ASSIGN_CLUB_LEAD);
-        expectRoleChangeForbidden(playerId, "PLAYER", "CHAIRMAN may only change a PLAYER to COACH");
+        expectRoleChangeForbidden(playerId, "PLAYER", "Ordförande kan bara ändra en spelare till tränare.");
     }
 
     @Test
@@ -168,7 +168,7 @@ class ChairmanCoachAuthorizationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"roleName\":\"COACH\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("You cannot change your own role"));
+                .andExpect(jsonPath("$.message").value("Du kan inte ändra din egen roll."));
     }
 
     @Test

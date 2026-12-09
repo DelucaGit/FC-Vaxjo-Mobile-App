@@ -23,15 +23,15 @@ describe('readErrorMessage', () => {
   });
 
   test('a specific 403 reason is kept', async () => {
-    const reason = 'Only ADMIN or a coach of this team can manage trainings';
+    const reason = 'Bara admin, ordförande eller lagets tränare kan hantera träningar.';
     const message = await readErrorMessage(jsonResponse(403, { message: reason }));
     expect(message).toBe(reason);
   });
 
   test('other errors stay as the server wrote them', async () => {
     const message = await readErrorMessage(
-      jsonResponse(400, { message: 'Team name is required' }),
+      jsonResponse(400, { message: 'Ange ett namn på laget.' }),
     );
-    expect(message).toBe('Team name is required');
+    expect(message).toBe('Ange ett namn på laget.');
   });
 });

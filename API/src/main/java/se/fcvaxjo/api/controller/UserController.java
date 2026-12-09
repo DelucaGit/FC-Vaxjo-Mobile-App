@@ -93,7 +93,7 @@ public class UserController {
         boolean hasPhone = hasText(request == null ? null : request.getPhone());
         int filled = (hasName ? 1 : 0) + (hasShirt ? 1 : 0) + (hasPhone ? 1 : 0);
         if (filled != 1) {
-            throw new BadRequestException("Send exactly one of name, playerNumber or phone");
+            throw new BadRequestException("Sök på antingen namn, tröjnummer eller telefonnummer.");
         }
         if (hasName) {
             return ResponseEntity.ok(userResponseMapper.toResponses(userSearchService.searchByName(request.getName())));
@@ -112,7 +112,7 @@ public class UserController {
      * ADMIN and CHAIRMAN may read any active user. A coach may read an active person
      * on a team they train, and their own id. A player or parent may read only their
      * own id, because the home screen loads their name from this URL.
-     * ADMIN and CHAIRMAN get 404 "User not found" for a missing id and for an
+     * ADMIN and CHAIRMAN get 404 "Användaren hittades inte." for a missing id and for an
      * inactive account (ADR 0004, S1-13). PLAYER, PARENT and COACH get 403 for
      * both, the same answer as a missing id (F3). Who may call stays in
      * {@code readActiveUser}.

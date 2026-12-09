@@ -188,7 +188,7 @@ class MatchAttendanceFreezeTest extends ClubApiTest {
         put(Actor.COACH_ALFA, lock(), null)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
-                        "All players must be marked before the attendance list can be frozen"));
+                        "Alla spelare måste markeras innan närvarolistan kan låsas."));
         get(Actor.COACH_ALFA, oneMatch())
                 .andExpect(jsonPath("$.attendanceLockedAt").value(nullValue()));
     }
@@ -264,7 +264,7 @@ class MatchAttendanceFreezeTest extends ClubApiTest {
         put(Actor.COACH_ALFA, markPlayer(), Map.of("status", "ABSENT"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
-                        "The attendance list for this match is frozen and can no longer be changed"));
+                        "Närvarolistan för den här matchen är låst och kan inte längre ändras."));
     }
 
     // ---- automatic freeze ----

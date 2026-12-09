@@ -136,7 +136,7 @@ class TrainingChangeAccessTest extends ClubApiTest {
                 oneTraining() + "/attendance/" + world.playerAlfaId(),
                 SampleRequests.present())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("This training is cancelled"));
+                .andExpect(jsonPath("$.message").value("Den här träningen är inställd."));
     }
 
     @Test

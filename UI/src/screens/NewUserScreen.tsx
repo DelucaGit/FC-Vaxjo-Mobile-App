@@ -27,7 +27,7 @@ import {
   useScreenDataOnMount,
   useToast,
 } from '../components/ui';
-import { parseShirtNumber, playerSaveErrorMessage } from '../lib/players/errors';
+import { parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -100,7 +100,7 @@ export default function NewUserScreen({ navigation }: Props) {
       setCreated(createdAccounts(user));
       toast.show('Användaren är skapad');
     } catch (e) {
-      setSaveError(playerSaveErrorMessage(e));
+      setSaveError(e instanceof Error ? e.message : String(e));
       setSaving(false);
     }
   }

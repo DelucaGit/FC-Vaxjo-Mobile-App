@@ -133,7 +133,7 @@ export type PasswordResetResult = {
 
 /**
  * "Återställ lösenord" (#128). ADMIN on anyone but themselves; CHAIRMAN not on
- * ADMIN or CHAIRMAN. An inactive account is 404 "User not found".
+ * ADMIN or CHAIRMAN. An inactive account is 404 "Användaren hittades inte.".
  */
 export function resetPassword(id: number): Promise<PasswordResetResult> {
   return requestJson(`/users/${id}/password-reset`, withJson('POST'));

@@ -25,7 +25,7 @@ public class RoleLookup {
 
     public String roleNameOf(AppUser user) {
         return roleRepository.findById(user.getRoleId())
-                .orElseThrow(() -> new NotFoundException("This role does not exist"))
+                .orElseThrow(() -> new NotFoundException("Rollen finns inte."))
                 .getName();
     }
 

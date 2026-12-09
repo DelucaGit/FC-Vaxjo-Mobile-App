@@ -106,12 +106,12 @@ describe('PlayerProfileScreen', () => {
   });
 
   test('a duplicate email or phone shows the Swedish message', async () => {
-    (updatePlayer as jest.Mock).mockRejectedValue(new Error('Email already in use'));
+    (updatePlayer as jest.Mock).mockRejectedValue(new Error('E-postadressen används redan.'));
     await renderScreen();
 
     await fireEvent.press(saveButton());
 
-    expect(await screen.findByText('E-post eller telefon används redan')).toBeTruthy();
+    expect(await screen.findByText('E-postadressen används redan.')).toBeTruthy();
     expect(goBack).not.toHaveBeenCalled();
   });
 

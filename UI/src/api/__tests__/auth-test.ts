@@ -48,9 +48,9 @@ describe('auth token flow', () => {
   });
 
   test('login does not store a session when the server rejects the call', async () => {
-    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(401, { message: 'Invalid email or password' }));
+    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(401, { message: 'Fel e-post eller lösenord.' }));
 
-    await expect(login('player@fcvaxjo.se', 'wrong-horse')).rejects.toThrow('Invalid email or password');
+    await expect(login('player@fcvaxjo.se', 'wrong-horse')).rejects.toThrow('Fel e-post eller lösenord.');
     expect(await getAccessToken()).toBeNull();
     expect(await AsyncStorage.getItem(SESSION_KEY)).toBeNull();
   });

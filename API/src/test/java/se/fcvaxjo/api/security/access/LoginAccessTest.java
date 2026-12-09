@@ -77,10 +77,10 @@ class LoginAccessTest extends ClubApiTest {
     @Test
     void inactiveUser_cannotRefresh() throws Exception {
         // The filter rejects the inactive account before refresh runs.
-        // The body stays "Login required", same as any other protected call.
+        // The body stays "Du måste logga in.", same as any other protected call.
         post(Actor.INACTIVE_PLAYER, "/api/auth/refresh", null)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Login required"));
+                .andExpect(jsonPath("$.message").value("Du måste logga in."));
     }
 
     private void assertSameLoginFailure(String email, String password) throws Exception {

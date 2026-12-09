@@ -41,7 +41,7 @@ import se.fcvaxjo.api.support.SampleRequests;
 @ActiveProfiles("test")
 class JwtAuthFilterIntegrationTest {
 
-    private static final String LOGIN_REQUIRED = "{\"message\":\"Login required\"}";
+    private static final String LOGIN_REQUIRED = "{\"message\":\"Du måste logga in.\"}";
 
     /** Not a real password. The pre-commit check ignores the test-only marker. */
     private static final String CURRENT_LOGIN = "test-only-current-login";

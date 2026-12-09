@@ -61,7 +61,7 @@ public class CallerAccess {
     public Caller current() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof Long userId)) {
-            throw new AccessDeniedException("Not logged in");
+            throw new AccessDeniedException("Du måste logga in.");
         }
         return new Caller(userId, roleOf(auth));
     }

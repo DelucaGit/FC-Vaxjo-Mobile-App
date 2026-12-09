@@ -36,7 +36,7 @@ public class UserService {
     private static final int TEMP_PASSWORD_LENGTH = 10;
 
     private static final String MANAGE_PLAYERS_DENIED =
-            "Only ADMIN, CHAIRMAN, or a coach of this team can manage its players";
+            "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.";
 
     /**
      * A parent with no child is not on a team, so team_coaches cannot limit a coach.
@@ -46,31 +46,31 @@ public class UserService {
      * with no child.
      */
     private static final String STANDALONE_PARENT_DENIED =
-            "A COACH cannot create a standalone parent. Create the parent together with a player on a team you train";
+            "En tränare kan inte skapa en förälder ensam. Skapa föräldern tillsammans med en spelare i ett lag du är tränare för.";
 
     private static final String CREATE_DENIED =
-            "Only ADMIN, CHAIRMAN or COACH can create users. A CHAIRMAN may create PLAYER, PARENT and COACH. A COACH may only create PLAYER";
+            "Bara admin, ordförande eller tränare kan skapa användare. Ordförande kan skapa spelare, föräldrar och tränare. Tränare kan bara skapa spelare.";
 
     /**
      * One 400 for every duplicate a coach hits, email or phone, own team or not.
-     * "User already exists" for one case and another sentence for the other
+     * "E-postadressen används redan." for one case and another sentence for the other
      * would still tell the coach that the person sits outside their team (F7).
      * 400 matches the other create errors. 409 would be a new status that
      * still means "this value is taken". ADMIN and CHAIRMAN keep the exact text.
      */
-    private static final String COACH_CREATE_REJECTED = "Could not create the user";
+    private static final String COACH_CREATE_REJECTED = "Det gick inte att skapa användaren.";
 
     /** Same text on create and on role change, so the 403 is easy to recognise. */
     private static final String CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD =
-            "CHAIRMAN cannot assign the role ADMIN or CHAIRMAN";
+            "Ordförande kan inte ge rollen admin eller ordförande.";
     private static final String CHAIRMAN_MAY_ONLY_PROMOTE_PLAYER =
-            "CHAIRMAN may only change a PLAYER to COACH";
+            "Ordförande kan bara ändra en spelare till tränare.";
     private static final String CANNOT_CHANGE_OWN_ROLE =
-            "You cannot change your own role";
+            "Du kan inte ändra din egen roll.";
     private static final String CANNOT_RESET_OWN_PASSWORD =
-            "You cannot reset your own password. Use change password instead";
+            "Du kan inte återställa ditt eget lösenord. Byt lösenord i stället.";
     private static final String CHAIRMAN_CANNOT_RESET_CLUB_LEAD =
-            "CHAIRMAN cannot reset the password of an ADMIN or CHAIRMAN";
+            "Ordförande kan inte återställa lösenordet för admin eller ordförande.";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -111,7 +111,7 @@ public class UserService {
         assertCallerMayCreate(roleName);
 
         Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new BadRequestException("This role does not exist"));
+                .orElseThrow(() -> new BadRequestException("Rollen finns inte."));
 
         ClubRole requestedRole = ClubRole.fromName(roleName);
         String parentTemporaryPassword = null;
@@ -120,7 +120,7 @@ public class UserService {
         if (requestedRole == ClubRole.PLAYER) {
             // A player always belongs to one team. Missing team is a bad request, not a permission error.
             if (teamId == null) {
-                throw new BadRequestException("A PLAYER needs a teamId");
+                throw new BadRequestException("Välj ett lag för spelaren.");
             }
             // Refuse before any insert. A coach who does not train this team must not
             // get a new parent row as a side effect of a call we are about to deny.
@@ -156,7 +156,7 @@ public class UserService {
      * Admin and chairman may manage players on any team.
      * A coach is allowed only for teams they train.
      * Called before we check that the team row exists, for the same reason as trainings:
-     * a coach should get 403 for someone else's team id, not 400 "Team not found",
+     * a coach should get 403 for someone else's team id, not 400 "Laget hittades inte.",
      * so the error does not reveal which ids exist.
      */
     private void assertCanManageTeam(Long teamId) {
@@ -167,10 +167,10 @@ public class UserService {
 
     private Long resolveTeamIdForPlayer(Long teamId) {
         if (teamId == null) {
-            throw new BadRequestException("A PLAYER needs a teamId");
+            throw new BadRequestException("Välj ett lag för spelaren.");
         }
         teamRepository.findById(teamId)
-                .orElseThrow(() -> new BadRequestException("Team not found"));
+                .orElseThrow(() -> new BadRequestException("Laget hittades inte."));
         return teamId;
     }
 
@@ -180,27 +180,27 @@ public class UserService {
 
         if (hasExisting == hasNew) {
             throw new BadRequestException(
-                    "A PLAYER needs exactly one parent: send parentId or newParent, not both or neither");
+                    "En spelare behöver exakt en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.");
         }
 
         if (hasExisting) {
             AppUser parent = userRepository.findById(parentId)
-                    .orElseThrow(() -> new BadRequestException("Parent user not found"));
+                    .orElseThrow(() -> new BadRequestException("Föräldern hittades inte."));
             if (roleLookup.roleOf(parent) != ClubRole.PARENT) {
-                throw new BadRequestException("parentId must point to a user with role PARENT");
+                throw new BadRequestException("Den valda användaren är inte en förälder.");
             }
             if (!parent.isActive()) {
-                throw new BadRequestException("Cannot link an inactive parent");
+                throw new BadRequestException("Det går inte att koppla en inaktiv förälder.");
             }
             return new ParentLink(parent.getId(), null);
         }
 
-        requireNonBlank(newParent.getName(), "New parent name is required");
-        requireNonBlank(newParent.getEmail(), "New parent email is required");
-        requireNonBlank(newParent.getMobilePhoneNumber(), "New parent phone is required");
+        requireNonBlank(newParent.getName(), "Ange förälderns namn.");
+        requireNonBlank(newParent.getEmail(), "Ange förälderns e-postadress.");
+        requireNonBlank(newParent.getMobilePhoneNumber(), "Ange förälderns telefonnummer.");
 
         Role parentRole = roleRepository.findByName("PARENT")
-                .orElseThrow(() -> new BadRequestException("This role does not exist"));
+                .orElseThrow(() -> new BadRequestException("Rollen finns inte."));
 
         SavedUser createdParent = saveNewUser(
                 newParent.getName().trim(),
@@ -216,14 +216,14 @@ public class UserService {
     private SavedUser saveNewUser(String name, String email, Long roleId, Integer playerNumber,
             String mobilePhoneNumber, Long parentId, Long teamId) {
         if (email == null || email.isBlank()) {
-            throw new BadRequestException("Email is required");
+            throw new BadRequestException("Ange en e-postadress.");
         }
         if (userRepository.findByEmail(email).isPresent()) {
-            throw duplicateOnCreate("User already exists");
+            throw duplicateOnCreate("E-postadressen används redan.");
         }
         if (mobilePhoneNumber != null && !mobilePhoneNumber.isBlank()
                 && userRepository.findByMobilePhoneNumber(mobilePhoneNumber).isPresent()) {
-            throw duplicateOnCreate("Phone number already in use");
+            throw duplicateOnCreate("Telefonnumret används redan.");
         }
         // Same shirt check as an update, before the insert (F10).
         // A coach gets the generic create sentence, so the text does not
@@ -282,16 +282,16 @@ public class UserService {
         // and not a 400 that describes this player's state.
         assertCanManageTeam(player.getTeamId());
         if (roleLookup.roleOf(player) != ClubRole.PLAYER) {
-            throw new BadRequestException("Only a PLAYER can be updated with this endpoint");
+            throw new BadRequestException("Bara en spelare kan ändras här.");
         }
         if (!player.isActive()) {
-            throw new BadRequestException("Cannot edit an inactive player");
+            throw new BadRequestException("Det går inte att ändra en inaktiv spelare.");
         }
 
-        requireNonBlank(name, "Name is required");
-        requireNonBlank(email, "Email is required");
+        requireNonBlank(name, "Ange ett namn.");
+        requireNonBlank(email, "Ange en e-postadress.");
         if (teamId == null) {
-            throw new BadRequestException("teamId is required (change team, do not clear it)");
+            throw new BadRequestException("Välj ett lag. Laget kan bytas men inte tas bort.");
         }
         // The new team too. A coach must not move a player onto a team they do not train.
         assertCanManageTeam(teamId);
@@ -309,12 +309,12 @@ public class UserService {
 
         if (parentId != null) {
             AppUser parent = userRepository.findById(parentId)
-                    .orElseThrow(() -> new BadRequestException("Parent user not found"));
+                    .orElseThrow(() -> new BadRequestException("Föräldern hittades inte."));
             if (roleLookup.roleOf(parent) != ClubRole.PARENT) {
-                throw new BadRequestException("parentId must point to a user with role PARENT");
+                throw new BadRequestException("Den valda användaren är inte en förälder.");
             }
             if (!parent.isActive()) {
-                throw new BadRequestException("Cannot link an inactive parent");
+                throw new BadRequestException("Det går inte att koppla en inaktiv förälder.");
             }
             player.setParentId(parentId);
         }
@@ -326,7 +326,7 @@ public class UserService {
                 parent.setName(parentName.trim());
             }
             if (parentEmail != null) {
-                requireNonBlank(parentEmail, "Parent email is required");
+                requireNonBlank(parentEmail, "Ange förälderns e-postadress.");
                 assertEmailAvailable(parentEmail, parent.getId());
                 parent.setEmail(parentEmail.trim());
             }
@@ -351,10 +351,10 @@ public class UserService {
         // Same team rule as create and update. A player with no team is not "on my team".
         assertCanManageTeam(player.getTeamId());
         if (roleLookup.roleOf(player) != ClubRole.PLAYER) {
-            throw new BadRequestException("Only a PLAYER can be removed this way");
+            throw new BadRequestException("Bara en spelare kan tas bort på det här sättet.");
         }
         if (!player.isActive()) {
-            throw new BadRequestException("Player is already inactive");
+            throw new BadRequestException("Spelaren är redan inaktiv.");
         }
         player.setActive(false);
         // #85: the membership ends today. Kept so old attendance can be traced.
@@ -368,7 +368,7 @@ public class UserService {
         }
         userRepository.findByEmail(email.trim()).ifPresent(other -> {
             if (!other.getId().equals(currentUserId)) {
-                throw new BadRequestException("Email already in use");
+                throw new BadRequestException("E-postadressen används redan.");
             }
         });
     }
@@ -379,7 +379,7 @@ public class UserService {
         }
         userRepository.findByMobilePhoneNumber(mobilePhoneNumber.trim()).ifPresent(other -> {
             if (!other.getId().equals(currentUserId)) {
-                throw new BadRequestException("Phone number already in use");
+                throw new BadRequestException("Telefonnumret används redan.");
             }
         });
     }
@@ -406,9 +406,9 @@ public class UserService {
             if (creating) {
                 return new BadRequestException(COACH_CREATE_REJECTED);
             }
-            return new BadRequestException("Could not update the player");
+            return new BadRequestException("Det gick inte att uppdatera spelaren.");
         }
-        return new BadRequestException("Shirt number already in use");
+        return new BadRequestException("Tröjnumret används redan.");
     }
 
     private void requireNonBlank(String value, String message) {
@@ -463,7 +463,7 @@ public class UserService {
     public AppUser changeUserRole(Long id, String roleName) {
         AppUser user = getUserById(id);
         Role newRole = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new BadRequestException("This role does not exist"));
+                .orElseThrow(() -> new BadRequestException("Rollen finns inte."));
 
         ClubRole currentRole = roleLookup.roleOf(user);
         ClubRole requestedRole = ClubRole.fromName(newRole.getName());
@@ -489,7 +489,7 @@ public class UserService {
             case OWN_ACCOUNT -> throw new AccessDeniedException(CANNOT_CHANGE_OWN_ROLE);
             case CLUB_LEAD_ROLE -> throw new AccessDeniedException(CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD);
             case ONLY_PLAYER_TO_COACH -> throw new AccessDeniedException(CHAIRMAN_MAY_ONLY_PROMOTE_PLAYER);
-            default -> throw new AccessDeniedException("Only ADMIN or CHAIRMAN can change roles");
+            default -> throw new AccessDeniedException("Bara admin och ordförande kan ändra roller.");
         }
     }
 
@@ -532,7 +532,7 @@ public class UserService {
             }
             case OWN_ACCOUNT -> throw new AccessDeniedException(CANNOT_RESET_OWN_PASSWORD);
             case CLUB_LEAD_ROLE -> throw new AccessDeniedException(CHAIRMAN_CANNOT_RESET_CLUB_LEAD);
-            default -> throw new AccessDeniedException("Only ADMIN or CHAIRMAN can reset passwords");
+            default -> throw new AccessDeniedException("Bara admin och ordförande kan återställa lösenord.");
         }
     }
 

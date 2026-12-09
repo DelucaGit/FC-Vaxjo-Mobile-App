@@ -288,9 +288,9 @@ test('shows the error instead of the placeholder when loading fails', async () =
   t.listTrainingAttendance.mockReturnValue(list.promise);
   await renderScreen();
 
-  await list.reject(new Error('Training not found'));
+  await list.reject(new Error('Träningen hittades inte.'));
 
-  expect(await screen.findByText('Training not found')).toBeTruthy();
+  expect(await screen.findByText('Träningen hittades inte.')).toBeTruthy();
   expect(screen.queryByLabelText('Laddar')).toBeNull();
 });
 

@@ -37,7 +37,7 @@ public class AttendanceRoster {
             "Spelaren har godkänd ledighet och står som ursäktad. Det går inte att ändra.";
 
     static final String SOMEONE_UNMARKED =
-            "All players must be marked before the attendance list can be frozen";
+            "Alla spelare måste markeras innan närvarolistan kan låsas.";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -101,15 +101,15 @@ public class AttendanceRoster {
     public AttendanceRow mark(Activity activity, Long playerUserId, String statusName) {
         assertNotCancelled(activity);
         if (activity.attendanceLockedAt() != null) {
-            throw new BadRequestException("The attendance list for this " + activity.noun()
-                    + " is frozen and can no longer be changed");
+            throw new BadRequestException("Närvarolistan för den här " + activity.noun()
+                    + " är låst och kan inte längre ändras.");
         }
         startRule.assertAttendanceOpen(activity.startsAt());
 
         AttendanceStatus status = parseStatus(statusName);
         if (!isLivePlayer(activity.teamId(), playerUserId)) {
             throw new BadRequestException(
-                    "This player is not on the attendance list for this " + activity.noun());
+                    "Spelaren finns inte på närvarolistan för den här " + activity.noun() + ".");
         }
         if (status != AttendanceStatus.EXCUSED && activity.hasApprovedLeave(playerUserId)) {
             throw new BadRequestException(APPROVED_LEAVE_KEEPS_EXCUSED);
@@ -176,18 +176,18 @@ public class AttendanceRoster {
 
     private void assertNotCancelled(Activity activity) {
         if (activity.isCancelled()) {
-            throw new BadRequestException("This " + activity.noun() + " is cancelled");
+            throw new BadRequestException("Den här " + activity.noun() + " är inställd.");
         }
     }
 
     private static AttendanceStatus parseStatus(String statusName) {
         if (statusName == null || statusName.isBlank()) {
-            throw new BadRequestException("status is required (PRESENT, ABSENT, or EXCUSED)");
+            throw new BadRequestException("Välj en status: PRESENT, ABSENT eller EXCUSED.");
         }
         try {
             return AttendanceStatus.valueOf(statusName.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("status must be PRESENT, ABSENT, or EXCUSED");
+            throw new BadRequestException("Okänd status. Använd PRESENT, ABSENT eller EXCUSED.");
         }
     }
 

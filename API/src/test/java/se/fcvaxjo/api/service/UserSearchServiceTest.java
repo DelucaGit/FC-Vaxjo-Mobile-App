@@ -100,6 +100,6 @@ class UserSearchServiceTest {
         NotFoundException ex = assertThrows(NotFoundException.class,
                 () -> userSearchService.searchByPlayerNumber(22));
 
-        assertEquals("User not found", ex.getMessage());
+        assertEquals("Användaren hittades inte.", ex.getMessage());
     }
 }
