@@ -100,15 +100,9 @@ export function MatchForm({ values, onChange, children }: Props) {
   );
 }
 
-/** An error under the match form, in the warning color. */
-export function MatchFormError({ message }: { message: string | null }) {
-  return message ? <Text style={styles.error}>{message}</Text> : null;
-}
-
 const styles = StyleSheet.create({
   form: { padding: spacing.page, gap: spacing.md },
   // Same look as the label inside Field.
   field: { gap: spacing.xs },
   label: { ...type.meta, color: colors.text },
-  error: { ...type.body, color: colors.warning },
 });

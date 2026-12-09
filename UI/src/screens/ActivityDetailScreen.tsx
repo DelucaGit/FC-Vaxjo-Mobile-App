@@ -10,6 +10,8 @@ import { isMember } from '../auth/roles';
 import {
   Button,
   DateText,
+  errorMessage,
+  ErrorText,
   InfoRow,
   List,
   Row,
@@ -18,7 +20,6 @@ import {
   Screen,
   SectionLabel,
   SkeletonList,
-  errorMessage,
   useScreenData,
   useToast,
 } from '../components/ui';
@@ -30,7 +31,6 @@ import {
 } from '../components/activities/attendanceCount';
 import { CoachList, type Coach } from '../components/activities/CoachList';
 import { MemberActivityInfo, type MemberDetail } from '../components/activities/MemberActivityInfo';
-import { ErrorText } from '../components/activities/TrainingForm';
 import { activityAdapter } from '../lib/activities/activityAdapter';
 import { leaveRequestFor } from '../lib/leave/leaveForActivity';
 import { cancelledLabel, type Aktivitet } from '../lib/activities/aktivitet';

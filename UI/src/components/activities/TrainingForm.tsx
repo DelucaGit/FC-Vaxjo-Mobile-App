@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Field } from '../ui';
-import { colors, spacing, type } from '../../theme';
+import { spacing } from '../../theme';
 import type { TrainingFormValues } from './trainingValues';
 
 type Props = {
@@ -49,17 +49,8 @@ export function TrainingForm({ values, onChange, dateLabel = 'Datum' }: Props) {
   );
 }
 
-/** A server or network error, in the warning color. */
-export function ErrorText({ message }: { message: string | null }) {
-  if (!message) {
-    return null;
-  }
-  return <Text style={[type.body, styles.error]}>{message}</Text>;
-}
-
 const styles = StyleSheet.create({
   form: { gap: spacing.page, padding: spacing.page },
   pair: { flexDirection: 'row', gap: spacing.md },
   half: { flex: 1 },
-  error: { color: colors.warning, paddingHorizontal: spacing.page, paddingTop: spacing.page },
 });

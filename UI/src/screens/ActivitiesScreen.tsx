@@ -16,6 +16,7 @@ import { isClubWide } from '../auth/permissions';
 import {
   DateText,
   Empty,
+  ErrorText,
   FAB_SPACE,
   FabMenu,
   List,
@@ -36,7 +37,6 @@ import {
   unmarkedLabel,
   type AttendanceCount,
 } from '../components/activities/attendanceCount';
-import { ErrorText } from '../components/activities/TrainingForm';
 import { HomeTimelineView } from '../components/home';
 import {
   cancelledLabel,

@@ -6,12 +6,11 @@ import {
   listLeaveRequests,
   type LeaveRequest,
 } from '../api/leaveRequests';
-import { ErrorText } from '../components/activities/TrainingForm';
-import { LeaveAction } from '../components/home';
 import {
   Button,
   Empty,
   errorMessage,
+  ErrorText,
   Field,
   List,
   Row,
@@ -22,6 +21,7 @@ import {
   useScreenData,
   useToast,
 } from '../components/ui';
+import { LeaveAction } from '../components/home';
 import { activityDateLabel } from '../lib/dates';
 import { LEAVE_REASONS } from '../lib/leave/leaveLabels';
 import { colors, radii, shadows, spacing, type } from '../theme';

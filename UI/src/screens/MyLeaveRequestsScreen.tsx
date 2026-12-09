@@ -6,14 +6,12 @@ import {
   type LeaveRequest,
 } from '../api/leaveRequests';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorText } from '../components/activities/TrainingForm';
-import { LeaveAction } from '../components/home';
-import { ChildPicker, useChildPicker } from '../components/schedule/ChildPicker';
 import {
   Button,
   Confirm,
   Empty,
   errorMessage,
+  ErrorText,
   List,
   Row,
   RowMeta,
@@ -23,6 +21,8 @@ import {
   useScreenData,
   useToast,
 } from '../components/ui';
+import { LeaveAction } from '../components/home';
+import { ChildPicker, useChildPicker } from '../components/schedule/ChildPicker';
 import { activityDateLabel } from '../lib/dates';
 import { LEAVE_REASONS } from '../lib/leave/leaveLabels';
 import { colors, spacing, type } from '../theme';

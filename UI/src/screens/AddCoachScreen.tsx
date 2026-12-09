@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { addTeamCoach, listTeamCoaches } from '../api/teams';
 import { listUsers, type ClubUser } from '../api/users';
-import { ErrorText } from '../components/teams/ErrorText';
 import {
   Empty,
   errorMessage,
+  ErrorText,
   Field,
   List,
   Row,
@@ -14,6 +14,7 @@ import {
   RowTitle,
   Screen,
   SkeletonList,
+  useScreenDataOnMount,
   useToast,
 } from '../components/ui';
 import type { AppStackParamList } from '../navigation/types';
@@ -21,29 +22,24 @@ import { spacing } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'AddCoach'>;
 
-/** Active coaches who are not already in the team. */
 function availableCoaches(users: readonly ClubUser[], inTeam: readonly ClubUser[]): ClubUser[] {
   const taken = new Set(inTeam.map((coach) => coach.id));
   return users.filter((user) => user.roleName === 'COACH' && user.active && !taken.has(user.id));
 }
 
-/**
- * Lägg till tränare (spec section 7): a searchable list of coaches.
- * A tap adds the coach and goes back to Lagsida.
- */
 export default function AddCoachScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { teamId } = route.params;
-  const [coaches, setCoaches] = useState<ClubUser[] | null>(null);
   const [query, setQuery] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    Promise.all([listUsers(), listTeamCoaches(teamId)])
-      .then(([users, inTeam]) => setCoaches(availableCoaches(users, inTeam)))
-      .catch((e) => setError(errorMessage(e)));
+  const load = useCallback(async () => {
+    const [users, inTeam] = await Promise.all([listUsers(), listTeamCoaches(teamId)]);
+    return availableCoaches(users, inTeam);
   }, [teamId]);
+  const { data: coaches, error: loadError } = useScreenDataOnMount(load);
+  const error = addError ?? loadError;
 
   async function add(coach: ClubUser) {
     if (adding) {
@@ -55,7 +51,7 @@ export default function AddCoachScreen({ navigation, route }: Props) {
       toast.show('Tränaren är tillagd');
       navigation.goBack();
     } catch (e) {
-      setError(errorMessage(e));
+      setAddError(errorMessage(e));
       setAdding(false);
     }
   }

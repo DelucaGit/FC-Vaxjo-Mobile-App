@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Users } from 'lucide-react-native';
@@ -12,11 +12,17 @@ import {
 import { trainingTypeName } from '../api/trainingTypes';
 import { useAuth } from '../auth/AuthContext';
 import { canSetPastActivityTime } from '../auth/permissions';
-import { Screen, SkeletonList, useToast } from '../components/ui';
+import {
+  errorMessage,
+  ErrorText,
+  Screen,
+  SkeletonList,
+  useScreenDataOnMount,
+  useToast,
+} from '../components/ui';
 import { Guide, GuideOption, type GuideStep } from '../components/ui/Guide';
 import { MonthCalendar } from '../components/ui/MonthCalendar';
 import { TimeWheel } from '../components/ui/TimeWheel';
-import { ErrorText } from '../components/activities/TrainingForm';
 import { venueGuideStep } from '../components/activities/VenueStep';
 import { toTrainingPayload } from '../components/activities/trainingValues';
 import { PAST_START_MESSAGE, isPastStart } from '../lib/activities/startTime';
@@ -95,12 +101,6 @@ function startTeam(teams: readonly Team[], wanted: number | undefined): number |
   return teams.length === 1 ? teams[0].id : null;
 }
 
-/**
- * "Ny träning" as a Guide (issue #216): Lag, Dag, Tid, Plats, Upprepa, then a summary.
- * Plats is picked from the club's saved venues and is required (issue #218).
- * Opened from the menu (no params, a football training) or from the start page's plus
- * button (team and type picked there). After saving the coach lands on the start page.
- */
 export default function NewTrainingScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { session } = useAuth();
@@ -108,26 +108,11 @@ export default function NewTrainingScreen({ navigation, route }: Props) {
   const type = route.params?.type ?? 'FOOTBALL';
   const wantedTeam = route.params?.teamId;
   const title = route.params?.type ? trainingTypeName(type) : 'Ny träning';
-  const [teams, setTeams] = useState<Team[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadTeams = useCallback(() => loadVisibleTeams(role), [role]);
+  const { data: teams, error: loadError } = useScreenDataOnMount(loadTeams);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // Plats step's edit mode (issue #218). Its "Redigera" sits in the Guide's question row.
   const [editingVenues, setEditingVenues] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    loadVisibleTeams(role)
-      .then((list) => {
-        if (active) setTeams(list);
-      })
-      .catch((e: Error) => {
-        if (active) setLoadError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [role]);
 
   const exit = () => navigation.goBack();
 
@@ -275,7 +260,7 @@ export default function NewTrainingScreen({ navigation, route }: Props) {
       // The start page reloads on focus and shows the new training.
       navigation.popTo('Activities');
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
       setSaving(false);
     }
   };

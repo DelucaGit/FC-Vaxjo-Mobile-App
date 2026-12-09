@@ -10,15 +10,15 @@ import {
 import {
   Button,
   Confirm,
+  errorMessage,
+  ErrorText,
   Field,
   SkeletonList,
-  errorMessage,
   useScreenDataOnMount,
   useToast,
 } from '../ui';
 import { GuideOption, type GuideStep } from '../ui/Guide';
 import { colors, fonts, radius, sizes, spacing, type } from '../../theme';
-import { ErrorText } from './TrainingForm';
 
 export const NO_VENUES_MESSAGE = 'Det finns inga sparade platser än.';
 

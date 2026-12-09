@@ -1,45 +1,39 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getTeam, removeTeamCoach } from '../api/teams';
 import type { ClubUser } from '../api/users';
-import { ErrorText } from '../components/teams/ErrorText';
+import {
+  Button,
+  Confirm,
+  errorMessage,
+  ErrorText,
+  Screen,
+  SkeletonList,
+  useRefresh,
+  useScreenDataOnMount,
+  useToast,
+} from '../components/ui';
 import { TeamRoster } from '../components/teams/TeamRoster';
 import { useTeamRoster } from '../components/teams/useTeamRoster';
-import { Button, Confirm, errorMessage, Screen, SkeletonList, useRefresh, useToast } from '../components/ui';
 import type { AppStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'TeamDetail'>;
 
-/**
- * Lagsida (Ordförande, Admin; spec section 7). Like Laget, but coaches can be
- * added ("Lägg till tränare") and removed ("Ta bort" with a confirm dialog).
- */
 export default function TeamDetailScreen({ navigation, route }: Props) {
   const toast = useToast();
   const { teamId } = route.params;
-  const [teamName, setTeamName] = useState('Lag');
   const [actionError, setActionError] = useState<string | null>(null);
   const [coachToRemove, setCoachToRemove] = useState<ClubUser | null>(null);
+  const loadTeam = useCallback(() => getTeam(teamId), [teamId]);
+  const team = useScreenDataOnMount(loadTeam);
   const roster = useTeamRoster(teamId);
 
-  const loadName = useCallback(
-    () =>
-      getTeam(teamId)
-        .then((team) => setTeamName(team.name))
-        .catch((e) => setActionError(errorMessage(e))),
-    [teamId],
-  );
-
-  useEffect(() => {
-    void loadName();
-  }, [loadName]);
-
-  // Pulling down loads the team name and its coaches and players again.
+  const { reload: reloadTeam } = team;
   const { reload: reloadRoster } = roster;
   const loadAll = useCallback(async () => {
     setActionError(null);
-    await Promise.all([loadName(), reloadRoster()]);
-  }, [loadName, reloadRoster]);
+    await Promise.all([reloadTeam(), reloadRoster()]);
+  }, [reloadTeam, reloadRoster]);
   const refresh = useRefresh(loadAll);
 
   async function removeCoach() {
@@ -60,7 +54,7 @@ export default function TeamDetailScreen({ navigation, route }: Props) {
 
   return (
     <Screen
-      title={teamName}
+      title={team.data?.name ?? 'Lag'}
       onBack={() => navigation.goBack()}
       refresh={refresh}
       bottom={
@@ -71,7 +65,7 @@ export default function TeamDetailScreen({ navigation, route }: Props) {
         />
       }
     >
-      <ErrorText message={actionError ?? roster.error} />
+      <ErrorText message={actionError ?? team.error ?? roster.error} />
       {!roster.error && !roster.loaded ? <SkeletonList /> : null}
       {!roster.error && roster.loaded ? (
         <TeamRoster

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { Team } from '../api/teams';
 import { createUser } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -15,9 +14,16 @@ import {
   ParentPicker,
   parentRequest,
   type ParentChoice,
-  type ParentOption,
 } from '../components/players/ParentPicker';
-import { Button, Field, Screen, SectionLabel, SelectField, useToast } from '../components/ui';
+import {
+  Button,
+  Field,
+  Screen,
+  SectionLabel,
+  SelectField,
+  useScreenDataOnMount,
+  useToast,
+} from '../components/ui';
 import { parseShirtNumber, playerSaveErrorMessage } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
@@ -25,44 +31,33 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'NewPlayer'>;
 
-/** Ny spelare (spec section 7): a player always gets exactly one parent. */
 export default function NewPlayerScreen({ navigation, route }: Props) {
   const toast = useToast();
   const role = useAuth().session?.roleName;
   const startTeamId = route.params?.teamId ?? null;
 
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [parents, setParents] = useState<ParentOption[]>([]);
+  const load = useCallback(async () => {
+    const teams = await loadVisibleTeams(role);
+    const parents = await loadParentOptions(role, teams);
+    return { teams, parents };
+  }, [role]);
+  const { data: options, error: loadError } = useScreenDataOnMount(load);
+  const teams = options?.teams ?? [];
+  const parents = options?.parents ?? [];
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [shirt, setShirt] = useState('');
-  const [teamId, setTeamId] = useState<number | null>(null);
+  const [pickedTeamId, setTeamId] = useState<number | null>(null);
   const [parent, setParent] = useState<ParentChoice>(EMPTY_PARENT_CHOICE);
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedAccount[] | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const visible = await loadVisibleTeams(role);
-        const options = await loadParentOptions(role, visible);
-        if (!active) return;
-        setTeams(visible);
-        setParents(options);
-        if (startTeamId != null && visible.some((t) => t.id === startTeamId)) {
-          setTeamId(startTeamId);
-        }
-      } catch (e) {
-        if (active) setError(playerSaveErrorMessage(e));
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [role, startTeamId]);
+  const startTeamIsVisible = teams.some((team) => team.id === startTeamId);
+  const teamId = pickedTeamId ?? (startTeamIsVisible ? startTeamId : null);
+  const error = saveError ?? loadError;
 
   const shirtNumber = parseShirtNumber(shirt);
   const parentLink = parentRequest(parent);
@@ -76,7 +71,7 @@ export default function NewPlayerScreen({ navigation, route }: Props) {
   async function save() {
     if (!valid || teamId == null || parentLink == null) return;
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
       const user = await createUser({
         name: name.trim(),
@@ -90,7 +85,7 @@ export default function NewPlayerScreen({ navigation, route }: Props) {
       setCreated(createdAccounts(user));
       toast.show('Spelaren är tillagd');
     } catch (e) {
-      setError(playerSaveErrorMessage(e));
+      setSaveError(playerSaveErrorMessage(e));
       setSaving(false);
     }
   }
