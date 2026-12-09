@@ -2,12 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Working agreement (from `.cursor/rules/`)
+## Working agreement
 
-- **The developer writes the code; Claude plans, guides and reviews.** Claude does not write or edit code (tests and config included) unless Marcel explicitly asks for it for that specific task.
-  - **Review order:** Marcel first reviews his own diff and notes in the PR what he thinks is weakest. Then Claude reviews and posts the result as a PR comment, never as a code change: bugs and edge cases, security, error handling, missing tests, and things that will be hard to change later. Each finding gets a severity (must fix / should fix / can wait) and a short why. Marcel decides what gets fixed.
-  - **Hint ladder:** when Marcel hits an error, Claude goes one step at a time: (1) a question, (2) a hint about where to look, (3) an explanation of the cause, (4) the solution, only on request. Marcel can ask to jump to a later step.
-  - Prefer small, readable steps over big rewrites or clever abstractions, and warn early if a change would make the structure messy. This replaces the older "AI writes, developer understands" rule and the "mentor mode" rule in `.cursor/rules/mentor-mode.mdc`.
+- **Claude writes the code; Marcel reads, decides and approves.** After each change, Claude explains in plain, junior-friendly language what changed and why. This replaces the older rule where Marcel wrote the code himself.
+  - Marcel wants to read the code on his own, so readable code comes first: small, readable steps over big rewrites or clever abstractions. Warn early if a change would make the structure messy.
+  - Keep refactors (moves, renames) in their own PRs, apart from behaviour changes.
 - `LK_POSTS.md` is local only and gitignored. Never stage, commit, or push it.
 - **Kanban on GitHub Issues** replaces Jira. Issues are linked with "Blocked by"; phase 1 is the milestone "Fas 1: Pilot" (spec #57), with at most 2 issues in progress. Stories use plain language (`As a ____ I would like to ____ because ____.`); tasks use **Add / Why / Done when**.
 - **Vertical slices.** Each issue goes all the way: DB → API → app → real phone.
@@ -19,6 +18,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repo layout
 
 Monorepo: `API/` is a Java 21 / Spring Boot 4 backend with PostgreSQL. `UI/` is an Expo (React Native) app. `docs/` holds the API contract, ADRs, the gap analysis, and the role test matrix. `logs/` is an Obsidian developer log, not code.
+
+## Naming
+
+- **Code is in English; text the user sees is in Swedish.** Variables, functions, types, file names and folder names are English. Button labels, headings and error messages shown in the app are Swedish.
+- `GLOSSARY.md` decides the English word for each Swedish domain term: the word in parentheses is the name in code, for example "Aktivitet (Activity)". One concept gets one name; do not add aliases.
 
 ## API contract
 
@@ -45,7 +49,21 @@ PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-DexcludedGroups="`).
 - **Profiles.** No profile is active by default, which is deliberately safe: SQL logging is off and no demo data is seeded. `dev` turns on SQL logging and `DemoClubSeeder`. `prod` keeps logging off. Set the profile in the shell, not in `API/.env`, because `springboot4-dotenv` loads `.env` after the profile has already been chosen.
 - **Secrets.** `API/.env` (see `.env.example`) holds `DB_PASSWORD` and `JWT_SECRET`. The API will not start if `JWT_SECRET` is missing or under 32 bytes. It also holds `BOOTSTRAP_ADMIN_PASSWORD` and `DEMO_PASSWORD`; if one is empty, that seeder does nothing.
 - **Pre-commit hook.** `.githooks/pre-commit` runs gitleaks or a pattern check and blocks staged `.env` files. Enable it with `git config core.hooksPath .githooks`.
-- **Layers.** Code goes controller → service → repository → model, with DTOs in `DTO/`. Errors are thrown as `BadRequestException` / `NotFoundException` / `UnauthorizedException` and mapped to `{"message": ...}` by `ApiExceptionHandler`. The schema comes from `ddl-auto=update`; there is no Flyway or Liquibase.
+- **Layers.** Code goes controller → service → repository → model, with DTOs in `DTO/`. Each package has one job:
+
+  | Package | Holds |
+  |---|---|
+  | `controller/` | Receives HTTP calls and checks roles (`@PreAuthorize`). No logic. |
+  | `service/` | Only classes named `…Service` that carry out one thing a user does (create a training, search users). |
+  | `activity/` | The rules shared by trainings and matches: attendance, when an activity starts, freezing the list. |
+  | `security/` | Login, JWT, who is calling (`CallerAccess`) and the login attempt limit. |
+  | `seed/` | Data inserted when the API starts (admin, roles, demo club). |
+  | `repository/` | Database queries. Must not import from `service/`. |
+  | `model/` | Entities (tables) and enums. |
+  | `DTO/` | What goes in and out as JSON. |
+  | `config/`, `exception/` | Spring configuration, and the exceptions plus `ApiExceptionHandler`. |
+
+  A class belongs in `service/` only if it is named `…Service` and does something a user asked for. Errors are thrown as `BadRequestException` / `NotFoundException` / `UnauthorizedException` and mapped to `{"message": ...}` by `ApiExceptionHandler`. The schema comes from `ddl-auto=update`; there is no Flyway or Liquibase.
 - **Auth.** `SecurityConfig` is stateless JWT. Only `POST /api/auth/login` is public. `JwtAuthFilter` checks every token against the database through `AccountAccessService.tokenStillMatchesAccount`, so deactivating an account, changing a role, or changing the password invalidates older tokens right away. The role inside the JWT is never trusted on its own. There is also `/api/auth/refresh` and `/api/auth/change-password`; a seeded user can have `mustChangePassword`.
 - **Authorization has two layers** (ADR 0006):
   1. Role checks: `@PreAuthorize` on controller methods.
@@ -69,7 +87,8 @@ npm run lint
 npm run typecheck
 ```
 
-- **Navigation.** The app uses React Navigation (bottom tabs), not Expo Router; see ADR 0005. In `App.tsx`, `RootNavigator` shows Login, then ChangePassword when `mustChangePassword` is set, then `MainTabs`, whose tabs depend on the user's role (`src/auth/roles.ts`).
+- **Navigation.** The app uses React Navigation, not Expo Router; see ADR 0005. There is no tab bar (ADR 0012). In `App.tsx`, `RootNavigator` shows Login, then ChangePassword when `mustChangePassword` is set, then `MainStack` (`src/navigation/MainStack.tsx`), one native stack with a menu that depends on the user's role (`src/navigation/menuForRole.ts`).
+- **Folders.** See "Where code lives" in `UI/AGENTS.md`.
 - **HTTP.** Every request goes through `apiFetch` in `src/api/http.ts`.
   - It attaches the bearer token. On a 401 it refreshes once and retries; if that fails, it clears the session and calls the `onUnauthorized` handler registered by `AuthProvider`.
   - `auth.ts` registers the refresh function with `setRefreshSession` instead of being imported by `http.ts`, which avoids a circular import.
