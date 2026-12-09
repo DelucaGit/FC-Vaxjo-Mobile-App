@@ -12,8 +12,9 @@ import {
   Screen,
   Segmented,
   type Option,
+  errorMessage,
 } from '../components/ui';
-import { errorText, isNotFound, roleAndTeam } from '../components/users/userHelpers';
+import { isNotFound, roleAndTeam } from '../components/users/userHelpers';
 import { searchUsers, type ClubUser, type UserSearch } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import type { AppStackParamList } from '../navigation/types';
@@ -70,7 +71,7 @@ export default function SearchScreen({ navigation }: Props) {
         setResults([]);
       } else {
         setResults(null);
-        setError(errorText(e));
+        setError(errorMessage(e));
       }
     } finally {
       setLoading(false);

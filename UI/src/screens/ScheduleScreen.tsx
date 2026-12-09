@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
-import { listMyMatches, listMyTrainings } from '../api/my';
+import { listMyMatches, listMyTrainings } from '../api/mySchedule';
 import type { ActivityWhen } from '../api/request';
 import { useAuth } from '../auth/AuthContext';
 import { HomeTimelineView } from '../components/home';

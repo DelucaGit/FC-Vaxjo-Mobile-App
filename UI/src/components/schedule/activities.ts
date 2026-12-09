@@ -1,4 +1,4 @@
-import type { MyTraining } from '../../api/my';
+import type { MyTraining } from '../../api/mySchedule';
 
 const STATUS_LABELS = {
   PRESENT: 'Närvarande',

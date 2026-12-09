@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { listMatchAttendance, listMatches } from '../api/matches';
-import { listMyChildren, listMyMatches, listMyTrainings } from '../api/my';
+import { listMyChildren, listMyMatches, listMyTrainings } from '../api/mySchedule';
 import { listMyTeams, listTeams } from '../api/teams';
 import { listTrainingAttendance, listTrainings } from '../api/trainings';
 import { pullToRefresh } from '../test/pullToRefresh';
 import PastActivitiesScreen from './PastActivitiesScreen';
 
-jest.mock('../api/my', () => ({
+jest.mock('../api/mySchedule', () => ({
   listMyChildren: jest.fn(),
   listMyTrainings: jest.fn(),
   listMyMatches: jest.fn(),

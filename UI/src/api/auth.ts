@@ -2,8 +2,6 @@ import { API_BASE_URL } from './config';
 import { AuthSession, clearSession, getToken, saveSession } from './authStorage';
 import { apiFetch, readErrorMessage, setRefreshSession } from './http';
 
-export type LoginResult = AuthSession;
-
 function toSession(data: {
   token: string;
   userId: number;
@@ -24,7 +22,7 @@ function toSession(data: {
 export const TOO_MANY_LOGIN_ATTEMPTS_MESSAGE =
   'För många inloggningsförsök. Försök igen om 15 minuter.';
 
-export async function login(email: string, password: string): Promise<LoginResult> {
+export async function login(email: string, password: string): Promise<AuthSession> {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -47,7 +45,7 @@ export async function login(email: string, password: string): Promise<LoginResul
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
-): Promise<LoginResult> {
+): Promise<AuthSession> {
   const response = await apiFetch(`${API_BASE_URL}/auth/change-password`, {
     method: 'POST',
     body: JSON.stringify({ currentPassword, newPassword }),
@@ -67,7 +65,7 @@ export async function changePassword(
  * The API has no separate refresh token. The Bearer value is the current JWT.
  * Uses raw fetch so the 401 retry inside apiFetch does not call itself.
  */
-export async function refreshSession(): Promise<LoginResult> {
+export async function refreshSession(): Promise<AuthSession> {
   const token = await getToken();
   if (!token) {
     throw new Error('No session to refresh');

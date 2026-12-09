@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -47,7 +46,6 @@ public class CallerAccess {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
 
-    @Autowired
     public CallerAccess(
             TeamCoachRepository teamCoachRepository,
             UserRepository userRepository,
@@ -55,14 +53,6 @@ public class CallerAccess {
         this.teamCoachRepository = teamCoachRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
-    }
-
-    /**
-     * Team scope only, for unit tests that never ask about a person.
-     * The person-scope methods throw IllegalStateException on this instance.
-     */
-    public CallerAccess(TeamCoachRepository teamCoachRepository) {
-        this(teamCoachRepository, null, null);
     }
 
     /**
@@ -108,7 +98,6 @@ public class CallerAccess {
         if (caller.role() != ClubRole.PARENT) {
             return List.of();
         }
-        requirePersonScope();
         List<AppUser> children = new ArrayList<>();
         for (AppUser child : userRepository.findByParentIdAndActiveTrue(caller.userId())) {
             if (isActivePlayer(child)) {
@@ -132,7 +121,6 @@ public class CallerAccess {
             if (!personId.equals(caller.userId())) {
                 return Optional.empty();
             }
-            requirePersonScope();
             return userRepository.findById(personId).filter(this::isActivePlayer);
         }
         for (AppUser child : ownChildren(caller)) {
@@ -169,12 +157,6 @@ public class CallerAccess {
                 .map(Role::getName)
                 .filter(PLAYER::equals)
                 .isPresent();
-    }
-
-    private void requirePersonScope() {
-        if (userRepository == null || roleRepository == null) {
-            throw new IllegalStateException("This CallerAccess was built for team scope only");
-        }
     }
 
     private static ClubRole roleOf(Authentication auth) {

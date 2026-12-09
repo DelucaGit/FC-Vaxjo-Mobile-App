@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
-import type { MyChild, MyCoach } from '../api/my';
-import { listMyChildren, listMyCoaches } from '../api/my';
+import type { MyChild, MyCoach } from '../api/mySchedule';
+import { listMyChildren, listMyCoaches } from '../api/mySchedule';
 import type { ClubUser } from '../api/users';
-import { getUserById } from '../api/users';
+import { getUser } from '../api/users';
 import { pullToRefresh } from '../test/pullToRefresh';
 import CoachesScreen from './CoachesScreen';
 
@@ -13,18 +13,18 @@ jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: mockSession }),
 }));
 
-jest.mock('../api/my', () => ({
+jest.mock('../api/mySchedule', () => ({
   listMyChildren: jest.fn(),
   listMyCoaches: jest.fn(),
 }));
 
 jest.mock('../api/users', () => ({
-  getUserById: jest.fn(),
+  getUser: jest.fn(),
 }));
 
 const mockChildren = listMyChildren as jest.MockedFunction<typeof listMyChildren>;
 const mockCoaches = listMyCoaches as jest.MockedFunction<typeof listMyCoaches>;
-const mockGetUser = getUserById as jest.MockedFunction<typeof getUserById>;
+const mockGetUser = getUser as jest.MockedFunction<typeof getUser>;
 
 const johan: MyCoach = {
   id: 3,

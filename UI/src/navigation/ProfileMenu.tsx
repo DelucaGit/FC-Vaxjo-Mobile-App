@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyRound, LogOut, type LucideIcon } from 'lucide-react-native';
-import { getUserById } from '../api/users';
+import { getUser } from '../api/users';
 import { roleLabel } from '../auth/roles';
 import { useScreenDataOnMount } from '../components/ui/useScreenData';
 import { colors, radii, shadows, sizes, spacing, type } from '../theme';
@@ -96,7 +96,7 @@ function ProfileRow({
  */
 export function useOwnName(userId: number | undefined): string | null {
   const load = useMemo(
-    () => (userId == null ? null : () => getUserById(userId).then((user) => user?.name || null)),
+    () => (userId == null ? null : () => getUser(userId).then((user) => user?.name || null)),
     [userId],
   );
   // A failed load (not allowed for this role) leaves the name null: the e-mail shows.

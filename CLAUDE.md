@@ -69,7 +69,7 @@ PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-DexcludedGroups="`).
   1. Role checks: `@PreAuthorize` on controller methods.
   2. Team scope: checks in the service layer (e.g. `TrainingService.assertCanManageTeam`) limit COACH to their own teams, using `team_coaches`.
 
-  Role rank is ADMIN > CHAIRMAN > COACH > PLAYER = PARENT, defined in `ClubRole`. The DB stores role ids, while JSON uses role names. A row's id in `roles` is not its rank. CHAIRMAN cannot assign ADMIN or CHAIRMAN. Nobody except ADMIN may change their own role. Turning a PLAYER into a COACH clears `playerNumber` (a unique column) and `parentId`.
+  Role rank is ADMIN > CHAIRMAN > COACH > PLAYER = PARENT; the roles themselves are the `ClubRole` enum. The DB stores role ids, while JSON uses role names. A row's id in `roles` is not its rank. CHAIRMAN cannot assign ADMIN or CHAIRMAN. Nobody except ADMIN may change their own role. Turning a PLAYER into a COACH clears `playerNumber` (a unique column) and `parentId`.
 - **Tests.**
   - Access tests extend `support/ClubApiTest`: a `@SpringBootTest` with MockMvc and the `test` profile that rolls back after each test. `ClubFixture` seeds two teams, Alfa and Beta. `Actor` sends a given person's token, and `Actor.ANON` sends none.
   - `security/access/` holds one test class per area, and `docs/testing/rollmatris.md` is the matrix they follow.

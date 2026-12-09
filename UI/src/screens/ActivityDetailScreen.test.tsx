@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { getMatch, listMatchAttendance, setMatchCancelled } from '../api/matches';
-import { getMyMatch, getMyTraining, listMyCoaches, type MyMatch, type MyTraining } from '../api/my';
+import { getMyMatch, getMyTraining, listMyCoaches, type MyMatch, type MyTraining } from '../api/mySchedule';
 import { listTeamCoaches } from '../api/teams';
 import { getTraining, listTrainingAttendance, setTrainingCancelled } from '../api/trainings';
 import type { ClubUser } from '../api/users';
@@ -17,7 +17,7 @@ jest.mock('../api/matches', () => ({
   listMatchAttendance: jest.fn(),
   setMatchCancelled: jest.fn(),
 }));
-jest.mock('../api/my', () => ({
+jest.mock('../api/mySchedule', () => ({
   getMyMatch: jest.fn(),
   getMyTraining: jest.fn(),
   listMyCoaches: jest.fn(),

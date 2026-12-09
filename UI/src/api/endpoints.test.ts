@@ -16,13 +16,13 @@ import {
   listMyChildren,
   listMyCoaches,
   listMyMatches,
-  listMyTeams,
   listMyTrainings,
-} from './my';
+} from './mySchedule';
 import {
   addTeamCoach,
   createTeam,
   getTeam,
+  listMyTeams,
   listTeamCoaches,
   listTeamPlayers,
   listTeams,

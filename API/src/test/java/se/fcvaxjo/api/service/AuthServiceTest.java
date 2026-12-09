@@ -30,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import se.fcvaxjo.api.DTO.LoginResponse;
 import se.fcvaxjo.api.exception.UnauthorizedException;
 import se.fcvaxjo.api.model.AppUser;
+import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
@@ -54,7 +55,10 @@ class AuthServiceTest {
 
     /** Real caller access, so the service reads the test's security context. No team-scope checks here. */
     @Spy
-    private CallerAccess callerAccess = new CallerAccess(Mockito.mock(TeamCoachRepository.class));
+    private CallerAccess callerAccess = new CallerAccess(
+            Mockito.mock(TeamCoachRepository.class),
+            Mockito.mock(UserRepository.class),
+            Mockito.mock(RoleRepository.class));
 
     @InjectMocks
     private AuthService authService;

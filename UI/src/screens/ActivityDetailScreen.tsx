@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyLeaveRequests } from '../api/leaveRequests';
-import { listMyCoaches } from '../api/my';
+import { listMyCoaches } from '../api/mySchedule';
 import { listTeamCoaches } from '../api/teams';
 import type { AttendanceRow } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';

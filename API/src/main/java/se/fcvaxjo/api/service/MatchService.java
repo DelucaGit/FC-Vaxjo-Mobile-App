@@ -65,17 +65,6 @@ public class MatchService {
         this.leaveRequestRepository = leaveRequestRepository;
     }
 
-    public Match createMatch(
-            Long teamId,
-            String opponent,
-            LocalDateTime kickoffAt,
-            String venue,
-            String homeAwayName,
-            Integer goalsFor,
-            Integer goalsAgainst) {
-        return createMatch(teamId, opponent, kickoffAt, null, venue, homeAwayName, goalsFor, goalsAgainst);
-    }
-
     /**
      * @param endsAt optional (issue #219). When set it must be after kickoffAt.
      */
@@ -122,10 +111,6 @@ public class MatchService {
         match.setGoalsAgainst(goalsAgainst);
         match.setCreatedByUserId(callerAccess.current().userId());
         return matchRepository.save(match);
-    }
-
-    public List<Match> listByTeam(Long teamId) {
-        return listByTeam(teamId, null);
     }
 
     /**

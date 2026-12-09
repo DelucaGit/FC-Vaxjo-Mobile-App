@@ -613,17 +613,17 @@ public class UserService {
      * Parent display name. Null when there is no parent, or the parent is inactive.
      * An inactive parent must not leak a name, email or phone (F4).
      */
-    public String getParentName(Long parentId) {
+    private String getParentName(Long parentId) {
         return fieldOnActiveParent(parentId, AppUser::getName);
     }
 
     /** Parent email. Null when there is no parent, or the parent is inactive. */
-    public String getParentEmail(Long parentId) {
+    private String getParentEmail(Long parentId) {
         return fieldOnActiveParent(parentId, AppUser::getEmail);
     }
 
     /** Parent phone. Null when there is no parent, or the parent is inactive. */
-    public String getParentMobilePhoneNumber(Long parentId) {
+    private String getParentMobilePhoneNumber(Long parentId) {
         return fieldOnActiveParent(parentId, AppUser::getMobilePhoneNumber);
     }
 
@@ -881,18 +881,18 @@ public class UserService {
 
     private AppUser findActiveUserByPlayerNumber(Integer playerNumber) {
         AppUser user = userRepository.findByPlayerNumber(playerNumber)
-                .orElseThrow(this::missingShirt);
+                .orElseThrow(this::userNotFound);
         if (!user.isActive()) {
-            throw missingShirt();
+            throw userNotFound();
         }
         return user;
     }
 
     private AppUser findActiveUserByPhone(String mobilePhoneNumber) {
         AppUser user = userRepository.findByMobilePhoneNumber(mobilePhoneNumber)
-                .orElseThrow(this::missingPhone);
+                .orElseThrow(this::userNotFound);
         if (!user.isActive()) {
-            throw missingPhone();
+            throw userNotFound();
         }
         return user;
     }
@@ -904,10 +904,10 @@ public class UserService {
     private AppUser findShirtOnOwnTeams(Integer playerNumber) {
         List<Long> teamIds = teamIdsThisCoachTrains();
         if (teamIds.isEmpty()) {
-            throw missingShirt();
+            throw userNotFound();
         }
         return userRepository.findByPlayerNumberAndActiveTrueAndTeamIdIn(playerNumber, teamIds)
-                .orElseThrow(this::missingShirt);
+                .orElseThrow(this::userNotFound);
     }
 
     /**
@@ -918,7 +918,7 @@ public class UserService {
     private AppUser findPhoneOnOwnTeams(String mobilePhoneNumber) {
         List<Long> teamIds = teamIdsThisCoachTrains();
         if (teamIds.isEmpty()) {
-            throw missingPhone();
+            throw userNotFound();
         }
         Optional<AppUser> onTeam = userRepository
                 .findByMobilePhoneNumberAndActiveTrueAndTeamIdIn(mobilePhoneNumber, teamIds);
@@ -941,7 +941,7 @@ public class UserService {
                 return parent.get();
             }
         }
-        throw missingPhone();
+        throw userNotFound();
     }
 
     private List<AppUser> searchOwnTeamsByName(String name) {
@@ -999,24 +999,6 @@ public class UserService {
             }
         }
         return parentIds;
-    }
-
-    /**
-     * Same sentence as a missing phone and as GET of a missing user (F2).
-     * The shirt number stays out of the body. The caller already sent it,
-     * and a log of the error would store it again (ADR 0004).
-     */
-    private NotFoundException missingShirt() {
-        return userNotFound();
-    }
-
-    /**
-     * Same words as GET of a missing user (S1-12).
-     * The number is not included. A phone number is personal data (ADR 0004).
-     * Inactive, missing, and "another team" all use this one sentence.
-     */
-    private NotFoundException missingPhone() {
-        return new NotFoundException("User not found");
     }
 
     private record SavedUser(AppUser user, String temporaryPassword) {

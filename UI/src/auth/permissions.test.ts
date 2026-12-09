@@ -11,14 +11,12 @@ import {
   isClubWide,
   TargetUser,
   Viewer,
-  visibleTeams,
 } from './permissions';
 import { ClubRoleName } from './roles';
 
 // Team 1 = P12 Alfa (the viewer's own team), team 2 = P12 Beta.
 const ALFA = { id: 1, name: 'P12 Alfa' };
 const BETA = { id: 2, name: 'P12 Beta' };
-const ALL_TEAMS = [ALFA, BETA];
 
 function viewer(role: ClubRoleName): Viewer {
   return { userId: 100, role, teamIds: [ALFA.id] };
@@ -33,7 +31,6 @@ const parent: TargetUser = { id: 4, roleName: 'PARENT', teamId: null };
 const table: {
   role: ClubRoleName;
   clubWide: boolean;
-  teams: number[];
   assignable: ClubRoleName[];
   changeRole: boolean;
   makeCoach: boolean;
@@ -43,7 +40,6 @@ const table: {
   {
     role: 'ADMIN',
     clubWide: true,
-    teams: [1, 2],
     assignable: ['ADMIN', 'CHAIRMAN', 'COACH', 'PLAYER', 'PARENT'],
     changeRole: true,
     makeCoach: true,
@@ -53,7 +49,6 @@ const table: {
   {
     role: 'CHAIRMAN',
     clubWide: true,
-    teams: [1, 2],
     assignable: ['PLAYER', 'PARENT', 'COACH'],
     changeRole: false,
     makeCoach: true,
@@ -63,7 +58,6 @@ const table: {
   {
     role: 'COACH',
     clubWide: false,
-    teams: [1],
     assignable: ['PLAYER'],
     changeRole: false,
     makeCoach: false,
@@ -73,7 +67,6 @@ const table: {
   {
     role: 'PLAYER',
     clubWide: false,
-    teams: [1],
     assignable: [],
     changeRole: false,
     makeCoach: false,
@@ -83,7 +76,6 @@ const table: {
   {
     role: 'PARENT',
     clubWide: false,
-    teams: [1],
     assignable: [],
     changeRole: false,
     makeCoach: false,
@@ -97,10 +89,6 @@ describe.each(table)('$role', (row) => {
 
   test('isClubWide', () => {
     expect(isClubWide(row.role)).toBe(row.clubWide);
-  });
-
-  test('visibleTeams', () => {
-    expect(visibleTeams(me, ALL_TEAMS).map((t) => t.id)).toEqual(row.teams);
   });
 
   test('assignableRoles', () => {

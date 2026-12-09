@@ -1,33 +1,7 @@
-import {
-  isAtLeast,
-  isMember,
-  isStaff,
-  rankOf,
-  roleLabel,
-} from './roles';
+import { isMember, roleLabel } from './roles';
 
 describe('club roles', () => {
-  test('rank follows ADMIN > CHAIRMAN > COACH > PLAYER = PARENT', () => {
-    expect(rankOf('ADMIN')).toBeGreaterThan(rankOf('CHAIRMAN'));
-    expect(rankOf('CHAIRMAN')).toBeGreaterThan(rankOf('COACH'));
-    expect(rankOf('COACH')).toBeGreaterThan(rankOf('PLAYER'));
-    expect(rankOf('PLAYER')).toBe(rankOf('PARENT'));
-    expect(rankOf('NOBODY')).toBe(0);
-    expect(rankOf(null)).toBe(0);
-  });
-
-  test('chairman is staff, a player is not, and player does not outrank parent', () => {
-    expect(isStaff('ADMIN')).toBe(true);
-    expect(isStaff('CHAIRMAN')).toBe(true);
-    expect(isStaff('COACH')).toBe(true);
-    expect(isStaff('PLAYER')).toBe(false);
-    expect(isStaff('PARENT')).toBe(false);
-
-    expect(isAtLeast('CHAIRMAN', 'COACH')).toBe(true);
-    expect(isAtLeast('PLAYER', 'COACH')).toBe(false);
-    expect(isAtLeast('PLAYER', 'PARENT')).toBe(true);
-    expect(isAtLeast('PARENT', 'PLAYER')).toBe(true);
-
+  test('player and parent are members, chairman is not', () => {
     expect(isMember('PLAYER')).toBe(true);
     expect(isMember('PARENT')).toBe(true);
     expect(isMember('CHAIRMAN')).toBe(false);
