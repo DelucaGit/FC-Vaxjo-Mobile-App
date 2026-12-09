@@ -21,7 +21,7 @@ import se.fcvaxjo.api.support.SampleRequests;
  * A player's own row hides the parent's name, email and phone (F6, decision c).
  * A missing phone number is not repeated in the 404 text (gap 6, story S1-12).
  */
-class KnownPiiLeakTest extends ClubApiTest {
+class PiiLeakTest extends ClubApiTest {
 
     @Test
     @DisplayName("S1-2: spelare ska inte lista hela användarkatalogen")

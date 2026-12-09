@@ -15,9 +15,8 @@ import se.fcvaxjo.api.support.SampleRequests;
  * Creating a team is already allowed and is tested in {@link TeamAccessTest}.
  * Creating, editing, and removing a player pass here, and so do linking and
  * unlinking a coach. Turning a player into a coach passes too (S1-8).
- * Those tests run in the normal suite.
  */
-class KnownChairmanAccessTest extends ClubApiTest {
+class ChairmanAccessTest extends ClubApiTest {
 
     @Test
     @DisplayName("ADR 0006: ordförande ska kunna skapa en spelare")

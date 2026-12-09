@@ -15,7 +15,7 @@ import se.fcvaxjo.api.support.SampleRequests;
 /**
  * Team names have no x-pii fields, so every signed-in role may read them.
  * POST /api/teams is ADMIN and CHAIRMAN (x-roles, ADR 0006).
- * Linking a coach is ADMIN and CHAIRMAN too. The chairman cases are in KnownChairmanAccessTest.
+ * Linking a coach is ADMIN and CHAIRMAN too. The chairman cases are in ChairmanAccessTest.
  */
 class TeamAccessTest extends ClubApiTest {
 
