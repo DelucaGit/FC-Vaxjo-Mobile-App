@@ -1,5 +1,3 @@
-import { API_BASE_URL } from './config';
-import { apiFetch, readErrorMessage } from './http';
 import { queryString, requestJson, withJson, type ActivityWhen } from './request';
 import type { TrainingType } from './trainingTypes';
 
@@ -77,15 +75,8 @@ export function listTrainings(teamId: number, when?: ActivityWhen): Promise<Trai
   return requestJson(`/trainings${queryString({ teamId, when })}`);
 }
 
-export async function createTraining(input: CreateTrainingInput): Promise<Training> {
-  const response = await apiFetch(`${API_BASE_URL}/trainings`, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function createTraining(input: CreateTrainingInput): Promise<Training> {
+  return requestJson('/trainings', withJson('POST', input));
 }
 
 /**
@@ -97,38 +88,23 @@ export function createTrainingSeries(input: CreateTrainingSeriesInput): Promise<
   return requestJson('/trainings/series', withJson('POST', input));
 }
 
-export async function getTraining(id: number): Promise<Training> {
-  const response = await apiFetch(`${API_BASE_URL}/trainings/${id}`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function getTraining(id: number): Promise<Training> {
+  return requestJson(`/trainings/${id}`);
 }
 
-export async function listTrainingAttendance(trainingId: number): Promise<AttendanceRow[]> {
-  const response = await apiFetch(`${API_BASE_URL}/trainings/${trainingId}/attendance`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function listTrainingAttendance(trainingId: number): Promise<AttendanceRow[]> {
+  return requestJson(`/trainings/${trainingId}/attendance`);
 }
 
-export async function markTrainingAttendance(
+export function markTrainingAttendance(
   trainingId: number,
   playerId: number,
   status: AttendanceStatus,
 ): Promise<AttendanceRow> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/trainings/${trainingId}/attendance/${playerId}`,
-    {
-      method: 'PUT',
-      body: JSON.stringify({ status }),
-    },
+  return requestJson(
+    `/trainings/${trainingId}/attendance/${playerId}`,
+    withJson('PUT', { status }),
   );
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
 }
 
 export function updateTraining(id: number, input: UpdateTrainingInput): Promise<Training> {

@@ -1,5 +1,3 @@
-import { API_BASE_URL } from './config';
-import { apiFetch, readErrorMessage } from './http';
 import { HomeAway, MatchResult, MatchStatus } from './matches';
 import type { TrainingType } from './trainingTypes';
 import { queryString, requestJson, type ActivityWhen } from './request';
@@ -47,12 +45,8 @@ export type MyMatch = {
   attendanceLockedAt: string | null;
 };
 
-export async function listMyChildren(): Promise<MyChild[]> {
-  const response = await apiFetch(`${API_BASE_URL}/my/children`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function listMyChildren(): Promise<MyChild[]> {
+  return requestJson('/my/children');
 }
 
 /** PLAYER leaves childId out. PARENT must pass the child's id. Without `when` you get everything. */
@@ -75,16 +69,8 @@ export type MyCoach = {
   mobilePhoneNumber: string | null;
 };
 
-// Coaches of the player's team. A parent must pass the child's id;
-// a player must leave it out (the API answers 403 otherwise).
-export async function listMyCoaches(childId?: number): Promise<MyCoach[]> {
-  const query =
-    childId != null ? `?childId=${encodeURIComponent(String(childId))}` : '';
-  const response = await apiFetch(`${API_BASE_URL}/my/coaches${query}`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  return response.json();
+export function listMyCoaches(childId?: number): Promise<MyCoach[]> {
+  return requestJson(`/my/coaches${queryString({ childId })}`);
 }
 
 /** PLAYER leaves childId out. PARENT must pass the child's id. Without `when` you get everything. */

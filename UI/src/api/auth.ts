@@ -1,6 +1,7 @@
 import { API_BASE_URL } from './config';
 import { AuthSession, clearSession, getToken, saveSession } from './authStorage';
-import { apiFetch, readErrorMessage, setRefreshSession } from './http';
+import { readErrorMessage, setRefreshSession } from './http';
+import { requestJson, withJson } from './request';
 
 function toSession(data: {
   token: string;
@@ -46,16 +47,9 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<AuthSession> {
-  const response = await apiFetch(`${API_BASE_URL}/auth/change-password`, {
-    method: 'POST',
-    body: JSON.stringify({ currentPassword, newPassword }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  const session = toSession(await response.json());
+  const session = toSession(
+    await requestJson('/auth/change-password', withJson('POST', { currentPassword, newPassword })),
+  );
   await saveSession(session);
   return session;
 }
