@@ -22,8 +22,8 @@ import se.fcvaxjo.api.support.SampleRequests;
 
 /**
  * User reads and writes that already match the target.
- * Reads that still leak personal data are in {@link KnownPiiLeakTest}.
- * Coach writes outside the coach's own team are in {@link KnownCoachScopeTest}.
+ * Reads that still leak personal data are in {@link PiiLeakTest}.
+ * Coach writes outside the coach's own team are in {@link CoachUserWriteScopeTest}.
  */
 class UserDirectoryAccessTest extends ClubApiTest {
 

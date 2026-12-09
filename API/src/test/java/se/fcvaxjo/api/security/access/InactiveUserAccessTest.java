@@ -19,7 +19,7 @@ import se.fcvaxjo.api.support.SampleRequests;
  * code does not say the row exists. The Architect decided that in F3.
  * The callers are real active users from {@link ClubFixture}.
  */
-class KnownInactiveUserTest extends ClubApiTest {
+class InactiveUserAccessTest extends ClubApiTest {
 
     private static final long MISSING_USER_ID = 9_000_000L;
     private static final String COACH_CANNOT_READ =

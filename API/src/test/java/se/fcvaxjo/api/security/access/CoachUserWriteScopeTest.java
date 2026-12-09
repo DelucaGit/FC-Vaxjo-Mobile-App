@@ -13,9 +13,8 @@ import se.fcvaxjo.api.support.SampleRequests;
 
 /**
  * Story S1-3: a coach may change users only on a team they train.
- * These checks now pass, so they run with the normal suite.
  */
-class KnownCoachScopeTest extends ClubApiTest {
+class CoachUserWriteScopeTest extends ClubApiTest {
 
     @Test
     @DisplayName("S1-3: tränare ska inte skapa spelare i ett annat lag")
