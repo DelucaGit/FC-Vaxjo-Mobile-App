@@ -62,6 +62,7 @@ PowerShell: `.\mvnw.cmd ...`, and quote `-D` args (`"-DexcludedGroups="`).
   | `model/` | Entities (tables) and enums. |
   | `DTO/` | What goes in and out as JSON. |
   | `config/`, `exception/` | Spring configuration, and the exceptions plus `ApiExceptionHandler`. |
+  | `text/` | Small text helpers used by several services, such as `Text.trimToNull`. |
 
   A class belongs in `service/` only if it is named `…Service` and does something a user asked for. Errors are thrown as `BadRequestException` / `NotFoundException` / `UnauthorizedException` and mapped to `{"message": ...}` by `ApiExceptionHandler`. The schema comes from `ddl-auto=update`; there is no Flyway or Liquibase.
 - **Auth.** `SecurityConfig` is stateless JWT. Only `POST /api/auth/login` is public. `JwtAuthFilter` checks every token against the database through `AccountAccessService.tokenStillMatchesAccount`, so deactivating an account, changing a role, or changing the password invalidates older tokens right away. The role inside the JWT is never trusted on its own. There is also `/api/auth/refresh` and `/api/auth/change-password`; a seeded user can have `mustChangePassword`.
