@@ -52,7 +52,7 @@ function firstName(request: LeaveRequest): string {
 /**
  * "Ledighetsbegäran" for COACH, CHAIRMAN and ADMIN (issue #214): every request that is
  * Väntar på svar, for the teams the user is responsible for, with the player, the activity
- * and the orsak. Godkänn answers at once (the server marks the player Ledig);
+ * and the orsak. Godkänn answers at once (the server marks the player Ursäktad);
  * Neka asks for an optional comment first. An answered request leaves the list.
  */
 export default function LeaveRequestsScreen() {
