@@ -1,31 +1,12 @@
 package se.fcvaxjo.api.model;
 
-/**
- * Who is above whom (ADR 0006). One user has one role.
- *
- * The number is the rank, not the id in the roles table.
- * PLAYER and PARENT share a rank because they are equal.
- * Enum order cannot say "equal", so the rank is written out.
- *
- * ADMIN (4) > CHAIRMAN (3) > COACH (2) > PLAYER (1) = PARENT (1).
- */
 public enum ClubRole {
 
-    ADMIN(4),
-    CHAIRMAN(3),
-    COACH(2),
-    PLAYER(1),
-    PARENT(1);
-
-    private final int rank;
-
-    ClubRole(int rank) {
-        this.rank = rank;
-    }
-
-    public int rank() {
-        return rank;
-    }
+    ADMIN,
+    CHAIRMAN,
+    COACH,
+    PLAYER,
+    PARENT;
 
     /** The role with this name (as in JSON and the roles table), or null when the name is unknown. */
     public static ClubRole fromName(String roleName) {
@@ -35,26 +16,6 @@ public enum ClubRole {
             }
         }
         return null;
-    }
-
-    /** Same rank is not above. PLAYER does not outrank PARENT. */
-    public boolean outranks(ClubRole other) {
-        return rank > other.rank;
-    }
-
-    /** A coach, player, or parent does not create teams for the club. */
-    public boolean canCreateTeam() {
-        return this == ADMIN || this == CHAIRMAN;
-    }
-
-    /**
-     * Linking a coach is club work, separate from creating the team (ADR 0006).
-     * A coach does not assign coaches, not even on a team they already belong to.
-     * The check is written out again so a later change to team creation does not
-     * silently change who may link a coach.
-     */
-    public boolean canLinkCoach() {
-        return this == ADMIN || this == CHAIRMAN;
     }
 
     /**
@@ -94,16 +55,5 @@ public enum ClubRole {
      */
     public boolean isClubLead() {
         return this == ADMIN || this == CHAIRMAN;
-    }
-
-    /**
-     * Email and phone of other people.
-     * ADMIN and CHAIRMAN may read them for every team ({@link #canReadEveryTeam()}).
-     * A coach may read them only for teams they train. That limit is not decided
-     * here, because this enum does not know the team_coaches rows.
-     * PLAYER and PARENT may not read other people's contact details.
-     */
-    public boolean canReadPersonalData() {
-        return this == ADMIN || this == CHAIRMAN || this == COACH;
     }
 }

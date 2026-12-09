@@ -31,6 +31,7 @@ import se.fcvaxjo.api.model.Training;
 import se.fcvaxjo.api.model.TrainingAttendance;
 import se.fcvaxjo.api.model.TrainingType;
 import se.fcvaxjo.api.repository.LeaveRequestRepository;
+import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TrainingAttendanceRepository;
 import se.fcvaxjo.api.repository.TrainingRepository;
@@ -54,6 +55,9 @@ class TrainingServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private RoleRepository roleRepository;
+
     /** The Närvaro rules are tested in AttendanceRosterTest. Here it only answers. */
     @Mock
     private AttendanceRoster attendance;
@@ -75,7 +79,7 @@ class TrainingServiceTest {
                 trainingRepository,
                 attendanceRepository,
                 teamService,
-                new CallerAccess(teamCoachRepository),
+                new CallerAccess(teamCoachRepository, userRepository, roleRepository),
                 userRepository,
                 attendance,
                 null,
@@ -113,7 +117,7 @@ class TrainingServiceTest {
             return t;
         });
 
-        Training created = trainingService.createTraining(10L, start, end, "FITNESS");
+        Training created = trainingService.createTraining(10L, start, end, "FITNESS", null);
 
         assertEquals(100L, created.getId());
         assertEquals(TrainingType.FITNESS, created.getType());
@@ -128,7 +132,7 @@ class TrainingServiceTest {
         LocalDateTime end = LocalDateTime.of(2026, 10, 27, 15, 0);
 
         assertThrows(BadRequestException.class,
-                () -> trainingService.createTraining(10L, start, end, "FOOTBALL"));
+                () -> trainingService.createTraining(10L, start, end, "FOOTBALL", null));
     }
 
     @Test
@@ -148,7 +152,7 @@ class TrainingServiceTest {
             return training;
         });
 
-        Training created = trainingService.createTraining(10L, start, end, "FOOTBALL");
+        Training created = trainingService.createTraining(10L, start, end, "FOOTBALL", null);
 
         assertEquals(100L, created.getId());
         assertEquals(70L, created.getCreatedByUserId());
@@ -191,7 +195,7 @@ class TrainingServiceTest {
             return training;
         });
 
-        Training created = trainingService.createTraining(10L, start, end, "FOOTBALL");
+        Training created = trainingService.createTraining(10L, start, end, "FOOTBALL", null);
 
         assertEquals(101L, created.getId());
         assertEquals(80L, created.getCreatedByUserId());
@@ -222,7 +226,7 @@ class TrainingServiceTest {
         LocalDateTime start = LocalDateTime.of(2026, 11, 6, 18, 0);
         LocalDateTime end = LocalDateTime.of(2026, 11, 6, 19, 30);
         assertThrows(AccessDeniedException.class,
-                () -> trainingService.createTraining(11L, start, end, "FOOTBALL"));
+                () -> trainingService.createTraining(11L, start, end, "FOOTBALL", null));
 
         Training training = new Training();
         training.setId(102L);

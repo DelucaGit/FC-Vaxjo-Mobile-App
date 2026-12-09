@@ -2,7 +2,6 @@ import type { AuthSession } from '../../api/authStorage';
 import type { ClubUser } from '../../api/users';
 import type { Viewer } from '../../auth/permissions';
 import { isClubRole, roleLabel } from '../../auth/roles';
-import { errorMessage } from '../ui/useScreenData';
 
 /**
  * "Spelare · F12" for a player. Only players have a team on the user,
@@ -39,9 +38,4 @@ export function viewerFromSession(session: AuthSession | null): Viewer | null {
     role: isClubRole(session.roleName) ? session.roleName : 'PLAYER',
     teamIds: [],
   };
-}
-
-/** Same as the shared errorMessage, so every screen has one fallback text. */
-export function errorText(error: unknown): string {
-  return errorMessage(error);
 }

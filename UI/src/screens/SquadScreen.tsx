@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listMyTeams, type Team } from '../api/teams';
 import { ErrorText } from '../components/teams/ErrorText';
-import { errorMessage } from '../components/teams/errors';
 import { TeamRoster } from '../components/teams/TeamRoster';
 import { useTeamRoster } from '../components/teams/useTeamRoster';
 import {
   Button,
   Empty,
+  errorMessage,
   Screen,
   SectionLabel,
   Segmented,

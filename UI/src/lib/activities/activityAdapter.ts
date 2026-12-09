@@ -15,7 +15,7 @@ import {
   type AttendanceRow,
   type AttendanceStatus,
 } from '../../api/trainings';
-import { getMyMatch, getMyTraining } from '../../api/my';
+import { getMyMatch, getMyTraining } from '../../api/mySchedule';
 import { canManageActivities } from '../../auth/permissions';
 import type { ActivityKind, AppStackParamList } from '../../navigation/types';
 import { fromMatch, fromMyMatch, fromMyTraining, fromTraining, homeAwayLabel, type Aktivitet } from './aktivitet';

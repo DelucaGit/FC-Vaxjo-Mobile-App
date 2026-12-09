@@ -94,13 +94,6 @@ export async function apiFetch(
     return response;
   }
 
-  // Avoid infinite loop if refresh itself returns 401.
-  if (url.includes('/auth/refresh')) {
-    await clearSession();
-    onUnauthorized?.();
-    return response;
-  }
-
   try {
     if (!refreshCurrentSession) {
       throw new Error('Refresh is not set up');

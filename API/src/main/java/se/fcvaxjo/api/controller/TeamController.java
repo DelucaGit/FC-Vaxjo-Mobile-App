@@ -36,7 +36,6 @@ public class TeamController {
         this.userService = userService;
     }
 
-    // Same rule as ClubRole.canCreateTeam: the chairman creates teams. A coach does not (ADR 0006).
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN')")
     public ResponseEntity<TeamResponse> createTeam(@RequestBody CreateTeamRequest request) {
@@ -60,8 +59,6 @@ public class TeamController {
         return new TeamResponse(team.getId(), team.getName());
     }
 
-    // Same rule as ClubRole.canLinkCoach. The chairman links a coach on any team.
-    // There is no team filter: ADMIN and CHAIRMAN are not limited to one team (ADR 0006).
     @PostMapping("/{id}/coaches")
     @PreAuthorize("hasAnyRole('ADMIN', 'CHAIRMAN')")
     public ResponseEntity<FetchUserResponse> addCoach(

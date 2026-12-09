@@ -30,6 +30,7 @@ import se.fcvaxjo.api.model.Match;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.repository.MatchAttendanceRepository;
 import se.fcvaxjo.api.repository.MatchRepository;
+import se.fcvaxjo.api.repository.RoleRepository;
 import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 
@@ -51,6 +52,9 @@ class MatchServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private RoleRepository roleRepository;
+
     /** The Närvaro rules are tested in AttendanceRosterTest. Here it does nothing. */
     @Mock
     private AttendanceRoster attendance;
@@ -67,7 +71,7 @@ class MatchServiceTest {
         matchService = new MatchService(
                 matchRepository,
                 teamService,
-                new CallerAccess(teamCoachRepository),
+                new CallerAccess(teamCoachRepository, userRepository, roleRepository),
                 attendanceRepository,
                 userRepository,
                 attendance,
@@ -124,6 +128,7 @@ class MatchServiceTest {
                 10L,
                 "  IFK Demo  ",
                 LocalDateTime.of(2026, 12, 1, 14, 0),
+                null,
                 "  Tipshallen ",
                 "home",
                 null,
@@ -142,7 +147,7 @@ class MatchServiceTest {
         when(teamCoachRepository.existsByTeamIdAndUserId(10L, 5L)).thenReturn(true);
 
         assertThrows(BadRequestException.class, () -> matchService.createMatch(
-                10L, "IFK Demo", LocalDateTime.of(2026, 12, 1, 14, 0), "Tipshallen", "HOME", 1, null));
+                10L, "IFK Demo", LocalDateTime.of(2026, 12, 1, 14, 0), null, "Tipshallen", "HOME", 1, null));
         verify(matchRepository, never()).save(any());
     }
 

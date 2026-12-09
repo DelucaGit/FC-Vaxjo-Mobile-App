@@ -84,11 +84,6 @@ public class MyScheduleService {
      * The person check runs first, so the filter can only narrow the list.
      */
     @Transactional
-    public List<ScheduleRow> listMyTrainings(Long childId) {
-        return listMyTrainings(childId, null);
-    }
-
-    @Transactional
     public List<ScheduleRow> listMyTrainings(Long childId, ActivityWhen when) {
         AppUser target = resolveTargetPlayer(childId);
         if (target == null) {
@@ -139,14 +134,9 @@ public class MyScheduleService {
     }
 
     /**
-     * Same person check as {@link #listMyTrainings(Long)}.
+     * Same person check as {@link #listMyTrainings(Long, ActivityWhen)}.
      * PLAYER sees matches for their own team. PARENT must pass a linked child.
      */
-    public List<Match> listMyMatches(Long childId) {
-        return listMyMatches(childId, null);
-    }
-
-    /** Same as {@link #listMyMatches(Long)}, narrowed by the ?when= filter (issue #116). */
     public List<Match> listMyMatches(Long childId, ActivityWhen when) {
         AppUser target = resolveTargetPlayer(childId);
         if (target == null || target.getTeamId() == null) {
@@ -174,7 +164,7 @@ public class MyScheduleService {
     }
 
     /**
-     * Same person check as {@link #listMyTrainings(Long)}.
+     * Same person check as {@link #listMyTrainings(Long, ActivityWhen)}.
      * Returns the active coaches (team_coaches) of the player's own team, so the family
      * can reach the coach. Never another team's coaches (ADR 0009).
      */

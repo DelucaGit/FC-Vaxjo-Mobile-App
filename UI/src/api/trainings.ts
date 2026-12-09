@@ -105,7 +105,7 @@ export async function getTraining(id: number): Promise<Training> {
   return response.json();
 }
 
-export async function listAttendance(trainingId: number): Promise<AttendanceRow[]> {
+export async function listTrainingAttendance(trainingId: number): Promise<AttendanceRow[]> {
   const response = await apiFetch(`${API_BASE_URL}/trainings/${trainingId}/attendance`);
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
@@ -113,7 +113,7 @@ export async function listAttendance(trainingId: number): Promise<AttendanceRow[
   return response.json();
 }
 
-export async function updateAttendance(
+export async function markTrainingAttendance(
   trainingId: number,
   playerId: number,
   status: AttendanceStatus,
@@ -130,12 +130,6 @@ export async function updateAttendance(
   }
   return response.json();
 }
-
-/** Same call as listAttendance, named to match listMatchAttendance. */
-export const listTrainingAttendance = listAttendance;
-
-/** Same call as updateAttendance, named to match markMatchAttendance. */
-export const markTrainingAttendance = updateAttendance;
 
 export function updateTraining(id: number, input: UpdateTrainingInput): Promise<Training> {
   return requestJson(`/trainings/${id}`, withJson('PUT', input));

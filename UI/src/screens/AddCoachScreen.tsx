@@ -4,9 +4,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { addTeamCoach, listTeamCoaches } from '../api/teams';
 import { listUsers, type ClubUser } from '../api/users';
 import { ErrorText } from '../components/teams/ErrorText';
-import { errorMessage } from '../components/teams/errors';
 import {
   Empty,
+  errorMessage,
   Field,
   List,
   Row,

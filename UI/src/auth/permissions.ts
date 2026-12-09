@@ -54,14 +54,6 @@ export function canSetPastActivityTime(role: string | null | undefined): boolean
   return role === 'ADMIN';
 }
 
-/** Club-wide roles see every team; everyone else only their linked teams. */
-export function visibleTeams<T extends { id: number }>(viewer: Viewer, allTeams: readonly T[]): T[] {
-  if (isClubWide(viewer.role)) {
-    return [...allTeams];
-  }
-  return allTeams.filter((team) => viewer.teamIds.includes(team.id));
-}
-
 /**
  * Roles this role may create (issue #252). Same rule as the API (`RolePolicy.create`),
  * pinned by `docs/testing/role-rules.csv`:

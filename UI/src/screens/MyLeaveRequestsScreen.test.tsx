@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { LeaveRequest } from '../api/leaveRequests';
 import { listMyLeaveRequests, withdrawLeaveRequest } from '../api/leaveRequests';
-import type { MyChild } from '../api/my';
-import { listMyChildren } from '../api/my';
+import type { MyChild } from '../api/mySchedule';
+import { listMyChildren } from '../api/mySchedule';
 import { ToastProvider } from '../components/ui';
 import MyLeaveRequestsScreen from './MyLeaveRequestsScreen';
 
@@ -12,7 +12,7 @@ jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: mockSession }),
 }));
 
-jest.mock('../api/my', () => ({ listMyChildren: jest.fn() }));
+jest.mock('../api/mySchedule', () => ({ listMyChildren: jest.fn() }));
 
 jest.mock('../api/leaveRequests', () => ({
   listMyLeaveRequests: jest.fn(),

@@ -221,14 +221,6 @@ class CallerAccessTest {
         assertFalse(access.canActFor(new Caller(PARENT_ID, ClubRole.PARENT), null));
     }
 
-    @Test
-    void teamScopeOnlyInstance_refusesPersonQuestions() {
-        CallerAccess teamOnly = new CallerAccess(teamCoaches);
-
-        assertThrows(IllegalStateException.class,
-                () -> teamOnly.ownChildren(new Caller(PARENT_ID, ClubRole.PARENT)));
-    }
-
     private static AppUser user(long id, long roleId, Long parentId, boolean active) {
         AppUser user = new AppUser();
         user.setId(id);

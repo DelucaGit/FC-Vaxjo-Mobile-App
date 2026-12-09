@@ -14,8 +14,9 @@ import {
   SelectField,
   SkeletonList,
   TelLink,
+  errorMessage,
 } from '../components/ui';
-import { errorText, viewerFromSession } from '../components/users/userHelpers';
+import { viewerFromSession } from '../components/users/userHelpers';
 import { CreatedAccounts } from '../components/players/CreatedAccounts';
 import { changeUserRole, getUser, resetPassword, type ClubUser } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
@@ -63,7 +64,7 @@ export default function UserDetailScreen({ navigation, route }: Props) {
       })
       .catch((e) => {
         if (active) {
-          setError(errorText(e));
+          setError(errorMessage(e));
         }
       });
     return () => {
@@ -86,7 +87,7 @@ export default function UserDetailScreen({ navigation, route }: Props) {
       await changeUserRole(userId, role);
       load();
     } catch (e) {
-      setError(errorText(e));
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -100,7 +101,7 @@ export default function UserDetailScreen({ navigation, route }: Props) {
       const result = await resetPassword(userId);
       setNewPassword(result.temporaryPassword);
     } catch (e) {
-      setError(errorText(e));
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }

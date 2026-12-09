@@ -33,7 +33,7 @@ function mockApi() {
 }
 jest.mock('../api/leaveRequests', () => mockApi());
 jest.mock('../api/matches', () => mockApi());
-jest.mock('../api/my', () => mockApi());
+jest.mock('../api/mySchedule', () => mockApi());
 jest.mock('../api/teams', () => mockApi());
 jest.mock('../api/trainings', () => mockApi());
 jest.mock('../api/users', () => mockApi());

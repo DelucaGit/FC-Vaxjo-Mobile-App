@@ -61,10 +61,6 @@ public class TrainingService {
         this.leaveRequestRepository = leaveRequestRepository;
     }
 
-    public Training createTraining(Long teamId, LocalDateTime startsAt, LocalDateTime endsAt, String type) {
-        return createTraining(teamId, startsAt, endsAt, type, null);
-    }
-
     /**
      * Creates a training. No attendance rows are copied: while the training is open,
      * the list follows the team's current players (issue #86).
@@ -175,10 +171,6 @@ public class TrainingService {
             }
         }
         return days;
-    }
-
-    public List<Training> listByTeam(Long teamId) {
-        return listByTeam(teamId, null);
     }
 
     /**

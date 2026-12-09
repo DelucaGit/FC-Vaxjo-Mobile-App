@@ -79,7 +79,7 @@ export async function updatePlayer(id: number, input: UpdatePlayerInput): Promis
   return response.json();
 }
 
-export async function softDeletePlayer(id: number): Promise<void> {
+export async function deletePlayer(id: number): Promise<void> {
   const response = await apiFetch(`${API_BASE_URL}/users/${id}`, {
     method: 'DELETE',
   });
@@ -89,7 +89,7 @@ export async function softDeletePlayer(id: number): Promise<void> {
   }
 }
 
-export async function getUserById(id: number): Promise<ClubUser> {
+export async function getUser(id: number): Promise<ClubUser> {
   const response = await apiFetch(`${API_BASE_URL}/users/${id}`);
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
@@ -101,7 +101,7 @@ export async function getUserById(id: number): Promise<ClubUser> {
  * One search field. The server rejects a body that has more than one of these.
  * Shirt search uses playerNumber. The old query key was number.
  */
-type UserSearchBody =
+export type UserSearch =
   | { name: string }
   | { playerNumber: number }
   | { phone: string };
@@ -111,7 +111,7 @@ type UserSearchBody =
  * The phone number stays out of the URL, so an access log does not store it.
  * GET /api/users/search is 405.
  */
-function postUserSearch(body: UserSearchBody): Promise<Response> {
+function postUserSearch(body: UserSearch): Promise<Response> {
   return apiFetch(`${API_BASE_URL}/users/search`, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -155,15 +155,6 @@ export async function searchByPhone(phone: string): Promise<ClubUser> {
 export function listUsers(): Promise<ClubUser[]> {
   return requestJson('/users');
 }
-
-/** Same call as getUserById, shorter name for new screens. */
-export const getUser = getUserById;
-
-/** Same call as softDeletePlayer: the player becomes inactive, history stays. */
-export const deletePlayer = softDeletePlayer;
-
-/** Exactly one field. The server answers 400 if more than one is sent. */
-export type UserSearch = UserSearchBody;
 
 /**
  * One function for all three searches. Name gives a list; shirt number and

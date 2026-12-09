@@ -79,18 +79,4 @@ describe('apiFetch auth', () => {
     expect(await getRefreshToken()).toBeNull();
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
-
-  test('clears the session when the refresh URL itself returns 401', async () => {
-    await saveSession(profile);
-    const onUnauthorized = jest.fn();
-    setOnUnauthorized(onUnauthorized);
-    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(401, { message: 'expired' }));
-
-    const response = await apiFetch('http://localhost:8080/api/auth/refresh');
-
-    expect(response.status).toBe(401);
-    expect(await getAccessToken()).toBeNull();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-  });
 });

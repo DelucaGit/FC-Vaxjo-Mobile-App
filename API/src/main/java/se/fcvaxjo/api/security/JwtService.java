@@ -78,8 +78,4 @@ public class JwtService {
         }
         return issuedAt.toInstant();
     }
-
-    public String getEmail(String token) {
-        return parseClaims(token).get("email", String.class);
-    }
 }

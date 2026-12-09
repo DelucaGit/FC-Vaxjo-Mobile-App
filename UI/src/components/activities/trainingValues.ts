@@ -23,16 +23,11 @@ export const NEW_TRAINING_DEFAULTS: TrainingFormValues = {
   venue: '',
 };
 
-/** True for a real date written "2026-11-12". */
-export const isValidDate = isValidDay;
-
 /** Minutes after midnight, or null when the text is not a time like "17:30". */
 function minutes(value: string): number | null {
   const clock = parseClock(value);
   return clock ? clock.hour * 60 + clock.minute : null;
 }
-
-const toLocalDateTime = localDateTime;
 
 export type TrainingPayload = {
   startsAt: string;
@@ -47,12 +42,12 @@ export type TrainingPayload = {
 export function toTrainingPayload(values: TrainingFormValues): TrainingPayload | null {
   const start = minutes(values.start);
   const end = minutes(values.end);
-  if (!isValidDate(values.date) || start == null || end == null || end <= start) {
+  if (!isValidDay(values.date) || start == null || end == null || end <= start) {
     return null;
   }
   return {
-    startsAt: toLocalDateTime(values.date, start),
-    endsAt: toLocalDateTime(values.date, end),
+    startsAt: localDateTime(values.date, start),
+    endsAt: localDateTime(values.date, end),
     venue: values.venue.trim() || null,
   };
 }

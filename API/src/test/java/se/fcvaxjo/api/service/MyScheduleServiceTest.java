@@ -95,7 +95,7 @@ class MyScheduleServiceTest {
         when(attendanceRepository.findByTrainingIdAndPlayerUserId(100L, 20L))
                 .thenReturn(Optional.of(row));
 
-        List<ScheduleRow> rows = myScheduleService.listMyTrainings(null);
+        List<ScheduleRow> rows = myScheduleService.listMyTrainings(null, null);
 
         assertEquals(1, rows.size());
         assertEquals(100L, rows.get(0).training().getId());
@@ -107,7 +107,7 @@ class MyScheduleServiceTest {
         setAuth(20L, "PLAYER");
 
         assertThrows(AccessDeniedException.class,
-                () -> myScheduleService.listMyTrainings(99L));
+                () -> myScheduleService.listMyTrainings(99L, null));
     }
 
     @Test
@@ -124,7 +124,7 @@ class MyScheduleServiceTest {
         when(attendanceRepository.findByTrainingIdAndPlayerUserId(100L, 20L))
                 .thenReturn(Optional.empty());
 
-        List<ScheduleRow> rows = myScheduleService.listMyTrainings(20L);
+        List<ScheduleRow> rows = myScheduleService.listMyTrainings(20L, null);
 
         assertEquals(1, rows.size());
         assertEquals(20L, rows.get(0).player().getId());
@@ -141,7 +141,7 @@ class MyScheduleServiceTest {
         when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
 
         assertThrows(AccessDeniedException.class,
-                () -> myScheduleService.listMyTrainings(99L));
+                () -> myScheduleService.listMyTrainings(99L, null));
     }
 
     @Test
@@ -154,7 +154,7 @@ class MyScheduleServiceTest {
         when(roleRepository.findById(2L)).thenReturn(Optional.of(playerRole()));
 
         assertThrows(BadRequestException.class,
-                () -> myScheduleService.listMyTrainings(null));
+                () -> myScheduleService.listMyTrainings(null, null));
     }
 
     @Test
@@ -163,7 +163,7 @@ class MyScheduleServiceTest {
 
         when(userRepository.findByParentIdAndActiveTrue(50L)).thenReturn(List.of());
 
-        List<ScheduleRow> rows = myScheduleService.listMyTrainings(null);
+        List<ScheduleRow> rows = myScheduleService.listMyTrainings(null, null);
 
         assertTrue(rows.isEmpty());
     }

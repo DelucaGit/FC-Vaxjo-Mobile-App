@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { listMyCoaches, type MyCoach } from '../api/my';
-import { getUserById } from '../api/users';
+import { listMyCoaches, type MyCoach } from '../api/mySchedule';
+import { getUser } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import { ChildPicker, useChildPicker } from '../components/schedule/ChildPicker';
 import {
@@ -46,7 +46,7 @@ export default function CoachesScreen() {
         ? Promise.resolve(child?.teamName ?? null)
         : userId != null
           ? // The label is a nice-to-have: without it the coaches still show.
-            getUserById(userId)
+            getUser(userId)
               .then((me) => me.teamName)
               .catch(() => null)
           : Promise.resolve(null);

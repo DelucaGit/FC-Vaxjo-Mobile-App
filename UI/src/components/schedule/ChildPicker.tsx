@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { listMyChildren, type MyChild } from '../../api/my';
+import { listMyChildren, type MyChild } from '../../api/mySchedule';
 import { spacing } from '../../theme';
 import { Segmented, useScreenDataOnMount } from '../ui';
 

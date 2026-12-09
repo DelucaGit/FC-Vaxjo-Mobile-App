@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { MyChild, MyMatch, MyTraining } from '../api/my';
-import { listMyChildren, listMyMatches, listMyTrainings } from '../api/my';
+import type { MyChild, MyMatch, MyTraining } from '../api/mySchedule';
+import { listMyChildren, listMyMatches, listMyTrainings } from '../api/mySchedule';
 import { pullToRefresh } from '../test/pullToRefresh';
 import ScheduleScreen from './ScheduleScreen';
 
@@ -10,7 +10,7 @@ jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: mockSession }),
 }));
 
-jest.mock('../api/my', () => ({
+jest.mock('../api/mySchedule', () => ({
   listMyChildren: jest.fn(),
   listMyTrainings: jest.fn(),
   listMyMatches: jest.fn(),
