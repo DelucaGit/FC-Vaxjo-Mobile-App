@@ -1,5 +1,7 @@
 package se.fcvaxjo.api.service;
 
+import static se.fcvaxjo.api.text.Text.trimToNull;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -73,9 +75,6 @@ public class MatchService {
         this.leaveRequestRepository = leaveRequestRepository;
     }
 
-    /**
-     * @param endsAt optional (issue #219). When set it must be after kickoffAt.
-     */
     @Transactional
     public Match createMatch(
             Long teamId,
@@ -106,7 +105,7 @@ public class MatchService {
         HomeAway homeAway = parseHomeAway(homeAwayName);
         assertScorePair(goalsFor, goalsAgainst);
 
-        teamService.getTeamById(teamId);
+        assertTeamExists(teamId);
 
         Match match = new Match();
         match.setTeamId(teamId);
@@ -121,17 +120,12 @@ public class MatchService {
         return matchRepository.save(match);
     }
 
-    /**
-     * @param when null lists everything, otherwise only upcoming or past (issue #116).
-     *             The team check runs first, so the filter can only narrow the list.
-     */
     public List<Match> listByTeam(Long teamId, ActivityWhen when) {
         if (teamId == null) {
             throw new BadRequestException("teamId is required");
         }
-        // Team check first, same as trainings. An unknown team is 403 for a coach.
         assertCanManageTeam(teamId);
-        teamService.getTeamById(teamId);
+        assertTeamExists(teamId);
         List<Match> matches = new ArrayList<>();
         for (Match match : matchRepository.listForTeam(teamId, when, clubTime)) {
             matches.add(freezeIfDue(match));
@@ -148,31 +142,6 @@ public class MatchService {
     @Transactional
     public Match getById(Long id) {
         return freezeIfDue(findAllowed(id));
-    }
-
-    /** Lazy auto-freeze (ADR 0010). The rule lives in AttendanceRoster and MatchActivity. */
-    private Match freezeIfDue(Match match) {
-        MatchActivity activity = activity(match);
-        attendance.freezeIfDue(activity);
-        return activity.match();
-    }
-
-    /** The Match adapter for the Närvaro module (issue #245). */
-    private MatchActivity activity(Match match) {
-        return new MatchActivity(match, matchRepository, attendanceRepository, leaveRequestRepository);
-    }
-
-    private Match findAllowed(Long id) {
-        Caller caller = callerAccess.current();
-        if (callerAccess.managesEveryTeam(caller)) {
-            return matchRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Match not found"));
-        }
-        Match match = matchRepository.findById(id).orElse(null);
-        if (match == null || !callerAccess.canManageTeam(caller, match.getTeamId())) {
-            throw new AccessDeniedException(MANAGE_DENIED);
-        }
-        return match;
     }
 
     /**
@@ -214,15 +183,11 @@ public class MatchService {
         return matchRepository.save(match);
     }
 
-    /**
-     * Calls the match off (issue #133). The row, the attendance and the result stay.
-     * reason may be empty. A cancelled match can still be edited.
-     */
     @Transactional
     public Match cancelMatch(Long id, String reason) {
         Match match = getById(id);
         match.setStatus(MatchStatus.CANCELLED);
-        match.setCancelReason(blankToNull(reason));
+        match.setCancelReason(trimToNull(reason));
         return matchRepository.save(match);
     }
 
@@ -284,21 +249,49 @@ public class MatchService {
         return attendance.mark(activity(getById(matchId)), playerUserId, statusName);
     }
 
+    public String getTeamName(Long teamId) {
+        return teamService.getTeamName(teamId);
+    }
+
     public AppUser getPlayer(Long playerUserId) {
         return userRepository.findById(playerUserId)
                 .orElseThrow(() -> new NotFoundException("Player not found"));
     }
 
-    public String getTeamName(Long teamId) {
-        return teamService.getTeamName(teamId);
+    private void assertCanManageTeam(Long teamId) {
+        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
+            throw new AccessDeniedException(MANAGE_DENIED);
+        }
     }
 
-    /**
-     * Both numbers empty means "no result" (on create, and to clear a result).
-     * One number without the other is always rejected.
-     */
-    /** The end time is optional. When it is set it must be after kickoff (issue #219). */
-    private static void assertEndsAfterKickoff(LocalDateTime kickoffAt, LocalDateTime endsAt) {
+    private void assertTeamExists(Long teamId) {
+        teamService.getTeamById(teamId);
+    }
+
+    private Match findAllowed(Long id) {
+        Caller caller = callerAccess.current();
+        if (callerAccess.managesEveryTeam(caller)) {
+            return matchRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Match not found"));
+        }
+        Match match = matchRepository.findById(id).orElse(null);
+        if (match == null || !callerAccess.canManageTeam(caller, match.getTeamId())) {
+            throw new AccessDeniedException(MANAGE_DENIED);
+        }
+        return match;
+    }
+
+    private Match freezeIfDue(Match match) {
+        MatchActivity activity = activity(match);
+        attendance.freezeIfDue(activity);
+        return activity.match();
+    }
+
+    private MatchActivity activity(Match match) {
+        return new MatchActivity(match, matchRepository, attendanceRepository, leaveRequestRepository);
+    }
+
+    private void assertEndsAfterKickoff(LocalDateTime kickoffAt, LocalDateTime endsAt) {
         if (endsAt != null && !endsAt.isAfter(kickoffAt)) {
             throw new BadRequestException("Sluttiden måste vara efter avsparken.");
         }
@@ -316,18 +309,10 @@ public class MatchService {
         }
     }
 
-    /** Attendance, "Klar" and result are blocked while the match is called off (issue #133). */
     private void assertNotCancelled(Match match) {
         if (match.statusOrScheduled() == MatchStatus.CANCELLED) {
             throw new BadRequestException("This match is cancelled");
         }
-    }
-
-    private static String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
     }
 
     private HomeAway parseHomeAway(String raw) {
@@ -338,13 +323,6 @@ public class MatchService {
             return HomeAway.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException("homeAway must be HOME or AWAY");
-        }
-    }
-
-    /** ADMIN, CHAIRMAN, or a coach of this team. The rule lives in CallerAccess (issue #242). */
-    private void assertCanManageTeam(Long teamId) {
-        if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
-            throw new AccessDeniedException(MANAGE_DENIED);
         }
     }
 }

@@ -162,18 +162,10 @@ public class MatchController {
                 match.getEndsAt(),
                 match.getVenue(),
                 match.getHomeAway().name(),
-                resultOf(match),
+                MatchResultResponse.of(match),
                 match.statusOrScheduled().name(),
                 match.getCancelReason(),
                 match.getCreatedByUserId(),
                 match.getAttendanceLockedAt());
-    }
-
-    /** Both score columns empty means the match has no result yet. */
-    private MatchResultResponse resultOf(Match match) {
-        if (match.getGoalsFor() == null && match.getGoalsAgainst() == null) {
-            return null;
-        }
-        return new MatchResultResponse(match.getGoalsFor(), match.getGoalsAgainst());
     }
 }

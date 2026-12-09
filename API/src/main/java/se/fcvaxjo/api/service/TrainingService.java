@@ -1,5 +1,7 @@
 package se.fcvaxjo.api.service;
 
+import static se.fcvaxjo.api.text.Text.trimToNull;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +35,9 @@ import se.fcvaxjo.api.security.CallerAccess;
 
 @Service
 public class TrainingService {
+
+    public static final String MANAGE_DENIED =
+            "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings";
 
     /** Most trainings one series call may create (issue #129). More gives 400. */
     static final int MAX_SERIES_TRAININGS = 60;
@@ -68,10 +73,6 @@ public class TrainingService {
         this.leaveRequestRepository = leaveRequestRepository;
     }
 
-    /**
-     * Creates a training. No attendance rows are copied: while the training is open,
-     * the list follows the team's current players (issue #86).
-     */
     @Transactional
     public Training createTraining(
             Long teamId, LocalDateTime startsAt, LocalDateTime endsAt, String type, String venue) {
@@ -88,7 +89,7 @@ public class TrainingService {
         }
         startRule.assertNotInPast(callerAccess.current().role(), startsAt);
 
-        teamService.getTeamById(teamId);
+        assertTeamExists(teamId);
 
         TrainingType resolvedType = TrainingType.fromRequest(type);
 
@@ -97,18 +98,12 @@ public class TrainingService {
         training.setStartsAt(startsAt);
         training.setEndsAt(endsAt);
         setType(training, resolvedType);
-        training.setVenue(blankToNull(venue));
+        training.setVenue(trimToNull(venue));
         training.setStatus(TrainingStatus.SCHEDULED);
         training.setCreatedByUserId(callerAccess.current().userId());
         return trainingRepository.save(training);
     }
 
-    /**
-     * Creates one ordinary training for each date from fromDate to toDate (inclusive)
-     * whose weekday is in weekdays (issue #129). No series row is stored.
-     * Dates whose start time has already passed are skipped, for every role.
-     * One transaction: if any training fails, none are saved.
-     */
     @Transactional
     public List<Training> createTrainingSeries(
             Long teamId,
@@ -138,7 +133,7 @@ public class TrainingService {
         }
         Set<DayOfWeek> days = parseWeekdays(weekdays);
         TrainingType.fromRequest(type);
-        teamService.getTeamById(teamId);
+        assertTeamExists(teamId);
 
         List<LocalDateTime> starts = new ArrayList<>();
         for (LocalDate date = fromDate; !date.isAfter(toDate); date = date.plusDays(1)) {
@@ -156,7 +151,6 @@ public class TrainingService {
             }
         }
 
-        // Same code path as a single training, so the rules stay in one place.
         List<Training> created = new ArrayList<>();
         for (LocalDateTime startsAt : starts) {
             LocalDateTime endsAt = startsAt.toLocalDate().atTime(endTime);
@@ -165,31 +159,12 @@ public class TrainingService {
         return created;
     }
 
-    private Set<DayOfWeek> parseWeekdays(List<String> weekdays) {
-        if (weekdays == null || weekdays.isEmpty()) {
-            throw new BadRequestException("weekdays must contain at least one day");
-        }
-        Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-        for (String name : weekdays) {
-            try {
-                days.add(DayOfWeek.valueOf(name == null ? "" : name.trim()));
-            } catch (IllegalArgumentException ex) {
-                throw new BadRequestException("Unknown weekday. Use MONDAY to SUNDAY");
-            }
-        }
-        return days;
-    }
-
-    /**
-     * @param when null lists everything, otherwise only upcoming or past (issue #116).
-     *             The team check runs first, so the filter can only narrow the list.
-     */
     public List<Training> listByTeam(Long teamId, ActivityWhen when) {
         if (teamId == null) {
             throw new BadRequestException("teamId is required");
         }
         assertCanManageTeam(teamId);
-        teamService.getTeamById(teamId);
+        assertTeamExists(teamId);
         List<Training> trainings = new ArrayList<>();
         for (Training training : trainingRepository.listForTeam(teamId, when, clubTime)) {
             trainings.add(freezeIfDue(training));
@@ -204,25 +179,6 @@ public class TrainingService {
         return freezeIfDue(training);
     }
 
-    /** Lazy auto-freeze (ADR 0010). The rule lives in AttendanceRoster. */
-    private Training freezeIfDue(Training training) {
-        TrainingActivity activity = activity(training);
-        attendance.freezeIfDue(activity);
-        return activity.training();
-    }
-
-    /** The Träning adapter for the Närvaro module (issue #245). */
-    private TrainingActivity activity(Training training) {
-        return new TrainingActivity(
-                training, trainingRepository, attendanceRepository, leaveRequestRepository);
-    }
-
-    /**
-     * Changes time, place, and training type. The team stays, so the attendance rows stay.
-     * A frozen list stays frozen even if the time moves.
-     * A cancelled training can still be corrected. Marking attendance stays blocked.
-     * A new start time may not be in the past, except for ADMIN (issue #115).
-     */
     @Transactional
     public Training updateTraining(
             Long id, LocalDateTime startsAt, LocalDateTime endsAt, String type, String venue) {
@@ -233,26 +189,21 @@ public class TrainingService {
         if (!endsAt.isAfter(startsAt)) {
             throw new BadRequestException("endsAt must be after startsAt");
         }
-        // Only a new start time is checked. Fixing the place on an old training still works.
         if (!startsAt.equals(training.getStartsAt())) {
             startRule.assertNotInPast(callerAccess.current().role(), startsAt);
         }
         training.setStartsAt(startsAt);
         training.setEndsAt(endsAt);
         setType(training, TrainingType.fromRequest(type));
-        training.setVenue(blankToNull(venue));
+        training.setVenue(trimToNull(venue));
         return trainingRepository.save(training);
     }
 
-    /**
-     * Calls the training off. The row and the attendance snapshot stay.
-     * reason may be empty.
-     */
     @Transactional
     public Training cancelTraining(Long id, String reason) {
         Training training = getById(id);
         training.setStatus(TrainingStatus.CANCELLED);
-        training.setCancelReason(blankToNull(reason));
+        training.setCancelReason(trimToNull(reason));
         return trainingRepository.save(training);
     }
 
@@ -304,31 +255,44 @@ public class TrainingService {
                 .orElseThrow(() -> new NotFoundException("Player not found"));
     }
 
-    /**
-     * ADMIN and CHAIRMAN may manage trainings on every team.
-     * A coach may manage only a team they are linked to.
-     * The rule lives in CallerAccess (issue #242). This method only picks the text.
-     */
     private void assertCanManageTeam(Long teamId) {
         if (!callerAccess.canManageTeam(callerAccess.current(), teamId)) {
-            throw new AccessDeniedException(
-                    "Only ADMIN, CHAIRMAN, or a coach of this team can manage trainings");
+            throw new AccessDeniedException(MANAGE_DENIED);
         }
     }
 
-    /**
-     * Sets the type. The old title column is NOT NULL, so it gets the Swedish name.
-     * Nothing reads the title any more (issue #118).
-     */
+    private void assertTeamExists(Long teamId) {
+        teamService.getTeamById(teamId);
+    }
+
+    private Training freezeIfDue(Training training) {
+        TrainingActivity activity = activity(training);
+        attendance.freezeIfDue(activity);
+        return activity.training();
+    }
+
+    private TrainingActivity activity(Training training) {
+        return new TrainingActivity(
+                training, trainingRepository, attendanceRepository, leaveRequestRepository);
+    }
+
+    private Set<DayOfWeek> parseWeekdays(List<String> weekdays) {
+        if (weekdays == null || weekdays.isEmpty()) {
+            throw new BadRequestException("weekdays must contain at least one day");
+        }
+        Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
+        for (String name : weekdays) {
+            try {
+                days.add(DayOfWeek.valueOf(name == null ? "" : name.trim()));
+            } catch (IllegalArgumentException ex) {
+                throw new BadRequestException("Unknown weekday. Use MONDAY to SUNDAY");
+            }
+        }
+        return days;
+    }
+
     private void setType(Training training, TrainingType type) {
         training.setType(type);
         training.setTitle(type.swedishName());
-    }
-
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
     }
 }

@@ -336,63 +336,89 @@ public class LeaveRequestService {
         return toResponses(List.of(row)).get(0);
     }
 
-    /**
-     * Builds the responses with a fixed number of queries, whatever the number of rows:
-     * one per activity kind, one for the players and one for the teams (issue #247).
-     */
     private List<LeaveRequestResponse> toResponses(List<LeaveRequest> rows) {
+        Map<ActivityKind, Map<Long, Activity>> activitiesByKind = loadActivities(rows);
+        Map<Long, String> playerNames = loadPlayerNames(rows);
+        Map<Long, String> teamNames = loadTeamNames(activitiesByKind);
+
+        List<LeaveRequestResponse> responses = new ArrayList<>();
+        for (LeaveRequest row : rows) {
+            Activity activity = activityOf(row, activitiesByKind);
+            responses.add(responseFor(row, activity, playerNames, teamNames));
+        }
+        return responses;
+    }
+
+    private Map<ActivityKind, Map<Long, Activity>> loadActivities(List<LeaveRequest> rows) {
         Map<ActivityKind, Set<Long>> idsByKind = new EnumMap<>(ActivityKind.class);
-        Set<Long> playerIds = new HashSet<>();
         for (LeaveRequest row : rows) {
             ActivityRef ref = ActivityRef.of(row);
             idsByKind.computeIfAbsent(ref.kind(), kind -> new HashSet<>()).add(ref.id());
-            playerIds.add(row.getPlayerUserId());
         }
         Map<ActivityKind, Map<Long, Activity>> activitiesByKind = new EnumMap<>(ActivityKind.class);
-        Set<Long> teamIds = new HashSet<>();
         for (Map.Entry<ActivityKind, Set<Long>> entry : idsByKind.entrySet()) {
-            Map<Long, Activity> found = activities.findAll(entry.getKey(), entry.getValue());
-            activitiesByKind.put(entry.getKey(), found);
+            activitiesByKind.put(entry.getKey(), activities.findAll(entry.getKey(), entry.getValue()));
+        }
+        return activitiesByKind;
+    }
+
+    private Map<Long, String> loadPlayerNames(List<LeaveRequest> rows) {
+        Set<Long> playerIds = new HashSet<>();
+        for (LeaveRequest row : rows) {
+            playerIds.add(row.getPlayerUserId());
+        }
+        Map<Long, String> playerNames = new HashMap<>();
+        if (playerIds.isEmpty()) {
+            return playerNames;
+        }
+        for (AppUser user : userRepository.findAllById(playerIds)) {
+            playerNames.put(user.getId(), user.getName());
+        }
+        return playerNames;
+    }
+
+    private Map<Long, String> loadTeamNames(Map<ActivityKind, Map<Long, Activity>> activitiesByKind) {
+        Set<Long> teamIds = new HashSet<>();
+        for (Map<Long, Activity> found : activitiesByKind.values()) {
             for (Activity activity : found.values()) {
                 if (activity.teamId() != null) {
                     teamIds.add(activity.teamId());
                 }
             }
         }
-        Map<Long, String> playerNames = new HashMap<>();
-        if (!playerIds.isEmpty()) {
-            for (AppUser user : userRepository.findAllById(playerIds)) {
-                playerNames.put(user.getId(), user.getName());
-            }
-        }
         Map<Long, String> teamNames = new HashMap<>();
-        if (!teamIds.isEmpty()) {
-            for (Team team : teamRepository.findAllById(teamIds)) {
-                teamNames.put(team.getId(), team.getName());
-            }
+        if (teamIds.isEmpty()) {
+            return teamNames;
         }
+        for (Team team : teamRepository.findAllById(teamIds)) {
+            teamNames.put(team.getId(), team.getName());
+        }
+        return teamNames;
+    }
 
-        List<LeaveRequestResponse> responses = new ArrayList<>();
-        for (LeaveRequest row : rows) {
-            ActivityRef ref = ActivityRef.of(row);
-            Activity activity = activitiesByKind.getOrDefault(ref.kind(), Map.of()).get(ref.id());
-            Long teamId = activity == null ? null : activity.teamId();
-            responses.add(new LeaveRequestResponse(
-                    row.getId(),
-                    row.getPlayerUserId(),
-                    playerNames.get(row.getPlayerUserId()),
-                    ref.kind().name(),
-                    ref.id(),
-                    activity == null ? null : activity.startsAt(),
-                    teamId,
-                    teamId == null ? null : teamNames.get(teamId),
-                    row.getReasonType().name(),
-                    row.getReasonText(),
-                    row.getStatus().name(),
-                    row.getCoachNote(),
-                    row.getCreatedAt()));
-        }
-        return responses;
+    private Activity activityOf(LeaveRequest row, Map<ActivityKind, Map<Long, Activity>> activitiesByKind) {
+        ActivityRef ref = ActivityRef.of(row);
+        return activitiesByKind.getOrDefault(ref.kind(), Map.of()).get(ref.id());
+    }
+
+    private LeaveRequestResponse responseFor(
+            LeaveRequest row, Activity activity, Map<Long, String> playerNames, Map<Long, String> teamNames) {
+        ActivityRef ref = ActivityRef.of(row);
+        Long teamId = activity == null ? null : activity.teamId();
+        return new LeaveRequestResponse(
+                row.getId(),
+                row.getPlayerUserId(),
+                playerNames.get(row.getPlayerUserId()),
+                ref.kind().name(),
+                ref.id(),
+                activity == null ? null : activity.startsAt(),
+                teamId,
+                teamId == null ? null : teamNames.get(teamId),
+                row.getReasonType().name(),
+                row.getReasonText(),
+                row.getStatus().name(),
+                row.getCoachNote(),
+                row.getCreatedAt());
     }
 
     /**

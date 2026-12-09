@@ -135,7 +135,7 @@ public class MyScheduleController {
                 match.getEndsAt(),
                 match.getVenue(),
                 match.getHomeAway().name(),
-                resultOf(match),
+                MatchResultResponse.of(match),
                 match.statusOrScheduled().name(),
                 match.getCancelReason(),
                 match.getAttendanceLockedAt());
@@ -157,12 +157,5 @@ public class MyScheduleController {
                     coach.getMobilePhoneNumber()));
         }
         return responses;
-    }
-
-    private MatchResultResponse resultOf(Match match) {
-        if (match.getGoalsFor() == null && match.getGoalsAgainst() == null) {
-            return null;
-        }
-        return new MatchResultResponse(match.getGoalsFor(), match.getGoalsAgainst());
     }
 }

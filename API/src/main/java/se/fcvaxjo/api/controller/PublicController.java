@@ -72,15 +72,8 @@ public class PublicController {
                     match.getEndsAt(),
                     match.getVenue(),
                     match.getHomeAway().name(),
-                    resultOf(match)));
+                    MatchResultResponse.of(match)));
         }
         return responses;
-    }
-
-    private MatchResultResponse resultOf(Match match) {
-        if (match.getGoalsFor() == null && match.getGoalsAgainst() == null) {
-            return null;
-        }
-        return new MatchResultResponse(match.getGoalsFor(), match.getGoalsAgainst());
     }
 }
