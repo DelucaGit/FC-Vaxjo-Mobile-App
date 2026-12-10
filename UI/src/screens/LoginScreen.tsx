@@ -8,15 +8,22 @@ import { colors, spacing, type } from '../theme';
 
 const logo = require('../../assets/icon.png');
 
-/** Login (spec section 7). No "Visa som" buttons: the role comes from the account. */
+type LoginValues = { email: string; password: string };
+
+const EMPTY_VALUES: LoginValues = { email: '', password: '' };
+
 export default function LoginScreen() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { email, password } = values;
   const canLogin = email.trim().length > 0 && password.length > 0 && !loading;
+
+  function update(change: Partial<LoginValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
 
   async function onLogin() {
     setLoading(true);
@@ -48,7 +55,7 @@ export default function LoginScreen() {
               autoComplete="email"
               keyboardType="email-address"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(email) => update({ email })}
             />
             <Field
               label="Lösenord"
@@ -56,7 +63,7 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoComplete="password"
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(password) => update({ password })}
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button title="Logga in" onPress={onLogin} disabled={!canLogin} block />

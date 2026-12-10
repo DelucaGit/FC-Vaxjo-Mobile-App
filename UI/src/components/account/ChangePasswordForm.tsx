@@ -10,23 +10,24 @@ type Props = {
   onSaved?: () => void;
 };
 
-/**
- * The three fields from "Byt lösenord" (spec section 7). Used both by the
- * forced change after the first login and by the one in the profile menu.
- * "Spara" stays locked until all three are filled and the two new ones match.
- */
+type PasswordValues = { current: string; next: string; confirm: string };
+
+const EMPTY_VALUES: PasswordValues = { current: '', next: '', confirm: '' };
+
 export function ChangePasswordForm({ onSaved }: Props) {
   const toast = useToast();
   const { changePassword } = useAuth();
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Only complain once both new fields have text, not while the user is still typing the first.
+  const { current, next, confirm } = values;
   const differ = next.length > 0 && confirm.length > 0 && next !== confirm;
   const canSave = current.length > 0 && next.length > 0 && next === confirm && !saving;
+
+  function update(change: Partial<PasswordValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
 
   async function onSave() {
     setSaving(true);
@@ -49,21 +50,21 @@ export function ChangePasswordForm({ onSaved }: Props) {
         secureTextEntry
         autoCapitalize="none"
         value={current}
-        onChangeText={setCurrent}
+        onChangeText={(current) => update({ current })}
       />
       <Field
         label="Nytt lösenord"
         secureTextEntry
         autoCapitalize="none"
         value={next}
-        onChangeText={setNext}
+        onChangeText={(next) => update({ next })}
       />
       <Field
         label="Bekräfta"
         secureTextEntry
         autoCapitalize="none"
         value={confirm}
-        onChangeText={setConfirm}
+        onChangeText={(confirm) => update({ confirm })}
       />
       {differ ? <Text style={styles.warning}>{PASSWORDS_DIFFER_MESSAGE}</Text> : null}
       {error ? <Text style={styles.warning}>{error}</Text> : null}

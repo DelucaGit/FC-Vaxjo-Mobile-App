@@ -10,6 +10,10 @@ function byName(a: SavedVenue, b: SavedVenue) {
   return a.name.localeCompare(b.name, 'sv');
 }
 
+type NewVenueValues = { name: string; address: string };
+
+const EMPTY_VALUES: NewVenueValues = { name: '', address: '' };
+
 type Props = {
   venues: SavedVenue[];
   setVenues: Dispatch<SetStateAction<SavedVenue[] | null>>;
@@ -20,25 +24,30 @@ type Props = {
 
 export function VenueEditor({ venues, setVenues, value, onChange, loadError }: Props) {
   const toast = useToast();
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<SavedVenue | null>(null);
 
   const error = actionError ?? loadError;
 
+  function update(change: Partial<NewVenueValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
+
   const add = async () => {
-    const trimmed = name.trim();
+    const trimmed = values.name.trim();
     if (!trimmed || busy) return;
     setBusy(true);
     setActionError(null);
     try {
-      const created = await createSavedVenue({ name: trimmed, address: address.trim() || null });
+      const created = await createSavedVenue({
+        name: trimmed,
+        address: values.address.trim() || null,
+      });
       setVenues((list) => [...(list ?? []), created].sort(byName));
       onChange(created.name);
-      setName('');
-      setAddress('');
+      setValues(EMPTY_VALUES);
       toast.show('Platsen är tillagd');
     } catch (e) {
       setActionError(errorMessage(e));
@@ -69,10 +78,20 @@ export function VenueEditor({ venues, setVenues, value, onChange, loadError }: P
         <SavedVenueRow key={v.id} venue={v} disabled={busy} onRemove={() => setRemoving(v)} />
       ))}
       <View style={styles.add}>
-        <Field label="Ny plats" value={name} onChangeText={setName} maxLength={80} />
-        <Field label="Adress (valfri)" value={address} onChangeText={setAddress} maxLength={120} />
+        <Field
+          label="Ny plats"
+          value={values.name}
+          onChangeText={(name) => update({ name })}
+          maxLength={80}
+        />
+        <Field
+          label="Adress (valfri)"
+          value={values.address}
+          onChangeText={(address) => update({ address })}
+          maxLength={120}
+        />
         <ErrorText message={error} />
-        <Button title="Lägg till" disabled={!name.trim() || busy} onPress={() => void add()} />
+        <Button title="Lägg till" disabled={!values.name.trim() || busy} onPress={() => void add()} />
       </View>
       <Confirm
         visible={removing !== null}
