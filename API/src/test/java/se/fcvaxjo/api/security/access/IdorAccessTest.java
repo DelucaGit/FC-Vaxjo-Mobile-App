@@ -34,6 +34,19 @@ class IdorAccessTest extends ClubApiTest {
     }
 
     @Test
+    void admin_unknownUserId_isNotFound() throws Exception {
+        get(Actor.ADMIN, "/api/users/" + UNKNOWN_ID)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Användaren hittades inte."));
+    }
+
+    @Test
+    void player_unknownTeamIdOnRoster_isForbiddenNotNotFound() throws Exception {
+        get(Actor.PLAYER_ALFA, "/api/teams/" + UNKNOWN_ID + "/players")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void parent_swapsChildIdToAnotherChild_isForbidden() throws Exception {
         // x-scope: a parent only sees a child linked to them.
         get(Actor.PARENT_ALFA, "/api/my/trainings", "childId", String.valueOf(world.playerBetaId()))
