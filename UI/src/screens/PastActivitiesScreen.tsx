@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
 import type { AppStackParamList } from '../navigation/types';
-import { TeamActivityList } from './ActivitiesScreen';
+import { TeamActivityList } from '../components/activities/TeamActivityList';
 import { MyActivityList } from './ScheduleScreen';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'PastActivities'>;
