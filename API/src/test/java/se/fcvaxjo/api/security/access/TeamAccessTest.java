@@ -1,6 +1,7 @@
 package se.fcvaxjo.api.security.access;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +50,32 @@ class TeamAccessTest extends ClubApiTest {
         get(Actor.PLAYER_ALFA, "/api/teams/" + world.teamAlfaId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value(ClubFixture.TEAM_ALFA));
+    }
+
+    @Test
+    void parent_canReadOneTeamById() throws Exception {
+        get(Actor.PARENT_ALFA, "/api/teams/" + world.teamAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(ClubFixture.TEAM_ALFA));
+    }
+
+    @Test
+    void chairman_seesRosterWithParentPhonesOnEveryTeam() throws Exception {
+        get(Actor.CHAIRMAN, "/api/teams/" + world.teamBetaId() + "/players")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_PLAYER_BETA)))
+                .andExpect(jsonPath("$[*].parentMobilePhoneNumber", hasItem(ClubFixture.PHONE_PARENT_BETA)));
+    }
+
+    @Test
+    void chairman_seesCoachesOnEveryTeam() throws Exception {
+        get(Actor.CHAIRMAN, "/api/teams/" + world.teamAlfaId() + "/coaches")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_COACH_ALFA)));
+
+        get(Actor.CHAIRMAN, "/api/teams/" + world.teamBetaId() + "/coaches")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_COACH_BETA)));
     }
 
     @Test

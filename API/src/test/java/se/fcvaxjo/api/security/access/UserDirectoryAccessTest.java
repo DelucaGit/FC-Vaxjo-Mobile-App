@@ -1,6 +1,7 @@
 package se.fcvaxjo.api.security.access;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -55,6 +56,59 @@ class UserDirectoryAccessTest extends ClubApiTest {
         get(Actor.COACH_ALFA, "/api/teams/" + world.teamAlfaId() + "/players")
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString(ClubFixture.PHONE_PARENT_BETA))));
+    }
+
+    @Test
+    void admin_seesParentPhoneOnOnePlayer() throws Exception {
+        get(Actor.ADMIN, "/api/users/" + world.playerBetaId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PLAYER_BETA))
+                .andExpect(jsonPath("$.parentMobilePhoneNumber").value(ClubFixture.PHONE_PARENT_BETA));
+    }
+
+    @Test
+    void admin_findsPlayerByShirtOnAnyTeam() throws Exception {
+        post(Actor.ADMIN, "/api/users/search", SampleRequests.searchByShirt(ClubFixture.SHIRT_BETA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PLAYER_BETA));
+    }
+
+    @Test
+    void coach_findsPlayerOnOwnTeamByName() throws Exception {
+        post(Actor.COACH_ALFA, "/api/users/search", SampleRequests.searchByName("Spelare Alfa"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_PLAYER_ALFA)));
+    }
+
+    @Test
+    void coach_findsPlayerOnOwnTeamByPhoneWithParentPhone() throws Exception {
+        post(Actor.COACH_ALFA, "/api/users/search", SampleRequests.searchByPhone(ClubFixture.PHONE_PLAYER_ALFA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PLAYER_ALFA))
+                .andExpect(jsonPath("$.parentMobilePhoneNumber").value(ClubFixture.PHONE_PARENT_ALFA));
+    }
+
+    @Test
+    void chairman_listsTheWholeClub() throws Exception {
+        get(Actor.CHAIRMAN, "/api/users")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_PLAYER_ALFA)))
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_PLAYER_BETA)));
+    }
+
+    @Test
+    void chairman_searchFindsPlayersOnEveryTeam() throws Exception {
+        post(Actor.CHAIRMAN, "/api/users/search", SampleRequests.searchByName("Spelare Beta"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(ClubFixture.EMAIL_PLAYER_BETA)));
+
+        post(Actor.CHAIRMAN, "/api/users/search", SampleRequests.searchByShirt(ClubFixture.SHIRT_ALFA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PLAYER_ALFA));
+
+        post(Actor.CHAIRMAN, "/api/users/search", SampleRequests.searchByPhone(ClubFixture.PHONE_PLAYER_BETA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parentMobilePhoneNumber").value(ClubFixture.PHONE_PARENT_BETA));
     }
 
     @Test

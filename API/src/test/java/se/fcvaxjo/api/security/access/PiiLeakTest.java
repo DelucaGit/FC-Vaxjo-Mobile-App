@@ -26,8 +26,9 @@ class PiiLeakTest extends ClubApiTest {
     @Test
     @DisplayName("S1-2: spelare ska inte lista hela användarkatalogen")
     void player_cannotListTheWholeDirectory() throws Exception {
-        // The list contains other people's email and phone.
-        get(Actor.PLAYER_ALFA, "/api/users").andExpect(status().isForbidden());
+        get(Actor.PLAYER_ALFA, "/api/users")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Access Denied"));
     }
 
     @Test
@@ -47,6 +48,13 @@ class PiiLeakTest extends ClubApiTest {
     @DisplayName("S1-2: spelare ska inte läsa en annan spelares kontaktuppgifter")
     void player_cannotReadAnotherPlayer() throws Exception {
         get(Actor.PLAYER_ALFA, "/api/users/" + world.playerBetaId())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Du kan bara se dina egna uppgifter."));
+    }
+
+    @Test
+    void player_cannotReadOwnParent() throws Exception {
+        get(Actor.PLAYER_ALFA, "/api/users/" + world.parentAlfaId())
                 .andExpect(status().isForbidden());
     }
 
@@ -55,6 +63,20 @@ class PiiLeakTest extends ClubApiTest {
     void parent_cannotReadAnotherChild() throws Exception {
         get(Actor.PARENT_ALFA, "/api/users/" + world.playerBetaId())
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void parent_cannotReadOwnChildProfile() throws Exception {
+        get(Actor.PARENT_ALFA, "/api/users/" + world.playerAlfaId())
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void parent_canReadOwnProfile() throws Exception {
+        get(Actor.PARENT_ALFA, "/api/users/" + world.parentAlfaId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(world.parentAlfaId()))
+                .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PARENT_ALFA));
     }
 
     @Test
@@ -68,9 +90,9 @@ class PiiLeakTest extends ClubApiTest {
     @Test
     @DisplayName("F6: spelare får se sin egen rad men inte förälderns fält")
     void player_ownRowHidesParentPhoneNumber() throws Exception {
-        // Decision (c): name, email and phone are all hidden. The coach still sees them.
         var response = get(Actor.PLAYER_ALFA, "/api/users/" + world.playerAlfaId())
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(world.playerAlfaId()))
                 .andExpect(jsonPath("$.name").value(ClubFixture.NAME_PLAYER_ALFA))
                 .andExpect(jsonPath("$.email").value(ClubFixture.EMAIL_PLAYER_ALFA))
                 .andExpect(jsonPath("$.parentName").value(nullValue()))
