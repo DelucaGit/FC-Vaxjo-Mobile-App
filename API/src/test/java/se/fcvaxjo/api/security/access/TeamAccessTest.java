@@ -62,14 +62,18 @@ class TeamAccessTest extends ClubApiTest {
     @Test
     void admin_canCreateTeam() throws Exception {
         post(Actor.ADMIN, "/api/teams", SampleRequests.team("Lag Gamma"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.name").value("Lag Gamma"));
     }
 
     @Test
     void chairman_canCreateTeam() throws Exception {
         // ADR 0006: starting a team is club work, not only the technical admin account.
         post(Actor.CHAIRMAN, "/api/teams", SampleRequests.team("Lag Ordforande"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.name").value("Lag Ordforande"));
     }
 
     @Test
@@ -135,6 +139,50 @@ class TeamAccessTest extends ClubApiTest {
     void player_cannotRemoveCoach() throws Exception {
         delete(Actor.PLAYER_ALFA, "/api/teams/" + world.teamAlfaId() + "/coaches/" + world.coachAlfaId())
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void parent_cannotRemoveCoach() throws Exception {
+        delete(Actor.PARENT_ALFA, "/api/teams/" + world.teamAlfaId() + "/coaches/" + world.coachAlfaId())
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void refusedAddCoach_leavesNoLink() throws Exception {
+        post(Actor.COACH_ALFA, "/api/teams/" + world.teamAlfaId() + "/coaches",
+                SampleRequests.coach(world.coachBetaId()))
+                .andExpect(status().isForbidden());
+
+        assertCoachLinked(world.teamAlfaId(), world.coachBetaId(), false);
+    }
+
+    @Test
+    void refusedRemoveCoach_keepsTheLink() throws Exception {
+        delete(Actor.PLAYER_ALFA, "/api/teams/" + world.teamAlfaId() + "/coaches/" + world.coachAlfaId())
+                .andExpect(status().isForbidden());
+
+        assertCoachLinked(world.teamAlfaId(), world.coachAlfaId(), true);
+    }
+
+    @Test
+    void chairmanLinksAndAdminUnlinks_coachComesAndGoes() throws Exception {
+        post(Actor.CHAIRMAN, "/api/teams/" + world.teamAlfaId() + "/coaches",
+                SampleRequests.coach(world.coachBetaId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(world.coachBetaId()))
+                .andExpect(jsonPath("$.roleName").value("COACH"));
+        assertCoachLinked(world.teamAlfaId(), world.coachBetaId(), true);
+
+        delete(Actor.ADMIN, "/api/teams/" + world.teamAlfaId() + "/coaches/" + world.coachBetaId())
+                .andExpect(status().isNoContent());
+        assertCoachLinked(world.teamAlfaId(), world.coachBetaId(), false);
+    }
+
+    private void assertCoachLinked(long teamId, long coachId, boolean linked) throws Exception {
+        String match = "$[?(@.id == " + coachId + ")]";
+        get(Actor.ADMIN, "/api/teams/" + teamId + "/coaches")
+                .andExpect(status().isOk())
+                .andExpect(linked ? jsonPath(match).isNotEmpty() : jsonPath(match).isEmpty());
     }
 
     private void assertSeesBothTeamNames(Actor actor) throws Exception {
