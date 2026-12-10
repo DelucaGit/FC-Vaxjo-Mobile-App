@@ -1,5 +1,7 @@
 package se.fcvaxjo.api.service;
 
+import static se.fcvaxjo.api.text.Text.trimToNull;
+
 import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
@@ -72,13 +74,5 @@ public class SavedVenueService {
     private static SavedVenueResponse toResponse(SavedVenue venue) {
         return new SavedVenueResponse(
                 venue.getId(), venue.getName(), venue.getAddress(), venue.getCreatedByUserId());
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }
