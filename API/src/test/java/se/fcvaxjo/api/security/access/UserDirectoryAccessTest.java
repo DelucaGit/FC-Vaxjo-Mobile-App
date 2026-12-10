@@ -2,6 +2,7 @@ package se.fcvaxjo.api.security.access;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import se.fcvaxjo.api.DTO.CreateUserRequest;
 import se.fcvaxjo.api.DTO.UpdatePlayerRequest;
+import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.JwtService;
 import se.fcvaxjo.api.support.Actor;
 import se.fcvaxjo.api.support.ClubApiTest;
@@ -26,6 +28,9 @@ import se.fcvaxjo.api.support.SampleRequests;
  * Coach writes outside the coach's own team are in {@link CoachUserWriteScopeTest}.
  */
 class UserDirectoryAccessTest extends ClubApiTest {
+
+    @Autowired
+    private UserRepository users;
 
     @Test
     void admin_seesParentPhonesInTheDirectory() throws Exception {
@@ -115,6 +120,14 @@ class UserDirectoryAccessTest extends ClubApiTest {
         // Soft-delete sets active=false. Own-team COACH is allowed (x-roles ADMIN, COACH).
         delete(Actor.COACH_ALFA, "/api/users/" + world.extraPlayerId())
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void admin_canRemovePlayerOnAnyTeam() throws Exception {
+        delete(Actor.ADMIN, "/api/users/" + world.playerBetaId())
+                .andExpect(status().isNoContent());
+
+        assertFalse(users.findById(world.playerBetaId()).orElseThrow().isActive());
     }
 
     @Test
