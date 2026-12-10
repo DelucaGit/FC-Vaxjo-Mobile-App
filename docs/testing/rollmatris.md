@@ -87,7 +87,7 @@ Status nedan är målet. "Kod idag" är kort. Där målet redan stämmer är tes
 | `POST /api/users` | 201 | 201 spelare, förälder eller tränare. Inte ADMIN | 201 PLAYER i eget lag, och förälder bara som `newParent` på den spelaren | 403 | 403 | 403 | 403 | Beslut (b) är stängt. En tränare som skapar en fristående förälder får 400. ADMIN och CHAIRMAN får skapa förälder fritt. |
 | `PUT /api/users/{id}/player` | 200 | 200 alla lag | 200 eget lag | 403 | 403 | 403 | 403 | Stämmer efter S1-3 |
 | `DELETE /api/users/{id}` | 204 | 204 | 204 eget lag | 403 | 403 | 403 | 403 | Stämmer efter S1-3 |
-| `PUT /api/users/{id}/role` | 200 vilken roll som helst | 200 bara PLAYER till COACH, inte egen roll, inte ADMIN/CHAIRMAN | 403 | 403 | 403 | 403 | 403 | Stämmer efter S1-8 |
+| `PUT /api/users/{id}/role` | 200 vilken roll som helst | 200 bara PLAYER till COACH, inte egen roll, inte ADMIN/CHAIRMAN | 403 | 403 | 403 | 403 | 403 | Stämmer efter S1-8 (`RoleChangeAccessTest`) |
 | `POST /api/users/{id}/password-reset` | 200 alla utom sig själv (403) | 200 utom ADMIN, CHAIRMAN och sig själv (403) | 403 | 403 | 403 | 403 | 403 | Nytt tillfälligt lösenord visas en gång, `mustChangePassword` blir true, gammal token ger 401. Saknat eller inaktivt id är 404. #128 |
 
 Rollreglerna för skapa, byta roll och återställa lösenord står på ett ställe i varje del (#252): `RolePolicy` i API:t och `UI/src/auth/permissions.ts` i appen. Båda testas mot samma tabell, `docs/testing/role-rules.csv`, med alla par av roller. Kolumnen `api` är vad API:t svarar, `app` är vad appen visar. De skiljer sig bara på en rad: ADMIN får byta sin egen roll i API:t, men appen döljer det så att admin inte låser ute sig själv.

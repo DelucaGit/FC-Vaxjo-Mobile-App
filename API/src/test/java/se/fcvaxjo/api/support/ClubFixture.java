@@ -67,6 +67,7 @@ public final class ClubFixture {
 
     public static final int SHIRT_ALFA = 11;
     public static final int SHIRT_BETA = 22;
+    public static final int SHIRT_EXTRA = 33;
 
     private ClubFixture() {
     }
@@ -111,7 +112,7 @@ public final class ClubFixture {
         AppUser playerBeta = saveUser(users, NAME_PLAYER_BETA, EMAIL_PLAYER_BETA, playerRole,
                 SHIRT_BETA, PHONE_PLAYER_BETA, parentBeta.getId(), beta.getId(), true, hash);
         AppUser extra = saveUser(users, "Test Spelare Extra", EMAIL_EXTRA, playerRole,
-                33, PHONE_EXTRA, parentAlfa.getId(), alfa.getId(), true, hash);
+                SHIRT_EXTRA, PHONE_EXTRA, parentAlfa.getId(), alfa.getId(), true, hash);
         AppUser inactive = saveUser(users, "Test Spelare Inaktiv", EMAIL_INACTIVE, playerRole,
                 44, PHONE_INACTIVE, parentAlfa.getId(), alfa.getId(), false, hash);
 
