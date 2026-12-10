@@ -23,6 +23,7 @@ import se.fcvaxjo.api.support.SampleRequests;
 class TrainingAccessTest extends ClubApiTest {
 
     private static final long UNKNOWN_ID = 9_000_000L;
+    private static final String ROLE_DENIED = "Access Denied";
 
     @Test
     void admin_canListTrainingsForAnyTeam() throws Exception {
@@ -122,32 +123,37 @@ class TrainingAccessTest extends ClubApiTest {
     @Test
     void coach_canCreateTrainingForOwnTeam() throws Exception {
         post(Actor.COACH_ALFA, "/api/trainings", SampleRequests.training(world.teamAlfaId()))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.createdByUserId").value(world.coachAlfaId()));
     }
 
     @Test
     void coachFromOtherTeam_cannotCreateTraining() throws Exception {
         post(Actor.COACH_BETA, "/api/trainings", SampleRequests.training(world.teamAlfaId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(TrainingService.MANAGE_DENIED));
     }
 
     @Test
     void chairman_canCreateTraining() throws Exception {
-        // S1-11 replaced the old 403. The chairman creates a training on any team.
         post(Actor.CHAIRMAN, "/api/trainings", SampleRequests.training(world.teamAlfaId()))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.teamId").value(world.teamAlfaId()))
+                .andExpect(jsonPath("$.createdByUserId").value(world.chairmanId()));
     }
 
     @Test
     void player_cannotCreateTraining() throws Exception {
         post(Actor.PLAYER_ALFA, "/api/trainings", SampleRequests.training(world.teamAlfaId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ROLE_DENIED));
     }
 
     @Test
     void parent_cannotCreateTraining() throws Exception {
         post(Actor.PARENT_ALFA, "/api/trainings", SampleRequests.training(world.teamAlfaId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ROLE_DENIED));
     }
 
     @Test
@@ -192,27 +198,31 @@ class TrainingAccessTest extends ClubApiTest {
     @Test
     void coachFromOtherTeam_cannotMarkAttendance() throws Exception {
         put(Actor.COACH_BETA, markAlfaPlayer(), SampleRequests.present())
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(TrainingService.MANAGE_DENIED));
     }
 
     @Test
     void player_cannotMarkAttendance() throws Exception {
         put(Actor.PLAYER_ALFA, markAlfaPlayer(), SampleRequests.present())
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ROLE_DENIED));
     }
 
     @Test
     void parent_cannotMarkAttendance() throws Exception {
         put(Actor.PARENT_BETA, markAlfaPlayer(), SampleRequests.present())
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ROLE_DENIED));
     }
 
     @Test
     void chairman_canMarkAttendance() throws Exception {
         moveClockTo(FIXTURE_TRAINING_START);
-        // S1-11: marking attendance is the change a chairman is allowed to make.
         put(Actor.CHAIRMAN, markAlfaPlayer(), SampleRequests.present())
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerUserId").value(world.playerAlfaId()))
+                .andExpect(jsonPath("$.status").value("PRESENT"));
     }
 
     private String alfaTrainings() {
