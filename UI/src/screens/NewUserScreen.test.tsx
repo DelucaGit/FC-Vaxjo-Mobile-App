@@ -2,7 +2,8 @@ import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readErrorMessage } from '../api/http';
 import { listMyTeams, listTeams } from '../api/teams';
-import { createUser, listUsers, type ClubUser } from '../api/users';
+import { createUser, listUsers } from '../api/users';
+import { makeUser } from '../test/userTestData';
 import NewUserScreen from './NewUserScreen';
 
 jest.mock('../api/teams', () => ({
@@ -19,25 +20,6 @@ let mockRole = 'CHAIRMAN';
 jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: { userId: 1, roleName: mockRole } }),
 }));
-
-function user(fields: Partial<ClubUser>): ClubUser {
-  return {
-    id: 0,
-    name: '',
-    email: '',
-    roleName: 'PLAYER',
-    playerNumber: null,
-    mobilePhoneNumber: null,
-    parentId: null,
-    parentName: null,
-    parentEmail: null,
-    parentMobilePhoneNumber: null,
-    teamId: null,
-    teamName: null,
-    active: true,
-    ...fields,
-  };
-}
 
 /** Made-up temporary passwords; the pre-commit secret check skips calls like this. */
 const fakePassword = (n: string) => `Tmp-${n}`;
@@ -77,7 +59,7 @@ describe('NewUserScreen', () => {
       { id: 2, name: 'P12 Beta' },
     ]);
     (listUsers as jest.Mock).mockResolvedValue([
-      user({ id: 20, name: 'Anna Lind', roleName: 'PARENT' }),
+      makeUser({ id: 20, name: 'Anna Lind', roleName: 'PARENT' }),
     ]);
   });
 
@@ -108,7 +90,7 @@ describe('NewUserScreen', () => {
 
   test('chairman creates a player with team, shirt number and a new parent', async () => {
     (createUser as jest.Mock).mockResolvedValue(
-      user({
+      makeUser({
         id: 50,
         name: 'Ida Ek',
         parentName: 'Eva Ek',
@@ -146,7 +128,7 @@ describe('NewUserScreen', () => {
 
   test('a coach gets no team or parent fields, and the password is shown after create', async () => {
     (createUser as jest.Mock).mockResolvedValue(
-      user({ id: 51, name: 'Kalle Coach', roleName: 'COACH', temporaryPassword: fakePassword('9999') }),
+      makeUser({ id: 51, name: 'Kalle Coach', roleName: 'COACH', temporaryPassword: fakePassword('9999') }),
     );
     await renderScreen();
     await fillBase('Kalle Coach');
@@ -177,7 +159,7 @@ describe('NewUserScreen', () => {
 
   test('a parent needs only the base fields', async () => {
     (createUser as jest.Mock).mockResolvedValue(
-      user({ id: 52, name: 'Eva Ek', roleName: 'PARENT', temporaryPassword: fakePassword('1111') }),
+      makeUser({ id: 52, name: 'Eva Ek', roleName: 'PARENT', temporaryPassword: fakePassword('1111') }),
     );
     await renderScreen();
     expect(saveButton()).toBeDisabled();
@@ -200,7 +182,7 @@ describe('NewUserScreen', () => {
   test('admin picks from all five roles in a dropdown and creates a chairman', async () => {
     mockRole = 'ADMIN';
     (createUser as jest.Mock).mockResolvedValue(
-      user({ id: 53, name: 'Olle Ordf', roleName: 'CHAIRMAN', temporaryPassword: fakePassword('2222') }),
+      makeUser({ id: 53, name: 'Olle Ordf', roleName: 'CHAIRMAN', temporaryPassword: fakePassword('2222') }),
     );
     await renderScreen();
 
@@ -226,7 +208,7 @@ describe('NewUserScreen', () => {
   test('admin can also create an admin', async () => {
     mockRole = 'ADMIN';
     (createUser as jest.Mock).mockResolvedValue(
-      user({ id: 54, name: 'Ada Admin', roleName: 'ADMIN', temporaryPassword: fakePassword('3333') }),
+      makeUser({ id: 54, name: 'Ada Admin', roleName: 'ADMIN', temporaryPassword: fakePassword('3333') }),
     );
     await renderScreen();
     await fillBase('Ada Admin');

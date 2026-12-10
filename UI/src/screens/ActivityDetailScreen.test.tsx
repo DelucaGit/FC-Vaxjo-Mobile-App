@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyLeaveRequests, type LeaveRequest } from '../api/leaveRequests';
 import { getMatch, listMatchAttendance, setMatchCancelled } from '../api/matches';
-import { getMyMatch, getMyTraining, listMyCoaches, type MyMatch, type MyTraining } from '../api/mySchedule';
+import { getMyMatch, getMyTraining, listMyCoaches } from '../api/mySchedule';
 import { listTeamCoaches } from '../api/teams';
 import { getTraining, listTrainingAttendance, setTrainingCancelled } from '../api/trainings';
 import type { ClubUser } from '../api/users';
+import { makeMyMatch, makeMyTraining } from '../test/myScheduleTestData';
 import ActivityDetailScreen from './ActivityDetailScreen';
 
 jest.mock('../api/trainings', () => ({
@@ -292,21 +293,13 @@ describe("staff see the Lag's Tränare", () => {
 });
 
 describe('a player opens a training', () => {
-  const myTraining: MyTraining = {
+  const myTraining = makeMyTraining({
     id: 5,
     teamId: 10,
     teamName: 'P2014',
-    startsAt: '2026-11-24T17:30:00',
-    endsAt: '2026-11-24T19:00:00',
     type: 'FITNESS',
-    venue: 'Värendsvallen',
-    playerUserId: 7,
-    playerName: 'Elsa Lind',
-    status: null,
-    trainingStatus: 'SCHEDULED',
-    cancelReason: null,
     attendanceLockedAt: '2026-11-20T10:00:00',
-  };
+  });
 
   const request = (overrides: Partial<LeaveRequest>): LeaveRequest => ({
     id: 100,
@@ -439,20 +432,15 @@ describe('a player opens a training', () => {
 });
 
 describe('a player opens a match', () => {
-  const myMatch: MyMatch = {
+  const myMatch = makeMyMatch({
     id: 3,
     teamId: 10,
     teamName: 'P2014',
-    opponent: 'Östers IF',
-    kickoffAt: '2026-11-28T10:00:00',
     endsAt: null,
-    venue: 'Värendsvallen',
     homeAway: 'AWAY',
-    result: null,
     status: 'SCHEDULED',
     cancelReason: null,
-    attendanceLockedAt: null,
-  };
+  });
 
   beforeEach(() => {
     mockRole = 'PLAYER';
@@ -548,36 +536,22 @@ describe('a player opens a match', () => {
 });
 
 describe("a parent opens their child's activity", () => {
-  const childTraining: MyTraining = {
+  const childTraining = makeMyTraining({
     id: 5,
     teamId: 10,
     teamName: 'P2014',
-    startsAt: '2026-11-24T17:30:00',
-    endsAt: '2026-11-24T19:00:00',
-    type: 'FOOTBALL',
-    venue: 'Värendsvallen',
     playerUserId: 12,
     playerName: 'Noah Lind',
-    status: null,
-    trainingStatus: 'SCHEDULED',
-    cancelReason: null,
-    attendanceLockedAt: null,
-  };
+  });
 
-  const childMatch: MyMatch = {
+  const childMatch = makeMyMatch({
     id: 3,
     teamId: 10,
     teamName: 'P2014',
-    opponent: 'Östers IF',
-    kickoffAt: '2026-11-28T10:00:00',
     endsAt: null,
-    venue: 'Värendsvallen',
-    homeAway: 'HOME',
-    result: null,
     status: 'SCHEDULED',
     cancelReason: null,
-    attendanceLockedAt: null,
-  };
+  });
 
   const parentPropsFor = (kind: 'training' | 'match', id: number) =>
     ({

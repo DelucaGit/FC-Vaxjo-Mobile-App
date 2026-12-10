@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { MyChild, MyMatch, MyTraining } from '../api/mySchedule';
+import type { MyChild } from '../api/mySchedule';
 import { listMyChildren, listMyMatches, listMyTrainings } from '../api/mySchedule';
+import { makeMyMatch, makeMyTraining } from '../test/myScheduleTestData';
 import { pullToRefresh } from '../test/pullToRefresh';
 import ScheduleScreen from './ScheduleScreen';
 
@@ -30,40 +31,6 @@ const mockChildren = listMyChildren as jest.MockedFunction<typeof listMyChildren
 const mockTrainings = listMyTrainings as jest.MockedFunction<typeof listMyTrainings>;
 const mockMatches = listMyMatches as jest.MockedFunction<typeof listMyMatches>;
 
-function training(overrides: Partial<MyTraining>): MyTraining {
-  return {
-    id: 1,
-    teamId: 1,
-    teamName: 'P12 Alfa',
-    startsAt: '2026-11-24T17:30:00',
-    endsAt: '2026-11-24T19:00:00',
-    type: 'FOOTBALL',
-    venue: 'Värendsvallen',
-    playerUserId: 7,
-    playerName: 'Elsa Lind',
-    status: null,
-    trainingStatus: 'SCHEDULED',
-    cancelReason: null,
-    attendanceLockedAt: null,
-    ...overrides,
-  };
-}
-
-function match(overrides: Partial<MyMatch>): MyMatch {
-  return {
-    id: 1,
-    teamId: 1,
-    teamName: 'P12 Alfa',
-    opponent: 'Östers IF',
-    kickoffAt: '2026-11-28T10:00:00',
-    venue: 'Värendsvallen',
-    homeAway: 'HOME',
-    result: null,
-    attendanceLockedAt: null,
-    ...overrides,
-  };
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.roleName = 'PLAYER';
@@ -77,8 +44,8 @@ afterEach(() => {
 
 test('shows the soonest activity as Nästa aktivitet with day, time, venue and type', async () => {
   mockTrainings.mockResolvedValue([
-    training({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', type: 'FITNESS' }),
-    training({ id: 1 }),
+    makeMyTraining({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', type: 'FITNESS' }),
+    makeMyTraining({ id: 1 }),
   ]);
   mockMatches.mockResolvedValue([]);
 
@@ -97,7 +64,7 @@ test('shows the soonest activity as Nästa aktivitet with day, time, venue and t
 
 test('a match as next activity shows the opponent and home or away', async () => {
   mockTrainings.mockResolvedValue([]);
-  mockMatches.mockResolvedValue([match({ id: 3, kickoffAt: '2026-11-23T10:00:00', homeAway: 'AWAY' })]);
+  mockMatches.mockResolvedValue([makeMyMatch({ id: 3, kickoffAt: '2026-11-23T10:00:00', homeAway: 'AWAY' })]);
 
   await render(<ScheduleScreen {...props} />);
 
@@ -109,12 +76,12 @@ test('a match as next activity shows the opponent and home or away', async () =>
 
 test('Kommande vecka lists the seven days after the next activity, soonest first', async () => {
   mockTrainings.mockResolvedValue([
-    training({ id: 1 }),
-    training({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', type: 'FITNESS' }),
+    makeMyTraining({ id: 1 }),
+    makeMyTraining({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', type: 'FITNESS' }),
     // More than seven days after the next one: not in the coming week.
-    training({ id: 4, startsAt: '2026-12-02T17:30:00', endsAt: '2026-12-02T19:00:00' }),
+    makeMyTraining({ id: 4, startsAt: '2026-12-02T17:30:00', endsAt: '2026-12-02T19:00:00' }),
   ]);
-  mockMatches.mockResolvedValue([match({ id: 3 })]);
+  mockMatches.mockResolvedValue([makeMyMatch({ id: 3 })]);
 
   await render(<ScheduleScreen {...props} />);
 
@@ -127,9 +94,9 @@ test('Kommande vecka lists the seven days after the next activity, soonest first
 
 test('"Visa fler" adds seven more days and disappears when nothing more is planned', async () => {
   mockTrainings.mockResolvedValue([
-    training({ id: 1 }),
-    training({ id: 2, startsAt: '2026-11-30T17:30:00', endsAt: '2026-11-30T19:00:00' }),
-    training({ id: 3, startsAt: '2026-12-05T10:00:00', endsAt: '2026-12-05T11:30:00' }),
+    makeMyTraining({ id: 1 }),
+    makeMyTraining({ id: 2, startsAt: '2026-11-30T17:30:00', endsAt: '2026-11-30T19:00:00' }),
+    makeMyTraining({ id: 3, startsAt: '2026-12-05T10:00:00', endsAt: '2026-12-05T11:30:00' }),
   ]);
   mockMatches.mockResolvedValue([]);
 
@@ -147,9 +114,9 @@ test('"Visa fler" adds seven more days and disappears when nothing more is plann
 
 test('a cancelled activity shows Inställd and its reason', async () => {
   mockTrainings.mockResolvedValue([
-    training({ id: 1, trainingStatus: 'CANCELLED', cancelReason: 'Snö på planen' }),
+    makeMyTraining({ id: 1, trainingStatus: 'CANCELLED', cancelReason: 'Snö på planen' }),
   ]);
-  mockMatches.mockResolvedValue([match({ id: 3, status: 'CANCELLED', cancelReason: 'Regn' })]);
+  mockMatches.mockResolvedValue([makeMyMatch({ id: 3, status: 'CANCELLED', cancelReason: 'Regn' })]);
 
   await render(<ScheduleScreen {...props} />);
 
@@ -162,8 +129,8 @@ test('a cancelled activity shows Inställd and its reason', async () => {
 
 test('has no "Kommer / Kan inte" control and no own attendance status', async () => {
   mockTrainings.mockResolvedValue([
-    training({ id: 1, status: 'PRESENT' }),
-    training({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', status: 'EXCUSED' }),
+    makeMyTraining({ id: 1, status: 'PRESENT' }),
+    makeMyTraining({ id: 2, startsAt: '2026-11-26T17:30:00', endsAt: '2026-11-26T19:00:00', status: 'EXCUSED' }),
   ]);
   mockMatches.mockResolvedValue([]);
 
@@ -190,7 +157,7 @@ test('pulling the page down loads the schedule again', async () => {
   await render(<ScheduleScreen {...props} />);
   expect(await screen.findByText('Inga kommande aktiviteter')).toBeTruthy();
 
-  mockMatches.mockResolvedValue([match({ id: 3 })]);
+  mockMatches.mockResolvedValue([makeMyMatch({ id: 3 })]);
   await pullToRefresh();
 
   expect(await screen.findByText('Match mot Östers IF')).toBeTruthy();
@@ -217,7 +184,7 @@ test('a parent with two children switches child and the page follows', async () 
   ];
   mockChildren.mockResolvedValue(children);
   mockTrainings.mockImplementation(async (childId) => [
-    training({ id: childId ?? 0, type: childId === 12 ? 'FITNESS' : 'FOOTBALL' }),
+    makeMyTraining({ id: childId ?? 0, type: childId === 12 ? 'FITNESS' : 'FOOTBALL' }),
   ]);
   mockMatches.mockResolvedValue([]);
 
@@ -271,10 +238,10 @@ test('shows the Swedish error message from the API', async () => {
 
 describe('Begär ledigt', () => {
   test('a player sees no button on any card', async () => {
-    mockTrainings.mockResolvedValue([training({ id: 1 })]);
+    mockTrainings.mockResolvedValue([makeMyTraining({ id: 1 })]);
     mockMatches.mockResolvedValue([
-      match({ id: 3 }),
-      match({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
+      makeMyMatch({ id: 3 }),
+      makeMyMatch({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
     ]);
 
     await render(<ScheduleScreen {...props} />);
@@ -288,8 +255,8 @@ describe('Begär ledigt', () => {
 describe('Opening an activity', () => {
   test('a player opens a training by pressing it', async () => {
     mockTrainings.mockResolvedValue([
-      training({ id: 1 }),
-      training({ id: 2, startsAt: '2026-11-25T17:30:00', endsAt: '2026-11-25T19:00:00' }),
+      makeMyTraining({ id: 1 }),
+      makeMyTraining({ id: 2, startsAt: '2026-11-25T17:30:00', endsAt: '2026-11-25T19:00:00' }),
     ]);
     mockMatches.mockResolvedValue([]);
 
@@ -304,8 +271,8 @@ describe('Opening an activity', () => {
   test('a player opens a match by pressing it', async () => {
     mockTrainings.mockResolvedValue([]);
     mockMatches.mockResolvedValue([
-      match({ id: 3 }),
-      match({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
+      makeMyMatch({ id: 3 }),
+      makeMyMatch({ id: 4, kickoffAt: '2026-11-29T10:00:00' }),
     ]);
 
     await render(<ScheduleScreen {...props} />);
@@ -322,8 +289,8 @@ describe('Opening an activity', () => {
       { id: 11, name: 'Elsa Lind', teamId: 1, teamName: 'P12 Alfa' },
       { id: 12, name: 'Noah Lind', teamId: 2, teamName: 'P14 Beta' },
     ]);
-    mockTrainings.mockImplementation(async (childId) => (childId === 12 ? [] : [training({ id: 1 })]));
-    mockMatches.mockImplementation(async (childId) => (childId === 12 ? [match({ id: 3 })] : []));
+    mockTrainings.mockImplementation(async (childId) => (childId === 12 ? [] : [makeMyTraining({ id: 1 })]));
+    mockMatches.mockImplementation(async (childId) => (childId === 12 ? [makeMyMatch({ id: 3 })] : []));
 
     await render(<ScheduleScreen {...props} />);
     await fireEvent.press(await screen.findByTestId('next-t1'));

@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyTeams, listTeamPlayers, listTeams } from '../api/teams';
-import { createUser, listUsers, type ClubUser } from '../api/users';
+import { createUser, listUsers } from '../api/users';
+import { makeUser } from '../test/userTestData';
 import NewPlayerScreen from './NewPlayerScreen';
 
 jest.mock('../api/teams', () => ({
@@ -18,25 +19,6 @@ let mockRole = 'COACH';
 jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: { userId: 1, roleName: mockRole } }),
 }));
-
-function user(fields: Partial<ClubUser>): ClubUser {
-  return {
-    id: 0,
-    name: '',
-    email: '',
-    roleName: 'PLAYER',
-    playerNumber: null,
-    mobilePhoneNumber: null,
-    parentId: null,
-    parentName: null,
-    parentEmail: null,
-    parentMobilePhoneNumber: null,
-    teamId: null,
-    teamName: null,
-    active: true,
-    ...fields,
-  };
-}
 
 /** Made-up temporary passwords; the pre-commit secret check skips calls like this. */
 const fakePassword = (n: string) => `Tmp-${n}`;
@@ -63,16 +45,16 @@ describe('NewPlayerScreen', () => {
     mockRole = 'COACH';
     goBack.mockClear();
     (createUser as jest.Mock).mockResolvedValue(
-      user({ id: 50, name: 'Ida Ek', temporaryPassword: fakePassword('1234') }),
+      makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: fakePassword('1234') }),
     );
   });
 
   test('coach sees only parents of players on own teams and links an existing one', async () => {
     (listMyTeams as jest.Mock).mockResolvedValue([{ id: 1, name: 'P12 Alfa' }]);
     (listTeamPlayers as jest.Mock).mockResolvedValue([
-      user({ id: 10, parentId: 20, parentName: 'Anna Lind', parentEmail: 'anna@example.com' }),
-      user({ id: 11, parentId: 20, parentName: 'Anna Lind', parentEmail: 'anna@example.com' }),
-      user({ id: 12, parentId: 21, parentName: 'Bo Ek' }),
+      makeUser({ id: 10, parentId: 20, parentName: 'Anna Lind', parentEmail: 'anna@example.com' }),
+      makeUser({ id: 11, parentId: 20, parentName: 'Anna Lind', parentEmail: 'anna@example.com' }),
+      makeUser({ id: 12, parentId: 21, parentName: 'Bo Ek' }),
     ]);
 
     await renderScreen(1);
@@ -116,14 +98,14 @@ describe('NewPlayerScreen', () => {
       { id: 2, name: 'P12 Beta' },
     ]);
     (listUsers as jest.Mock).mockResolvedValue([
-      user({ id: 20, name: 'Anna Lind', roleName: 'PARENT' }),
-      user({ id: 30, name: 'Kalle Coach', roleName: 'COACH' }),
+      makeUser({ id: 20, name: 'Anna Lind', roleName: 'PARENT' }),
+      makeUser({ id: 30, name: 'Kalle Coach', roleName: 'COACH' }),
     ]);
 
     await renderScreen();
 
     (createUser as jest.Mock).mockResolvedValue(
-      user({
+      makeUser({
         id: 50,
         name: 'Ida Ek',
         parentName: 'Eva Ek',
@@ -169,7 +151,7 @@ describe('NewPlayerScreen', () => {
   test('a duplicate email or phone shows the Swedish message', async () => {
     (listMyTeams as jest.Mock).mockResolvedValue([{ id: 1, name: 'P12 Alfa' }]);
     (listTeamPlayers as jest.Mock).mockResolvedValue([
-      user({ id: 10, parentId: 20, parentName: 'Anna Lind' }),
+      makeUser({ id: 10, parentId: 20, parentName: 'Anna Lind' }),
     ]);
     (createUser as jest.Mock).mockRejectedValue(new Error('Det gick inte att skapa användaren.'));
 
