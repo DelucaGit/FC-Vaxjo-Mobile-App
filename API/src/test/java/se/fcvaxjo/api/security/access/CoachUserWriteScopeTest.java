@@ -1,11 +1,15 @@
 package se.fcvaxjo.api.security.access;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
+import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.support.Actor;
 import se.fcvaxjo.api.support.ClubApiTest;
 import se.fcvaxjo.api.support.ClubFixture;
@@ -16,14 +20,22 @@ import se.fcvaxjo.api.support.SampleRequests;
  */
 class CoachUserWriteScopeTest extends ClubApiTest {
 
+    private static final String NOT_THIS_TEAM =
+            "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.";
+
+    @Autowired
+    private UserRepository users;
+
     @Test
     @DisplayName("S1-3: tränare ska inte skapa spelare i ett annat lag")
     void coachFromOtherTeam_cannotCreatePlayer() throws Exception {
-        // x-scope-planned: COACH may create a player only on a team they coach.
         post(Actor.COACH_ALFA, "/api/users",
                 SampleRequests.newPlayer("ny.beta@example.test", "070-0000-0282", 82,
                         world.parentBetaId(), world.teamBetaId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(NOT_THIS_TEAM));
+
+        assertTrue(users.findByEmail("ny.beta@example.test").isEmpty());
     }
 
     @Test
@@ -36,15 +48,33 @@ class CoachUserWriteScopeTest extends ClubApiTest {
                         ClubFixture.PHONE_PLAYER_BETA,
                         ClubFixture.SHIRT_BETA,
                         world.teamBetaId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(NOT_THIS_TEAM));
+    }
+
+    @Test
+    @DisplayName("S1-3: tränare ska inte flytta en egen spelare till ett annat lag")
+    void coach_cannotMoveOwnPlayerToOtherTeam() throws Exception {
+        put(Actor.COACH_ALFA, "/api/users/" + world.playerAlfaId() + "/player",
+                SampleRequests.keepPlayer(
+                        ClubFixture.NAME_PLAYER_ALFA,
+                        ClubFixture.EMAIL_PLAYER_ALFA,
+                        ClubFixture.PHONE_PLAYER_ALFA,
+                        ClubFixture.SHIRT_ALFA,
+                        world.teamBetaId()))
                 .andExpect(status().isForbidden());
+
+        assertEquals(world.teamAlfaId(), users.findById(world.playerAlfaId()).orElseThrow().getTeamId());
     }
 
     @Test
     @DisplayName("S1-3: tränare ska inte ta bort en spelare i ett annat lag")
     void coachFromOtherTeam_cannotRemovePlayer() throws Exception {
-        // extra player is on Lag Alfa. The Beta coach must not soft-delete them.
         delete(Actor.COACH_BETA, "/api/users/" + world.extraPlayerId())
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(NOT_THIS_TEAM));
+
+        assertTrue(users.findById(world.extraPlayerId()).orElseThrow().isActive());
     }
 
     @Test
