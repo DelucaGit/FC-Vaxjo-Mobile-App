@@ -11,23 +11,26 @@ import { colors, fonts, radii, sizes, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'RequestLeave'>;
 
-/**
- * "Begär ledigt" (issue #211): the player or parent picks an orsak for one upcoming
- * activity and sends it to the coach. Annat needs a short text of its own.
- * After sending, the start page shows "Väntar på svar" on the activity.
- */
+type LeaveValues = { reasonType: LeaveReasonType | null; reasonText: string };
+
+const EMPTY_VALUES: LeaveValues = { reasonType: null, reasonText: '' };
+
 export default function RequestLeaveScreen({ navigation, route }: Props) {
   const { kind, id, playerUserId, title, startsAt, endsAt, forName } = route.params;
   const toast = useToast();
-  const [reasonType, setReasonType] = useState<LeaveReasonType | null>(null);
-  const [reasonText, setReasonText] = useState('');
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { reasonType, reasonText } = values;
   const isOther = reasonType === 'OTHER';
 
+  function update(change: Partial<LeaveValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
+
   const submit = async () => {
-    const invalid = validateLeaveRequest({ reasonType, reasonText });
+    const invalid = validateLeaveRequest(values);
     if (invalid || reasonType == null) {
       setError(invalid);
       return;
@@ -42,7 +45,6 @@ export default function RequestLeaveScreen({ navigation, route }: Props) {
         reasonText: isOther ? reasonText.trim() : null,
       });
       toast.show('Begäran är skickad');
-      // Back to the start page, which reloads on focus and shows the status.
       navigation.goBack();
     } catch (e) {
       setError((e as Error).message);
@@ -71,7 +73,7 @@ export default function RequestLeaveScreen({ navigation, route }: Props) {
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               onPress={() => {
-                setReasonType(reason.value);
+                update({ reasonType: reason.value });
                 setError(null);
               }}
               style={[styles.option, selected && styles.optionSelected]}
@@ -88,7 +90,7 @@ export default function RequestLeaveScreen({ navigation, route }: Props) {
           <TextArea
             label={`Skriv orsak (minst ${MIN_OTHER_TEXT} tecken)`}
             value={reasonText}
-            onChangeText={setReasonText}
+            onChangeText={(reasonText) => update({ reasonText })}
           />
         </View>
       ) : null}

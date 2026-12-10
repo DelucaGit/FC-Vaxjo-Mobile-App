@@ -37,6 +37,15 @@ export default function SetResultScreen({ navigation, route }: Props) {
   return <SetResultForm match={match} goBack={goBack} />;
 }
 
+type ResultValues = { goalsFor: string; goalsAgainst: string };
+
+function valuesFrom(match: Match): ResultValues {
+  return {
+    goalsFor: goalsText(match.result?.goalsFor),
+    goalsAgainst: goalsText(match.result?.goalsAgainst),
+  };
+}
+
 type FormProps = {
   match: Match;
   goBack: () => void;
@@ -44,14 +53,17 @@ type FormProps = {
 
 function SetResultForm({ match, goBack }: FormProps) {
   const toast = useToast();
-  const [goalsFor, setGoalsFor] = useState(() => goalsText(match.result?.goalsFor));
-  const [goalsAgainst, setGoalsAgainst] = useState(() => goalsText(match.result?.goalsAgainst));
+  const [values, setValues] = useState(() => valuesFrom(match));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const ours = toGoals(goalsFor);
-  const theirs = toGoals(goalsAgainst);
+  const ours = toGoals(values.goalsFor);
+  const theirs = toGoals(values.goalsAgainst);
   const canSave = ours !== null && theirs !== null && !saving;
+
+  function update(change: Partial<ResultValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
 
   async function send(forValue: number | null, againstValue: number | null) {
     setSaving(true);
@@ -95,8 +107,8 @@ function SetResultForm({ match, goBack }: FormProps) {
           <View style={styles.grow}>
             <Field
               label={match.teamName}
-              value={goalsFor}
-              onChangeText={setGoalsFor}
+              value={values.goalsFor}
+              onChangeText={(goalsFor) => update({ goalsFor })}
               keyboardType="number-pad"
               maxLength={3}
             />
@@ -105,8 +117,8 @@ function SetResultForm({ match, goBack }: FormProps) {
           <View style={styles.grow}>
             <Field
               label={match.opponent}
-              value={goalsAgainst}
-              onChangeText={setGoalsAgainst}
+              value={values.goalsAgainst}
+              onChangeText={(goalsAgainst) => update({ goalsAgainst })}
               keyboardType="number-pad"
               maxLength={3}
             />
