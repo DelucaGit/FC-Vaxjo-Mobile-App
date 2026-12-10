@@ -1,129 +1,85 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import type {
-  NativeStackNavigationProp,
-  NativeStackScreenProps,
-} from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ChevronRight, Mail } from 'lucide-react-native';
 import { listLeaveRequests } from '../api/leaveRequests';
 import { listMatches } from '../api/matches';
-import type { ActivityWhen } from '../api/request';
 import { listMyTeams, listTeams, type Team } from '../api/teams';
 import { listTrainings } from '../api/trainings';
 import { useAuth } from '../auth/AuthContext';
 import { isClubWide } from '../auth/permissions';
+import { HomeTimelineView } from '../components/home';
 import {
-  DateText,
   Empty,
   ErrorText,
   FAB_SPACE,
   FabMenu,
-  List,
-  Row,
-  RowMeta,
-  RowTitle,
   Screen,
   Segmented,
   SkeletonList,
-  WeekLabel,
 } from '../components/ui';
 import { useRefresh } from '../hooks/useRefresh';
 import { useScreenData } from '../hooks/useScreenData';
-import {
-  countAttendance,
-  isPartlyMarked,
-  needsAttendanceCount,
-  unmarkedLabel,
-  type AttendanceCount,
-} from '../lib/activities/attendanceCount';
-import { HomeTimelineView } from '../components/home';
-import {
-  cancelledLabel,
-  fromMatch,
-  fromTraining,
-  groupByWeek,
-  placeLabel,
-  type Aktivitet,
-} from '../lib/activities/aktivitet';
-import { activityAdapter } from '../lib/activities/activityAdapter';
+import { fromMatch, fromTraining, type Aktivitet } from '../lib/activities/aktivitet';
 import { homeTimeline } from '../lib/activities/homeTimeline';
 import type { AppStackParamList } from '../navigation/types';
-import { colors, fonts, radii, sizes, spacing, type } from '../theme';
+import { colors, fonts, radii, sizes, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Activities'>;
 
-/** The banner is extra information: if the call fails the page works without it. */
+type TeamChoice = 'all' | number;
+
+type HomeEntry = { teamId: number; activity: Aktivitet };
+
+type HomeData = { entries: HomeEntry[]; now: Date };
+
+const EMPTY_TIMELINE = { next: null, comingWeek: [], hasMore: false };
+
 function loadPendingLeave(): Promise<number> {
   return listLeaveRequests({ status: 'PENDING' }).then((list) => list.length);
 }
 
-/** Key for the attendance counts: a training and a match may share an id. */
-const countKey = (item: Aktivitet) => `${item.kind}-${item.id}`;
+async function loadTeamEntries(team: Team): Promise<HomeEntry[]> {
+  const [trainings, matches] = await Promise.all([
+    listTrainings(team.id, 'upcoming'),
+    listMatches(team.id, 'upcoming'),
+  ]);
+  return [
+    ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
+    ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
+  ];
+}
 
-/** Which teams the start page shows: all the user's teams, or one picked team. */
-type TeamChoice = 'all' | number;
+async function loadHome(role: string | undefined): Promise<{ teams: Team[]; home: HomeData }> {
+  const teams = await (isClubWide(role) ? listTeams() : listMyTeams());
+  const perTeam = await Promise.all(teams.map(loadTeamEntries));
+  return { teams, home: { entries: perTeam.flat(), now: new Date() } };
+}
 
-/** One card on the start page, with the team the filter needs. */
-type HomeEntry = { teamId: number; activity: Aktivitet };
+function teamToCreateFor(teams: Team[] | null, choice: TeamChoice): number | null {
+  if (teams?.length === 1) return teams[0].id;
+  return choice === 'all' ? null : choice;
+}
 
-/** The upcoming activities of the user's teams, and when they arrived. */
-type HomeData = { entries: HomeEntry[]; now: Date };
-
-/**
- * "Aktiviteter", the start page (Startsida) for COACH, CHAIRMAN and ADMIN: Nästa aktivitet,
- * Kommande vecka and "Visa fler" (rule in `homeTimeline`), for every team the user manages,
- * trainings and matches together. Every card shows its team and opens the activity.
- * With several teams a picker narrows it to one team, which is also the team the plus button
- * creates for (the create screens need one team).
- */
 export default function ActivitiesScreen({ navigation }: Props) {
   const { session } = useAuth();
   const role = session?.roleName;
+
+  const loadActivities = useCallback(() => loadHome(role), [role]);
+  const activities = useScreenData(loadActivities);
+  const leave = useScreenData(loadPendingLeave);
+
   const [choice, setChoice] = useState<TeamChoice>('all');
-  // "Visa fler" counts per team choice, so a new choice starts at one week again.
   const [more, setMore] = useState<{ choice: TeamChoice; weeks: number }>({
     choice: 'all',
     weeks: 0,
   });
-  const extraWeeks = more.choice === choice ? more.weeks : 0;
 
-  // Teams: a coach only sees their own. /my/teams answers 403 for CHAIRMAN, so club-wide roles
-  // use /teams. Then the upcoming trainings and matches of every team, all at once.
-  const loadActivities = useCallback(async () => {
-    const list = await (isClubWide(role) ? listTeams() : listMyTeams());
-    const perTeam = await Promise.all(
-      list.map(async (team): Promise<HomeEntry[]> => {
-        const [trainings, matches] = await Promise.all([
-          listTrainings(team.id, 'upcoming'),
-          listMatches(team.id, 'upcoming'),
-        ]);
-        return [
-          ...trainings.map((t) => ({ teamId: team.id, activity: fromTraining(t) })),
-          ...matches.map((m) => ({ teamId: team.id, activity: fromMatch(m) })),
-        ];
-      }),
-    );
-    return { teams: list, home: { entries: perTeam.flat(), now: new Date() } };
-  }, [role]);
-
-  // Both load every time the screen gets focus, so a new or changed activity shows up on the
-  // way back. Two hooks: the banner loads on its own, so its error never hides the list.
-  const activities = useScreenData(loadActivities);
-  const leave = useScreenData(loadPendingLeave);
-
-  const teams: Team[] | null = activities.data?.teams ?? null;
-  const data: HomeData | null = activities.data?.home ?? null;
+  const teams = activities.data?.teams ?? null;
+  const data = activities.data?.home ?? null;
   const error = activities.error;
-  /** How many leave requests wait for an answer. null until known (or when the call fails). */
   const pendingLeave = leave.error ? null : leave.data;
-
-  const reloadActivities = activities.reload;
-  const reloadLeave = leave.reload;
-  const refresh = useRefresh(
-    useCallback(() => Promise.all([reloadActivities(), reloadLeave()]), [reloadActivities, reloadLeave]),
-  );
-
+  const extraWeeks = more.choice === choice ? more.weeks : 0;
   const shown = data
     ? data.entries.filter((entry) => choice === 'all' || entry.teamId === choice)
     : [];
@@ -133,14 +89,19 @@ export default function ActivitiesScreen({ navigation }: Props) {
         data.now,
         extraWeeks,
       )
-    : { next: null, comingWeek: [], hasMore: false };
+    : EMPTY_TIMELINE;
+  const createTeamId = teamToCreateFor(teams, choice);
 
-  // The create screens need one team: the only one, or the one picked.
-  const createTeamId = teams?.length === 1 ? teams[0].id : choice === 'all' ? null : choice;
+  const reloadActivities = activities.reload;
+  const reloadLeave = leave.reload;
+  const refresh = useRefresh(
+    useCallback(() => Promise.all([reloadActivities(), reloadLeave()]), [reloadActivities, reloadLeave]),
+  );
 
   const open = (activity: Aktivitet) => {
     navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id });
   };
+  const showMore = () => setMore({ choice, weeks: extraWeeks + 1 });
 
   return (
     <Screen
@@ -171,16 +132,10 @@ export default function ActivitiesScreen({ navigation }: Props) {
     >
       <ErrorText message={error} />
       {pendingLeave ? (
-        <Pressable
-          accessibilityRole="button"
-          testID="leave-banner"
+        <LeaveBanner
+          pendingLeave={pendingLeave}
           onPress={() => navigation.navigate('LeaveRequests')}
-          style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
-        >
-          <Mail size={24} color={colors.warning} strokeWidth={2} />
-          <Text style={styles.bannerText}>{`${pendingLeave} ledighetsbegäran väntar på svar`}</Text>
-          <ChevronRight size={20} color={colors.warning} strokeWidth={2} />
-        </Pressable>
+        />
       ) : null}
       {teams && teams.length > 1 ? (
         <View style={styles.picker}>
@@ -201,225 +156,36 @@ export default function ActivitiesScreen({ navigation }: Props) {
         <HomeTimelineView
           {...timeline}
           extraWeeks={extraWeeks}
-          onShowMore={() => setMore({ choice, weeks: extraWeeks + 1 })}
+          onShowMore={showMore}
           onPressActivity={open}
         />
       ) : null}
-      {/* Empty room at the end, so the plus button never covers the last activity. */}
       {createTeamId != null ? <View style={styles.fabSpace} /> : null}
     </Screen>
   );
 }
 
-type ListProps = {
-  title: string;
-  /** upcoming: soonest first. past: "Tidigare aktiviteter", newest first. */
-  when: ActivityWhen;
-  navigation: Pick<NativeStackNavigationProp<AppStackParamList>, 'navigate'>;
-  /** Shows the plus button with "Lägg till ...träning" (two kinds) and "Ny match". */
-  canCreate?: boolean;
-  onBack?: () => void;
-};
-
-/**
- * One team's trainings and matches per week, with the same team picker for every role.
- * Used by "Tidigare aktiviteter" (the start page above has its own layout).
- * A tap opens the activity's detail view.
- */
-export function TeamActivityList({ title, when, navigation, canCreate = false, onBack }: ListProps) {
-  const { session } = useAuth();
-  const role = session?.roleName;
-  const [teams, setTeams] = useState<Team[] | null>(null);
-  const [teamId, setTeamId] = useState<number | null>(null);
-  const [items, setItems] = useState<Aktivitet[] | null>(null);
-  const [counts, setCounts] = useState<Record<string, AttendanceCount>>({});
-  const [error, setError] = useState<string | null>(null);
-
-  // Teams: a coach only sees their own. /my/teams answers 403 for CHAIRMAN, so club-wide roles use /teams.
-  // `isActive` lets an effect ignore an answer that comes too late (another role or team by then).
-  // Written with .then (not async/await) so the lint rule can see that setState runs later.
-  const loadTeams = useCallback(
-    (isActive: () => boolean = () => true) =>
-      (isClubWide(role) ? listTeams() : listMyTeams())
-        .then((list) => {
-          if (!isActive()) return;
-          setTeams(list);
-          setTeamId((current) => current ?? list[0]?.id ?? null);
-        })
-        .catch((e: Error) => {
-          if (isActive()) setError(e.message);
-        }),
-    [role],
-  );
-
-  useEffect(() => {
-    let active = true;
-    void loadTeams(() => active);
-    return () => {
-      active = false;
-    };
-  }, [loadTeams]);
-
-  const loadActivities = useCallback(
-    async (isActive: () => boolean = () => true) => {
-      if (teamId == null) return;
-      try {
-        const [trainings, matches] = await Promise.all([
-          listTrainings(teamId, when),
-          listMatches(teamId, when),
-        ]);
-        const merged = [...trainings.map(fromTraining), ...matches.map(fromMatch)];
-        if (!isActive()) return;
-        setItems(merged);
-        setError(null);
-
-        // One attendance call per activity that can still have unmarked players.
-        const now = new Date();
-        const entries = await Promise.all(
-          merged
-            .filter((item) => needsAttendanceCount(item, now))
-            .map(async (item) => {
-              try {
-                const rows = await activityAdapter(item.kind).listAttendance(item.id);
-                return [countKey(item), countAttendance(rows)] as const;
-              } catch {
-                // The status line is extra information; the list still works without it.
-                return null;
-              }
-            }),
-        );
-        if (!isActive()) return;
-        setCounts(Object.fromEntries(entries.filter((e) => e != null)));
-      } catch (e) {
-        if (isActive()) setError((e as Error).message);
-      }
-    },
-    [teamId, when],
-  );
-
-  // Runs every time the screen gets focus, so a new or changed activity shows up on the way back.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void loadActivities(() => active);
-      return () => {
-        active = false;
-      };
-    }, [loadActivities]),
-  );
-
-  // Pulling the list down loads the teams and the chosen team's activities again.
-  const loadAll = useCallback(
-    () => Promise.all([loadTeams(), loadActivities()]),
-    [loadTeams, loadActivities],
-  );
-  const refresh = useRefresh(loadAll);
-
-  const chooseTeam = (id: number) => {
-    setTeamId(id);
-    setItems(null);
-    setCounts({});
-  };
-
-  return (
-    <Screen
-      title={title}
-      onBack={onBack}
-      refresh={refresh}
-      overlay={
-        canCreate && teamId != null ? (
-          <FabMenu
-            actions={[
-              {
-                label: 'Lägg till fotbollsträning',
-                onPress: () => navigation.navigate('NewTraining', { teamId, type: 'FOOTBALL' }),
-              },
-              {
-                label: 'Lägg till fysträning',
-                onPress: () => navigation.navigate('NewTraining', { teamId, type: 'FITNESS' }),
-              },
-              { label: 'Ny match', onPress: () => navigation.navigate('NewMatch', { teamId }) },
-            ]}
-          />
-        ) : undefined
-      }
-    >
-      <ErrorText message={error} />
-
-      {teams && teams.length > 1 ? (
-        <View style={styles.picker}>
-          <Segmented
-            accessibilityLabel="Lag"
-            options={teams.map((t) => ({ label: t.name, value: t.id }))}
-            value={teamId}
-            onChange={chooseTeam}
-          />
-        </View>
-      ) : null}
-      {teams && teams.length === 1 ? (
-        <Text style={[type.sectionLabel, styles.teamName]}>{teams[0].name}</Text>
-      ) : null}
-      {teams && teams.length === 0 ? <Empty text="Inga lag" /> : null}
-
-      {/* First load (or a new team): grey rows until the activities arrive. Not on an error. */}
-      {!error && (teams === null || (teamId != null && items === null)) ? <SkeletonList /> : null}
-
-      {items && items.length === 0 ? <Empty text="Inga aktiviteter" /> : null}
-      {items
-        ? groupByWeek(items, when === 'past').map((group) => (
-            <View key={group.key}>
-              <WeekLabel date={group.items[0].startsAt} />
-              <List>
-                {group.items.map((item) => (
-                  <ActivityRow
-                    key={countKey(item)}
-                    item={item}
-                    count={counts[countKey(item)]}
-                    onPress={() =>
-                      navigation.navigate('ActivityDetail', { kind: item.kind, id: item.id })
-                    }
-                  />
-                ))}
-              </List>
-            </View>
-          ))
-        : null}
-      {/* Empty room at the end, so the plus button never covers the last activity. */}
-      {canCreate && teamId != null ? <View style={styles.fabSpace} /> : null}
-    </Screen>
-  );
-}
-
-type RowProps = {
-  item: Aktivitet;
-  count: AttendanceCount | undefined;
+type LeaveBannerProps = {
+  pendingLeave: number;
   onPress: () => void;
 };
 
-function ActivityRow({ item, count, onPress }: RowProps) {
-  const place = placeLabel(item);
+function LeaveBanner({ pendingLeave, onPress }: LeaveBannerProps) {
   return (
-    <Row
+    <Pressable
+      accessibilityRole="button"
+      testID="leave-banner"
       onPress={onPress}
-      testID={`activity-${countKey(item)}`}
-      right={item.result ? <RowTitle>{item.result}</RowTitle> : undefined}
+      style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
     >
-      <RowTitle style={item.cancelled ? styles.struck : undefined}>{item.title}</RowTitle>
-      <DateText start={item.startsAt} end={item.endsAt} />
-      {place ? <RowMeta>{place}</RowMeta> : null}
-      {item.cancelled ? (
-        <RowMeta style={styles.warning}>{cancelledLabel(item.cancelReason)}</RowMeta>
-      ) : item.attendanceLockedAt ? (
-        <RowMeta>Närvaro låst</RowMeta>
-      ) : count && isPartlyMarked(count) ? (
-        <RowMeta style={styles.warning}>{unmarkedLabel(count)}</RowMeta>
-      ) : null}
-    </Row>
+      <Mail size={24} color={colors.warning} strokeWidth={2} />
+      <Text style={styles.bannerText}>{`${pendingLeave} ledighetsbegäran väntar på svar`}</Text>
+      <ChevronRight size={20} color={colors.warning} strokeWidth={2} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // Prototype `.banner`: soft amber with amber text, the whole card is the button.
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -435,7 +201,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   fabSpace: { height: FAB_SPACE },
   picker: { paddingHorizontal: spacing.page, paddingTop: spacing.page },
-  teamName: { paddingHorizontal: spacing.page, paddingTop: spacing.page },
-  struck: { textDecorationLine: 'line-through', color: colors.textMuted },
-  warning: { color: colors.warning },
 });
