@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { createUser } from '../api/users';
+import { createUser, type CreateUserInput } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import {
   CreatedAccounts,
@@ -24,6 +24,44 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'NewPlayer'>;
 
+type NewPlayerValues = {
+  name: string;
+  email: string;
+  phone: string;
+  shirt: string;
+  teamId: number | null;
+  parent: ParentChoice;
+};
+
+const EMPTY_VALUES: NewPlayerValues = {
+  name: '',
+  email: '',
+  phone: '',
+  shirt: '',
+  teamId: null,
+  parent: EMPTY_PARENT_CHOICE,
+};
+
+function toCreateUserInput(
+  values: NewPlayerValues,
+  teamId: number | null,
+): CreateUserInput | null {
+  const { name, email, phone, shirt, parent } = values;
+  const shirtNumber = parseShirtNumber(shirt);
+  const parentLink = parentRequest(parent);
+  if (name.trim() === '' || email.trim() === '') return null;
+  if (teamId == null || shirtNumber === undefined || parentLink == null) return null;
+  return {
+    name: name.trim(),
+    email: email.trim(),
+    roleName: 'PLAYER',
+    mobilePhoneNumber: phone.trim() || null,
+    playerNumber: shirtNumber,
+    teamId,
+    ...parentLink,
+  };
+}
+
 export default function NewPlayerScreen({ navigation, route }: Props) {
   const toast = useToast();
   const role = useAuth().session?.roleName;
@@ -38,43 +76,27 @@ export default function NewPlayerScreen({ navigation, route }: Props) {
   const teams = options?.teams ?? [];
   const parents = options?.parents ?? [];
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [shirt, setShirt] = useState('');
-  const [pickedTeamId, setTeamId] = useState<number | null>(null);
-  const [parent, setParent] = useState<ParentChoice>(EMPTY_PARENT_CHOICE);
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedAccount[] | null>(null);
 
   const startTeamIsVisible = teams.some((team) => team.id === startTeamId);
-  const teamId = pickedTeamId ?? (startTeamIsVisible ? startTeamId : null);
+  const teamId = values.teamId ?? (startTeamIsVisible ? startTeamId : null);
   const error = saveError ?? loadError;
+  const request = toCreateUserInput(values, teamId);
+  const valid = request != null;
 
-  const shirtNumber = parseShirtNumber(shirt);
-  const parentLink = parentRequest(parent);
-  const valid =
-    name.trim() !== '' &&
-    email.trim() !== '' &&
-    teamId != null &&
-    shirtNumber !== undefined &&
-    parentLink != null;
+  function update(change: Partial<NewPlayerValues>) {
+    setValues((current) => ({ ...current, ...change }));
+  }
 
   async function save() {
-    if (!valid || teamId == null || parentLink == null) return;
+    if (request == null) return;
     setSaving(true);
     setSaveError(null);
     try {
-      const user = await createUser({
-        name: name.trim(),
-        email: email.trim(),
-        roleName: 'PLAYER',
-        mobilePhoneNumber: phone.trim() || null,
-        playerNumber: shirtNumber ?? null,
-        teamId,
-        ...parentLink,
-      });
+      const user = await createUser(request);
       setCreated(createdAccounts(user));
       toast.show('Spelaren är tillagd');
     } catch (e) {
@@ -94,31 +116,40 @@ export default function NewPlayerScreen({ navigation, route }: Props) {
       bottom={<Button title="Spara" block disabled={!valid || saving} onPress={save} />}
     >
       <View style={styles.fields}>
-        <Field label="Namn" value={name} onChangeText={setName} />
+        <Field label="Namn" value={values.name} onChangeText={(name) => update({ name })} />
         <Field
           label="E-post"
-          value={email}
-          onChangeText={setEmail}
+          value={values.email}
+          onChangeText={(email) => update({ email })}
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <Field label="Telefon (valfri)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <Field
+          label="Telefon (valfri)"
+          value={values.phone}
+          onChangeText={(phone) => update({ phone })}
+          keyboardType="phone-pad"
+        />
         <Field
           label="Tröjnummer (valfritt)"
-          value={shirt}
-          onChangeText={setShirt}
+          value={values.shirt}
+          onChangeText={(shirt) => update({ shirt })}
           keyboardType="number-pad"
         />
         <SelectField
           label="Lag"
           value={teamId}
           options={teams.map((t) => ({ label: t.name, value: t.id }))}
-          onChange={setTeamId}
+          onChange={(teamId) => update({ teamId })}
         />
       </View>
 
       <SectionLabel title="Förälder" />
-      <ParentPicker parents={parents} value={parent} onChange={setParent} />
+      <ParentPicker
+        parents={parents}
+        value={values.parent}
+        onChange={(parent) => update({ parent })}
+      />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </Screen>

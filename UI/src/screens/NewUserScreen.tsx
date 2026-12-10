@@ -37,11 +37,42 @@ type Props = NativeStackScreenProps<AppStackParamList, 'NewUser'>;
 /** Up to this many roles fit side by side; more become a dropdown (spec section 7). */
 const MAX_SEGMENTS = 3;
 
-/**
- * Ny användare (spec section 7). ADMIN may pick all five roles, CHAIRMAN
- * Spelare, Förälder and Tränare. A player also needs a team and one parent,
- * a coach gets teams later ("Lägg till tränare"), a parent only base fields.
- */
+type NewUserValues = {
+  name: string;
+  email: string;
+  phone: string;
+  role: ClubRoleName | null;
+  shirt: string;
+  teamId: number | null;
+  parent: ParentChoice;
+};
+
+const EMPTY_VALUES: NewUserValues = {
+  name: '',
+  email: '',
+  phone: '',
+  role: null,
+  shirt: '',
+  teamId: null,
+  parent: EMPTY_PARENT_CHOICE,
+};
+
+function toCreateUserInput(values: NewUserValues): CreateUserInput | null {
+  const { name, email, phone, role, shirt, teamId, parent } = values;
+  if (name.trim() === '' || email.trim() === '' || role == null) return null;
+  const base = {
+    name: name.trim(),
+    email: email.trim(),
+    roleName: role,
+    mobilePhoneNumber: phone.trim() || null,
+  };
+  if (role !== 'PLAYER') return base;
+  const shirtNumber = parseShirtNumber(shirt);
+  const parentLink = parentRequest(parent);
+  if (teamId == null || shirtNumber === undefined || parentLink == null) return null;
+  return { ...base, playerNumber: shirtNumber, teamId, ...parentLink };
+}
+
 export default function NewUserScreen({ navigation }: Props) {
   const toast = useToast();
   const role = useAuth().session?.roleName;
@@ -57,41 +88,21 @@ export default function NewUserScreen({ navigation }: Props) {
   const teams = options?.teams ?? [];
   const parents = options?.parents ?? [];
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [newRole, setNewRole] = useState<ClubRoleName | null>(null);
-  const [shirt, setShirt] = useState('');
-  const [teamId, setTeamId] = useState<number | null>(null);
-  const [parent, setParent] = useState<ParentChoice>(EMPTY_PARENT_CHOICE);
+  const [values, setValues] = useState(EMPTY_VALUES);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedAccount[] | null>(null);
 
   const error = saveError ?? loadError;
+  const isPlayer = values.role === 'PLAYER';
+  const request = toCreateUserInput(values);
+  const valid = request != null;
 
-  const isPlayer = newRole === 'PLAYER';
-  const shirtNumber = parseShirtNumber(shirt);
-  const parentLink = parentRequest(parent);
-  const baseValid = name.trim() !== '' && email.trim() !== '' && newRole != null;
-  const playerValid = teamId != null && shirtNumber !== undefined && parentLink != null;
-  const valid = baseValid && (!isPlayer || playerValid);
-
-  function buildRequest(): CreateUserInput | null {
-    if (!valid || newRole == null) return null;
-    const base = {
-      name: name.trim(),
-      email: email.trim(),
-      roleName: newRole,
-      mobilePhoneNumber: phone.trim() || null,
-    };
-    if (!isPlayer) return base;
-    if (teamId == null || parentLink == null) return null;
-    return { ...base, playerNumber: shirtNumber ?? null, teamId, ...parentLink };
+  function update(change: Partial<NewUserValues>) {
+    setValues((current) => ({ ...current, ...change }));
   }
 
   async function save() {
-    const request = buildRequest();
     if (request == null) return;
     setSaving(true);
     setSaveError(null);
@@ -116,40 +127,50 @@ export default function NewUserScreen({ navigation }: Props) {
       bottom={<Button title="Spara" block disabled={!valid || saving} onPress={save} />}
     >
       <View style={styles.fields}>
-        <Field label="Namn" value={name} onChangeText={setName} />
+        <Field label="Namn" value={values.name} onChangeText={(name) => update({ name })} />
         <Field
           label="E-post"
-          value={email}
-          onChangeText={setEmail}
+          value={values.email}
+          onChangeText={(email) => update({ email })}
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <Field label="Telefon (valfri)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <Field
+          label="Telefon (valfri)"
+          value={values.phone}
+          onChangeText={(phone) => update({ phone })}
+          keyboardType="phone-pad"
+        />
         {roles.length <= MAX_SEGMENTS ? (
           <View style={styles.field}>
             <Text style={styles.label}>Roll</Text>
             <Segmented
               accessibilityLabel="Roll"
               options={roleOptions}
-              value={newRole}
-              onChange={setNewRole}
+              value={values.role}
+              onChange={(role) => update({ role })}
             />
           </View>
         ) : (
-          <SelectField label="Roll" value={newRole} options={roleOptions} onChange={setNewRole} />
+          <SelectField
+            label="Roll"
+            value={values.role}
+            options={roleOptions}
+            onChange={(role) => update({ role })}
+          />
         )}
         {isPlayer ? (
           <>
             <SelectField
               label="Lag"
-              value={teamId}
+              value={values.teamId}
               options={teams.map((t) => ({ label: t.name, value: t.id }))}
-              onChange={setTeamId}
+              onChange={(teamId) => update({ teamId })}
             />
             <Field
               label="Tröjnummer (valfritt)"
-              value={shirt}
-              onChangeText={setShirt}
+              value={values.shirt}
+              onChangeText={(shirt) => update({ shirt })}
               keyboardType="number-pad"
             />
           </>
@@ -159,7 +180,11 @@ export default function NewUserScreen({ navigation }: Props) {
       {isPlayer ? (
         <>
           <SectionLabel title="Förälder" />
-          <ParentPicker parents={parents} value={parent} onChange={setParent} />
+          <ParentPicker
+            parents={parents}
+            value={values.parent}
+            onChange={(parent) => update({ parent })}
+          />
         </>
       ) : null}
 
