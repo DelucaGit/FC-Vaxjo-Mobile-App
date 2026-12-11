@@ -3,3 +3,5 @@ LK_POSTS.md
 
 # Databasbackuper (innehåller personuppgifter, #158)
 *.dump
+
+.playwright-mcp/

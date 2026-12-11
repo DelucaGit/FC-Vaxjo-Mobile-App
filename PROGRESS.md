@@ -236,7 +236,7 @@ Order: epic → user stories → 1-week sprint → tasks (tasks only for the cur
 
 I tried the Atlassian MCP so Cursor could talk to Jira. Login failed: Rovo is not activated on this Free site. Rovo needs a paid Jira plan (about $9/user/month) and often a company email, not Gmail. Extra Rovo usage can start costing money later. I stay on Jira Free ($0). MCP stays off.
 
-Rules live in `.cursor/rules/scrum-jira.mdc` so they stay separate from mentor-mode.
+Rules lived in `.cursor/rules/scrum-jira.mdc` so they stayed separate from mentor-mode. The Cursor rules were removed on 10/12-2026, after the move to GitHub Issues and Claude Code.
 
 Writing rules (same day): epics and user stories stay in everyday language. Technical words (URLs, classes, Postman) belong in **tasks** only. Every story is `As a ____ I would like to ____ because ____.` Every task hangs on a story and says Add / Why / Done when. A sprint is Done only when the week-end checklist in that rules file is all true.
 
@@ -244,7 +244,7 @@ Testing (same day): a sprint is not Done until new functions were tested. Postma
 
 # LinkedIn ideas file (17/9-2026)
 
-After each git push, Cursor reads `logs/Developer Log of FC Växjö Mobile App.md` and rewrites local `LK_POSTS.md` with at most 10 recruiter-facing post ideas (passion, problem-solving, project management, communication). Quality over count. The file is in `.gitignore` so it never goes to GitHub. Rule: `.cursor/rules/lk-posts.mdc`.
+After each git push, Cursor reads `logs/Developer Log of FC Växjö Mobile App.md` and rewrites local `LK_POSTS.md` with at most 10 recruiter-facing post ideas (passion, problem-solving, project management, communication). Quality over count. The file is in `.gitignore` so it never goes to GitHub. The rule lived in `.cursor/rules/lk-posts.mdc` until it was removed on 10/12-2026.
 
 # Expo MVP UI (26/10-2026)
 
