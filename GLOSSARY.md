@@ -132,6 +132,6 @@ _Avoid_: side menu, drawer, hamburger menu, tabs (sv: sidomeny, drawer, hamburge
 The list that opens from the initials at the top right. It shows who is logged in and offers changing the password and logging out.
 _Avoid_: account, settings (sv: konto, Mer, inställningar)
 
-**Wizard / Guide**:
+**Guide / Guide**:
 A form that asks one question at a time, for example creating a new training or a new match.
-_Avoid_: form, stepper (sv: wizard, formulär, steg-för-steg)
+_Avoid_: wizard, form, stepper (sv: wizard, formulär, steg-för-steg)
