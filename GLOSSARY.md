@@ -114,12 +114,12 @@ _Avoid_: granted, rejected, accepted (sv: beviljad, avslagen, accepterad)
 
 ### Parts of the app
 
-**Home / Startsida**:
+**Start page / Startsida**:
 The first screen after logging in. It shows the next activity and the coming week.
-_Avoid_: hub, dashboard, start page (sv: hem, hubb, dashboard)
+_Avoid_: home, home screen, hub, dashboard (sv: hem, hubb, dashboard). "Home" means a home match, see Home, Away.
 
 **Next activity / Nästa aktivitet**:
-The upcoming activity closest in time, shown at the top of the home screen.
+The upcoming activity closest in time, shown at the top of the start page.
 
 **Coming week / Kommande vecka**:
 The activities in the seven days after the next activity. "Visa fler" adds seven more days.
