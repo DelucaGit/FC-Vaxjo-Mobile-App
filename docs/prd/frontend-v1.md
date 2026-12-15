@@ -1,6 +1,6 @@
 # PRD: Appens första version (frontend v1)
 
-**Datum:** 2026-11-10 · **Milstolpe:** Fas 1: Pilot · **Design:** `docs/design/fc-vaxjo-design-spec.md`
+**Datum:** 2026-11-10 · **Milstolpe:** Fas 1: Pilot · **Design:** `docs/design/fc-vaxjo-design-spec.md` (borttagen 2026-12-15, finns i git-historiken; appen är nu facit för designen)
 
 ## Problem
 
