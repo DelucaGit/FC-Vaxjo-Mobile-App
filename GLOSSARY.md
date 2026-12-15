@@ -1,136 +1,137 @@
-# FC Växjö-appen
+# FC Växjö app
 
-En mobilapp där en barnfotbollsförening håller ordning på lag, aktiviteter, närvaro och ledighet.
-Ordlistan bestämmer vilka ord vi använder. Ordet inom parentes är det engelska namnet i kod och på GitHub.
+A mobile app where a children's football club keeps track of teams, activities, attendance and leave.
+The glossary decides which words we use. Each term is written as **English / Svenska**: the English word is the name in code, on GitHub and in the docs, and the Swedish word is the one users see in the app.
+Under _Avoid_, the English words to avoid come first and the Swedish ones follow in `(sv: …)`.
 
 ## Language
 
-### Personer och roller
+### People and roles
 
-**Spelare** (Player):
-Ett barn som tillhör ett lag och deltar i lagets aktiviteter.
-_Avoid_: Medlem, barn
+**Player / Spelare**:
+A child who belongs to a team and takes part in the team's activities.
+_Avoid_: member, child, kid (sv: medlem, barn)
 
-**Förälder** (Parent):
-En vuxen som är kopplad till en eller flera spelare och ser och agerar för deras räkning.
-_Avoid_: Målsman, vårdnadshavare
+**Parent / Förälder**:
+An adult who is linked to one or more players and sees and acts on their behalf.
+_Avoid_: guardian, custodian (sv: målsman, vårdnadshavare)
 
-**Tränare** (Coach):
-En vuxen som leder ett eller flera lag och sköter lagets aktiviteter, närvaro och ledighet.
-_Avoid_: Ledare, coach
+**Coach / Tränare**:
+An adult who leads one or more teams and runs the team's activities, attendance and leave.
+_Avoid_: trainer, leader, manager (sv: ledare, coach)
 
-**Ordförande** (Chairman):
-Klubbens ordförande, som ser och sköter alla lag men inte kan utse admin eller ordförande.
+**Chairman / Ordförande**:
+The club's chairman, who sees and runs every team but cannot appoint an admin or a chairman.
 
-**Admin** (Admin):
-Den som har full behörighet i klubben, över alla lag och användare.
-_Avoid_: Administratör, superuser
+**Admin / Admin**:
+The person with full rights in the club, over every team and user.
+_Avoid_: administrator, superuser (sv: administratör)
 
-**Användare** (User):
-En person med ett konto i appen, oavsett roll.
-_Avoid_: Konto (kontot är inloggningen, användaren är personen)
+**User / Användare**:
+A person with an account in the app, whatever their role.
+_Avoid_: account, member (sv: konto). The account is the login; the user is the person.
 
-### Lag och aktiviteter
+### Teams and activities
 
-**Lag** (Team):
-En grupp spelare med en eller flera tränare, till exempel "P2015 Röd".
-_Avoid_: Trupp, grupp
+**Team / Lag**:
+A group of players with one or more coaches, for example "P2015 Röd".
+_Avoid_: squad, group (sv: trupp, grupp)
 
-**Aktivitet** (Activity):
-Något laget gör vid en bestämd tid och plats. En aktivitet är antingen en träning eller en match.
-_Avoid_: Event, händelse, pass
+**Activity / Aktivitet**:
+Something the team does at a set time and place. An activity is either a training or a match.
+_Avoid_: event, session (sv: event, händelse, pass)
 
-**Träning** (Training):
-En aktivitet där laget övar, med starttid och sluttid.
-_Avoid_: Pass, träningspass
+**Training / Träning**:
+An activity where the team practises, with a start time and an end time.
+_Avoid_: practice, session (sv: pass, träningspass)
 
-**Träningsserie** (Training series):
-Flera träningar som skapas på en gång och upprepas varje vecka.
-_Avoid_: Återkommande träning, upprepning
+**Training series / Träningsserie**:
+Several trainings created at once that repeat every week.
+_Avoid_: recurring training, repetition (sv: återkommande träning, upprepning)
 
-**Match** (Match):
-En aktivitet där laget spelar mot en motståndare, hemma eller borta.
+**Match / Match**:
+An activity where the team plays against an opponent, at home or away.
 
-**Motståndare** (Opponent):
-Laget vi möter i en match. Det är bara ett namn som tränaren skriver, inte ett lag i appen.
-_Avoid_: Motståndarlag, bortalag
+**Opponent / Motståndare**:
+The team we play in a match. It is only a name the coach types, not a team in the app.
+_Avoid_: opposing team, away team (sv: motståndarlag, bortalag)
 
-**Hemma / Borta** (Home / Away):
-Om matchen spelas på vår plan eller motståndarens.
+**Home, Away / Hemma, Borta**:
+Whether the match is played on our pitch or the opponent's.
 
-**Plats** (Venue):
-Var en aktivitet äger rum, till exempel "Kronobergsvallen 1" eller en adress.
-_Avoid_: Arena, plan, ställe
+**Venue / Plats**:
+Where an activity takes place, for example "Kronobergsvallen 1" or an address.
+_Avoid_: arena, pitch, location (sv: arena, plan, ställe)
 
-**Sparad plats** (Saved venue):
-En plats som finns i klubbens gemensamma lista, så att tränare kan välja den i stället för att skriva den.
-_Avoid_: Favoritplats, förvald plats
+**Saved venue / Sparad plats**:
+A venue in the club's shared list, so that coaches can pick it instead of typing it.
+_Avoid_: favourite venue, default venue (sv: favoritplats, förvald plats)
 
-**Inställd** (Cancelled):
-En aktivitet som inte blir av men ligger kvar i schemat med en orsak.
-_Avoid_: Avbokad, borttagen
+**Cancelled / Inställd**:
+An activity that will not happen but stays in the schedule with a reason.
+_Avoid_: called off, deleted (sv: avbokad, borttagen)
 
-**Kommande / Tidigare** (Upcoming / Past):
-En aktivitet är kommande tills den har börjat, och därefter tidigare.
-_Avoid_: Framtida, gammal, historik
+**Upcoming, Past / Kommande, Tidigare**:
+An activity is upcoming until it has started, and past after that.
+_Avoid_: future, old, history (sv: framtida, gammal, historik)
 
-### Närvaro och ledighet
+### Attendance and leave
 
-**Närvaro** (Attendance):
-Tränarens notering av vilka spelare som var med på en aktivitet.
-_Avoid_: Anmälan, svar, kallelse
+**Attendance / Närvaro**:
+The coach's record of which players took part in an activity.
+_Avoid_: sign-up, response, call-up (sv: anmälan, svar, kallelse)
 
-**Förväntas komma** (Expected):
-Utgångsläget för varje spelare i laget på varje aktivitet. Spelaren tillfrågas aldrig och bekräftar inget.
-_Avoid_: Anmäld, kommer, bekräftad, "du är med"
+**Expected / Förväntas komma**:
+The starting point for every player in the team at every activity. The player is never asked and confirms nothing.
+_Avoid_: signed up, coming, confirmed (sv: anmäld, kommer, bekräftad, "du är med")
 
-**Närvarande / Frånvarande** (Present / Absent):
-Det tränaren noterar för en spelare på en aktivitet: var med eller var inte med.
+**Present, Absent / Närvarande, Frånvarande**:
+What the coach records for a player at an activity: took part or did not take part.
 
-**Ursäktad** (Excused):
-En spelare som har en godkänd ledighetsbegäran för aktiviteten.
-_Avoid_: Ledig, anmäld frånvaro
+**Excused / Ursäktad**:
+A player who has an approved leave request for the activity.
+_Avoid_: on leave, reported absent (sv: ledig, anmäld frånvaro)
 
-**Låst närvaro** (Locked attendance):
-En närvarolista som är klar och inte längre kan ändras.
-_Avoid_: Fryst, stängd
+**Locked attendance / Låst närvaro**:
+An attendance list that is finished and can no longer be changed.
+_Avoid_: frozen, closed (sv: fryst, stängd)
 
-**Ledighetsbegäran** (Leave request):
-En spelares eller förälders fråga till tränaren om att slippa en kommande aktivitet, med en orsak. Den kan bara skickas innan aktiviteten har börjat.
-_Avoid_: Frånvaroanmälan, avanmälan, ledighetsansökan
+**Leave request / Ledighetsbegäran**:
+A player's or parent's request to the coach to skip an upcoming activity, with a reason. It can only be sent before the activity has started.
+_Avoid_: absence report, cancellation, leave application (sv: frånvaroanmälan, avanmälan, ledighetsansökan)
 
-**Orsak** (Reason):
-Varför spelaren begär ledigt: sjuk, skola/prov, familj/resa, skada eller annat med egen text.
-_Avoid_: Anledning, skäl, ursäkt
+**Reason / Orsak**:
+Why the player asks for leave: sick, school or exam, family or travel, injury, or other with their own text.
+_Avoid_: cause, excuse (sv: anledning, skäl, ursäkt)
 
-**Väntar på svar** (Pending):
-En ledighetsbegäran som tränaren ännu inte har besvarat. Spelaren kan dra tillbaka den.
-_Avoid_: Obehandlad, öppen
+**Pending / Väntar på svar**:
+A leave request the coach has not answered yet. The player can withdraw it.
+_Avoid_: unhandled, open (sv: obehandlad, öppen)
 
-**Godkänd / Nekad** (Approved / Denied):
-Tränarens svar på en ledighetsbegäran. Vid nekad kan tränaren lämna en kommentar.
-_Avoid_: Beviljad, avslagen, accepterad
+**Approved, Denied / Godkänd, Nekad**:
+The coach's answer to a leave request. When denying, the coach can leave a comment.
+_Avoid_: granted, rejected, accepted (sv: beviljad, avslagen, accepterad)
 
-### Appens delar
+### Parts of the app
 
-**Startsida** (Home):
-Den första skärmen efter inloggning. Den visar nästa aktivitet och kommande vecka.
-_Avoid_: Hem, hubb, dashboard
+**Home / Startsida**:
+The first screen after logging in. It shows the next activity and the coming week.
+_Avoid_: hub, dashboard, start page (sv: hem, hubb, dashboard)
 
-**Nästa aktivitet** (Next activity):
-Den kommande aktivitet som ligger närmast i tiden, visad överst på startsidan.
+**Next activity / Nästa aktivitet**:
+The upcoming activity closest in time, shown at the top of the home screen.
 
-**Kommande vecka** (Coming week):
-Aktiviteterna de sju dagarna efter nästa aktivitet. "Visa fler" lägger till sju dagar till.
+**Coming week / Kommande vecka**:
+The activities in the seven days after the next activity. "Visa fler" adds seven more days.
 
-**Meny** (Menu):
-Listan som öppnas med knappen uppe till vänster och leder till appens övriga sidor. Innehållet beror på rollen.
-_Avoid_: Sidomeny, drawer, hamburgermeny, flikar
+**Menu / Meny**:
+The list that opens from the button at the top left and leads to the app's other pages. What it holds depends on the role.
+_Avoid_: side menu, drawer, hamburger menu, tabs (sv: sidomeny, drawer, hamburgermeny, flikar)
 
-**Profilmeny** (Profile menu):
-Listan som öppnas med initialerna uppe till höger. Den visar vem man är och har Byt lösenord och Logga ut.
-_Avoid_: Konto, Mer, inställningar
+**Profile menu / Profilmeny**:
+The list that opens from the initials at the top right. It shows who is logged in and offers changing the password and logging out.
+_Avoid_: account, settings (sv: konto, Mer, inställningar)
 
-**Guide** (Wizard):
-Ett formulär som ställer en fråga i taget, till exempel Ny träning och Ny match.
-_Avoid_: Wizard, formulär, steg-för-steg
+**Wizard / Guide**:
+A form that asks one question at a time, for example creating a new training or a new match.
+_Avoid_: form, stepper (sv: wizard, formulär, steg-för-steg)

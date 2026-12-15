@@ -22,7 +22,8 @@ Monorepo: `API/` is a Java 21 / Spring Boot 4 backend with PostgreSQL. `UI/` is 
 ## Naming
 
 - **Code is in English; text the user sees is in Swedish.** Variables, functions, types, file names and folder names are English. Button labels, headings and error messages shown in the app are Swedish.
-- `GLOSSARY.md` decides the English word for each Swedish domain term: the word in parentheses is the name in code, for example "Aktivitet (Activity)". One concept gets one name; do not add aliases.
+- `GLOSSARY.md` decides the words for each domain term. Each entry is `**English / Svenska**:` with a one- or two-sentence definition in English: the English word is the name in code, on GitHub and in the docs, and the Swedish word is the text users see in the app. One concept gets one name; do not add aliases.
+- **Keep the glossary with the `domain-modeling` skill** (Matt Pocock's skills). When Marcel uses a term that clashes with the glossary, is vague, or is missing, say so in the conversation and agree on the term with him. Once it is agreed, write it into `GLOSSARY.md` right away. Two additions to the skill's `GLOSSARY-FORMAT.md` are deliberate, so do not "fix" them: the two-language heading, and Swedish words to avoid listed after the English ones as `(sv: …)`.
 
 ## API contract
 
