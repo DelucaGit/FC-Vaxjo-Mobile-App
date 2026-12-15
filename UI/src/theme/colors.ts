@@ -1,7 +1,8 @@
 /**
- * Colors from the approved prototype (`Design files/fc-vaxjo-prototyp.html`, the `:root` CSS
- * variables). The prototype wins over the older design spec where they differ.
- * Light mode only. The spec forbids a dark mode.
+ * The app's colors. This file is the source of truth for them. They were first copied from the
+ * `:root` CSS variables of the approved prototype, which has since been removed (see git history),
+ * so the comments below still name the prototype variables.
+ * Light mode only: the frontend v1 PRD rules out a dark mode.
  */
 export const colors = {
   /** Buttons, links, active tab, chosen chip. Prototype `--red`. */

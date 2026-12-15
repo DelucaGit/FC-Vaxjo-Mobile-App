@@ -5,3 +5,6 @@ LK_POSTS.md
 *.dump
 
 .playwright-mcp/
+
+# Archify output: large generated HTML and analysis files, rebuilt locally when needed
+.archify/
