@@ -23,4 +23,6 @@ public interface TeamCoachRepository extends JpaRepository<TeamCoach, Long> {
 
     /** True when this user is a coach on one of these teams. */
     boolean existsByTeamIdInAndUserId(Collection<Long> teamIds, Long userId);
+
+    void deleteByUserId(Long userId);
 }

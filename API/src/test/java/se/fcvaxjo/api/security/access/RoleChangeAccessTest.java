@@ -1,6 +1,10 @@
 package se.fcvaxjo.api.security.access;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +91,46 @@ class RoleChangeAccessTest extends ClubApiTest {
                 .andExpect(jsonPath("$.roleName").value("COACH"));
 
         assertCoachWithoutRoster(Actor.CHAIRMAN, world.extraPlayerId());
+    }
+
+    @Test
+    void admin_turnsCoachIntoParent_familiesNoLongerSeeThemAsCoach() throws Exception {
+        put(Actor.ADMIN, rolePath(world.coachAlfaId()), SampleRequests.role("PARENT"))
+                .andExpect(status().isOk());
+
+        get(Actor.PLAYER_ALFA, "/api/my/coaches")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)))
+                .andExpect(content().string(not(containsString(ClubFixture.EMAIL_COACH_ALFA))))
+                .andExpect(content().string(not(containsString(ClubFixture.PHONE_COACH_ALFA))));
+        get(Actor.ADMIN, "/api/teams/" + world.teamAlfaId() + "/coaches")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + world.coachAlfaId() + ")]").isEmpty());
+    }
+
+    @Test
+    void formerCoach_madeCoachAgain_doesNotGetTheOldTeamBack() throws Exception {
+        put(Actor.ADMIN, rolePath(world.coachAlfaId()), SampleRequests.role("PARENT"))
+                .andExpect(status().isOk());
+        put(Actor.ADMIN, rolePath(world.coachAlfaId()), SampleRequests.role("COACH"))
+                .andExpect(status().isOk());
+
+        get(Actor.COACH_ALFA, "/api/my/teams")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        get(Actor.COACH_ALFA, "/api/teams/" + world.teamAlfaId() + "/players")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void admin_savesCoachRoleAgain_coachKeepsTheirTeam() throws Exception {
+        put(Actor.ADMIN, rolePath(world.coachAlfaId()), SampleRequests.role("COACH"))
+                .andExpect(status().isOk());
+
+        get(Actor.COACH_ALFA, "/api/my/teams")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(world.teamAlfaId()));
     }
 
     @Test

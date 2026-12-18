@@ -70,4 +70,18 @@ class RolePolicyTest {
             }
         }
     }
+
+    @Test
+    void onlyLeavingTheCoachRoleStopsBeingCoach() {
+        for (ClubRole from : ClubRole.values()) {
+            for (ClubRole to : ClubRole.values()) {
+                boolean expected = from == ClubRole.COACH && to != ClubRole.COACH;
+                if (expected) {
+                    assertTrue(RolePolicy.stopsBeingCoach(from, to), from + " -> " + to);
+                } else {
+                    assertFalse(RolePolicy.stopsBeingCoach(from, to), from + " -> " + to);
+                }
+            }
+        }
+    }
 }
