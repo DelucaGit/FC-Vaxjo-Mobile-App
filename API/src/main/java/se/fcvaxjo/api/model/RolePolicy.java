@@ -116,4 +116,8 @@ public final class RolePolicy {
     public static boolean clearsPlayerFields(ClubRole currentRole, ClubRole newRole) {
         return currentRole == ClubRole.PLAYER && newRole == ClubRole.COACH;
     }
+
+    public static boolean stopsBeingCoach(ClubRole currentRole, ClubRole newRole) {
+        return currentRole == ClubRole.COACH && newRole != ClubRole.COACH;
+    }
 }

@@ -20,6 +20,7 @@ import se.fcvaxjo.api.model.RolePolicy;
 import se.fcvaxjo.api.model.Role;
 import se.fcvaxjo.api.model.Team;
 import se.fcvaxjo.api.repository.RoleRepository;
+import se.fcvaxjo.api.repository.TeamCoachRepository;
 import se.fcvaxjo.api.repository.TeamRepository;
 import se.fcvaxjo.api.repository.UserRepository;
 import se.fcvaxjo.api.security.Caller;
@@ -75,6 +76,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final TeamRepository teamRepository;
+    private final TeamCoachRepository teamCoachRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final CallerAccess callerAccess;
@@ -85,6 +87,7 @@ public class UserService {
             UserRepository userRepository,
             RoleRepository roleRepository,
             TeamRepository teamRepository,
+            TeamCoachRepository teamCoachRepository,
             PasswordEncoder passwordEncoder,
             Clock clock,
             CallerAccess callerAccess,
@@ -92,6 +95,7 @@ public class UserService {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.teamRepository = teamRepository;
+        this.teamCoachRepository = teamCoachRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.callerAccess = callerAccess;
@@ -471,6 +475,9 @@ public class UserService {
 
         if (RolePolicy.clearsPlayerFields(currentRole, requestedRole)) {
             clearPlayerOnlyFields(user);
+        }
+        if (RolePolicy.stopsBeingCoach(currentRole, requestedRole)) {
+            teamCoachRepository.deleteByUserId(user.getId());
         }
 
         user.setRoleId(newRole.getId());

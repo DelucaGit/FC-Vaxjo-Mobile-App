@@ -420,6 +420,9 @@ paths:
         Förälderns eget konto ligger kvar, men kopplingen tas bort.
         Tröjnumret blir ledigt. Personen lämnar spelarlistan.
         Ingen rad skapas i `team_coaches`. Koppling till lag som tränare är ett eget anrop.
+        När en COACH får en annan roll tas alla personens rader i `team_coaches` bort (#300).
+        Personen visas då inte längre som lagets tränare, och blir hen COACH igen har hen
+        inga lag förrän någon kopplar dem på nytt. Sparas samma roll igen ändras ingenting.
 
         Efter bytet måste personen logga in igen för att få en token med den nya rollen.
         Den gamla JWT:n har kvar den tidigare rollen. Filtret läser databasen och
