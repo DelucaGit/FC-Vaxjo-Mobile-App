@@ -10,7 +10,7 @@ Kräver Docker Desktop. Kör kommandona från repo-roten.
 docker build -t fcvaxjo-api API/
 ```
 
-`API/Dockerfile` har två steg. Första steget bygger jar-filen med Maven och en full JDK 21. Andra steget kör bara jar-filen på en mindre JRE 21-image, som en vanlig användare (inte root). Testerna körs inte i bygget, de körs av `mvnw verify` och i CI.
+`API/Dockerfile` har två steg. Första steget bygger jar-filen med Maven och en full JDK 25. Andra steget kör bara jar-filen på en mindre JRE 25-image, som en vanlig användare (inte root). Testerna körs inte i bygget, de körs av `mvnw verify` och i CI.
 
 `API/.dockerignore` stoppar `.env`, `target/`, `.git` och IDE-mappar från att skickas in i bygget.
 
