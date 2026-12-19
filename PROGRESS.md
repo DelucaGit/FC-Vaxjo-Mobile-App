@@ -912,3 +912,9 @@ Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups
 Decision (Marcel): every error message the API sends to the app is in Swedish. Only texts no user can see stay in English, such as startup and configuration failures and log lines. The app no longer translates English server texts; it shows the server message as it is.
 
 Why: the app shows the server message as-is, so one language means no translation layer in the app.
+
+## Java 25 (19/12-2026)
+
+Decision (Marcel): the API moves from Java 21 to Java 25, the newest LTS. `API/pom.xml`, the CI workflow and both stages of `API/Dockerfile` (`eclipse-temurin:25.0.5.1_2`) change together, so the build, CI and Render run the same version. The local machine uses Temurin JDK 25 with `JAVA_HOME` set.
+
+Why: there was no Java 21 on the development PC, and the only working JDK there was Java 25. Moving the project up was as much work as installing an older JDK, and it leaves the project on the newer LTS.

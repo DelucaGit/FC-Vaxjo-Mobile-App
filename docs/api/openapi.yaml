@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: FC Växjö Club API
   version: 0.0.1-SNAPSHOT
-  summary: Klubbappens backend (Spring Boot 4.1, Java 21, PostgreSQL, JWT).
+  summary: Klubbappens backend (Spring Boot 4.1, Java 25, PostgreSQL, JWT).
   description: |
     Beskriver **nuvarande** endpoints i `API/src/main/java/se/fcvaxjo/api/controller/`.
     Grundläget lästes 2026-11-05 på grenen `feature/player-parent-trainings-view` (commit d21b180).

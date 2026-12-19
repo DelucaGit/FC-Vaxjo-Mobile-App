@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repo layout
 
-Monorepo: `API/` is a Java 21 / Spring Boot 4 backend with PostgreSQL. `UI/` is an Expo (React Native) app. `docs/` holds the API contract, ADRs, the gap analysis, and the role test matrix. `logs/` is an Obsidian developer log, not code.
+Monorepo: `API/` is a Java 25 / Spring Boot 4 backend with PostgreSQL. `UI/` is an Expo (React Native) app. `docs/` holds the API contract, ADRs, the gap analysis, and the role test matrix. `logs/` is an Obsidian developer log, not code.
 
 ## Naming
 

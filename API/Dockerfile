@@ -6,7 +6,7 @@
 # variables when the container starts.
 
 # ---- Stage 1: build ----
-FROM eclipse-temurin:21.0.13_9-jdk-noble AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-noble AS build
 WORKDIR /build
 
 # Copy only what Maven needs to resolve dependencies first. Docker caches this
@@ -25,7 +25,7 @@ RUN ./mvnw -B package -DskipTests \
     && cp target/api-*.jar app.jar
 
 # ---- Stage 2: run ----
-FROM eclipse-temurin:21.0.13_9-jre-noble
+FROM eclipse-temurin:25.0.5.1_2-jre-noble
 WORKDIR /app
 
 # Run as a normal user, not root, so a bug in the app cannot change the container.
