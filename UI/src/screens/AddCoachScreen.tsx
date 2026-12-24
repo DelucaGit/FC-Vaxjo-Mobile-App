@@ -72,7 +72,7 @@ export default function AddCoachScreen({ navigation, route }: Props) {
           {shown.map((coach) => (
             <Row key={coach.id} onPress={() => void add(coach)}>
               <RowTitle>{coach.name}</RowTitle>
-              <RowMeta>{coach.email}</RowMeta>
+              {coach.email ? <RowMeta>{coach.email}</RowMeta> : null}
             </Row>
           ))}
         </List>

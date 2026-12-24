@@ -117,7 +117,10 @@ export default function UserDetailScreen({ navigation, route }: Props) {
       <View style={styles.info}>
         <List>
           <InfoRow label="Namn" value={user.name} />
-          <InfoRow label="E-post" value={<MailLink email={user.email} />} />
+          <InfoRow
+            label="E-post"
+            value={user.email ? <MailLink email={user.email} /> : 'Ingen e-post'}
+          />
           <InfoRow
             label="Telefon"
             value={user.mobilePhoneNumber ? <TelLink phone={user.mobilePhoneNumber} /> : '–'}

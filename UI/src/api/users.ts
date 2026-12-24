@@ -4,7 +4,8 @@ import { ClubRoleName } from '../auth/roles';
 export type ClubUser = {
   id: number;
   name: string;
-  email: string;
+  /** null for a player without a login. Every other role has an email. */
+  email: string | null;
   roleName: string;
   playerNumber: number | null;
   mobilePhoneNumber: string | null;

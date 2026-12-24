@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyTeams } from '../api/teams';
 import { getUser } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import PlayerViewScreen from './PlayerViewScreen';
 
@@ -63,6 +64,18 @@ describe('PlayerViewScreen', () => {
     // No text inputs: nothing can be changed by mistake here.
     // Every text input has a display value, even an empty one, so this finds them all.
     expect(screen.queryAllByDisplayValue(/.*/)).toHaveLength(0);
+  });
+
+  test('a player without email and parent shows "Ingen e-post" and no parent section', async () => {
+    mockedGet.mockResolvedValue(
+      makeUser({ id: 7, name: 'Elsa Berg', email: null, playerNumber: 9, teamName: 'F12' }),
+    );
+    await renderView();
+
+    expect(await screen.findByText('Ingen e-post')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText('Förälder')).toBeNull();
+    expectNoBrokenText();
   });
 
   test('"Redigera" opens the edit form', async () => {

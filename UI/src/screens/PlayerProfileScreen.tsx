@@ -36,7 +36,7 @@ type PlayerValues = {
 function valuesFrom(player: ClubUser): PlayerValues {
   return {
     name: player.name,
-    email: player.email,
+    email: player.email ?? '',
     phone: player.mobilePhoneNumber ?? '',
     shirt: player.playerNumber == null ? '' : String(player.playerNumber),
     teamId: player.teamId,

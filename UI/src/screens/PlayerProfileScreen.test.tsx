@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyTeams, listTeams } from '../api/teams';
 import { deletePlayer, getUser, updatePlayer, type ClubUser } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import PlayerProfileScreen from './PlayerProfileScreen';
 
 jest.mock('../api/teams', () => ({
@@ -84,6 +85,21 @@ describe('PlayerProfileScreen', () => {
       parentMobilePhoneNumber: '0722222222',
     });
     expect(goBack).toHaveBeenCalled();
+  });
+
+  test('a player without email and parent shows no broken text', async () => {
+    (getUser as jest.Mock).mockResolvedValue({
+      ...elsa,
+      email: null,
+      parentId: null,
+      parentName: null,
+      parentEmail: null,
+      parentMobilePhoneNumber: null,
+    });
+    await renderScreen();
+
+    expect(screen.queryByLabelText('Förälderns telefon')).toBeNull();
+    expectNoBrokenText();
   });
 
   test('chairman gets every team', async () => {
