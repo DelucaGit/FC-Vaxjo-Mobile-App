@@ -35,6 +35,17 @@ const elsa: ClubUser = {
   active: true,
 };
 
+/** ClubUser.email is typed as string for now, but the server sends null for this player. */
+const elsaWithoutEmailAndParent = {
+  ...elsa,
+  email: null,
+  mobilePhoneNumber: null,
+  parentId: null,
+  parentName: null,
+  parentEmail: null,
+  parentMobilePhoneNumber: null,
+};
+
 const goBack = jest.fn();
 
 async function renderScreen() {
@@ -103,6 +114,60 @@ describe('PlayerProfileScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Namn'), 'Elsa');
     await fireEvent.changeText(screen.getByLabelText('E-post'), '');
     expect(saveButton()).toBeDisabled();
+  });
+
+  describe('a player without an email and a parent', () => {
+    beforeEach(() => {
+      (getUser as jest.Mock).mockResolvedValue(elsaWithoutEmailAndParent);
+    });
+
+    test('has no email field and no parent section', async () => {
+      await renderScreen();
+
+      expect(screen.queryByLabelText('E-post')).toBeNull();
+      expect(screen.queryByText('Förälder')).toBeNull();
+      expect(screen.queryByLabelText('Förälderns e-post')).toBeNull();
+      expect(screen.queryByDisplayValue(/null|undefined/)).toBeNull();
+    });
+
+    test('saves name, shirt number and team without an email or a parent', async () => {
+      await renderScreen();
+
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Elsa Lindh');
+      await fireEvent.changeText(screen.getByLabelText('Tröjnummer (valfritt)'), '12');
+      await fireEvent.press(screen.getByRole('button', { name: 'Lag' }));
+      await fireEvent.press(screen.getByText('P12 Beta'));
+      await fireEvent.press(saveButton());
+
+      expect(updatePlayer).toHaveBeenCalledWith(10, {
+        name: 'Elsa Lindh',
+        email: null,
+        mobilePhoneNumber: null,
+        playerNumber: 12,
+        teamId: 2,
+      });
+      expect(goBack).toHaveBeenCalled();
+    });
+
+    test('can clear the shirt number', async () => {
+      await renderScreen();
+
+      await fireEvent.changeText(screen.getByLabelText('Tröjnummer (valfritt)'), '');
+      await fireEvent.press(saveButton());
+
+      expect(updatePlayer).toHaveBeenCalledWith(
+        10,
+        expect.objectContaining({ email: null, playerNumber: null })
+      );
+    });
+
+    test('Spara is still locked while Namn is empty', async () => {
+      await renderScreen();
+      expect(saveButton()).toBeEnabled();
+
+      await fireEvent.changeText(screen.getByLabelText('Namn'), ' ');
+      expect(saveButton()).toBeDisabled();
+    });
   });
 
   test('a duplicate email or phone shows the Swedish message', async () => {

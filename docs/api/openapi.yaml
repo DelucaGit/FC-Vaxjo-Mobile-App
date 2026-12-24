@@ -506,8 +506,12 @@ paths:
       operationId: updatePlayer
       summary: Uppdatera en spelare (och kopplad förälder)
       description: |
-        Bara för aktiv PLAYER. `name`, `email` och `teamId` krävs (laget måste finnas). E-post, telefon och
-        tröjnummer måste vara unika. `parentId` byter förälder (måste vara aktiv PARENT).
+        Bara för aktiv PLAYER. `name` och `teamId` krävs (laget måste finnas). E-post, telefon och
+        tröjnummer måste vara unika.
+        En spelare som har en e-post måste ha kvar en: `email` krävs, kan bytas men inte tas bort.
+        En spelare utan e-post kan inte få en: utelämnad, null eller tom `email` godtas och förblir null, annars 400
+        "Det går inte att lägga till en e-postadress på en spelare som saknar en.".
+        En spelare utan förälder förblir utan om `parentId` utelämnas. `parentId` byter förälder (måste vara aktiv PARENT).
         `parentName`/`parentEmail`/`parentMobilePhoneNumber` uppdaterar den kopplade förälderns rad
         (null = lämna orört; tom `parentMobilePhoneNumber` rensar telefonnumret; tom `parentEmail` → 400).
         Tom `mobilePhoneNumber` rensar spelarens nummer.
@@ -2240,10 +2244,10 @@ components:
         temporaryPassword: { type: string, description: Temporärt lösenord i klartext; visas en gång., x-secret: true }
     UpdatePlayerRequest:
       type: object
-      required: [name, email, teamId]
+      required: [name, teamId]
       properties:
         name: { type: string, minLength: 1, x-pii: true }
-        email: { type: string, minLength: 1, x-pii: true }
+        email: { type: [string, 'null'], x-pii: true, description: 'Krävs när spelaren har en e-post. Annars null, tom eller utelämnad.' }
         mobilePhoneNumber: { type: [string, 'null'], x-pii: true, description: Tom/null rensar numret. }
         playerNumber: { type: [integer, 'null'], format: int32 }
         teamId: { type: integer, format: int64 }

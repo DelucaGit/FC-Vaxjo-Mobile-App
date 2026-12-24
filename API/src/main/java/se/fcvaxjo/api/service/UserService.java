@@ -61,6 +61,9 @@ public class UserService {
      */
     private static final String COACH_CREATE_REJECTED = "Det gick inte att skapa användaren.";
 
+    private static final String CANNOT_ADD_EMAIL =
+            "Det går inte att lägga till en e-postadress på en spelare som saknar en.";
+
     /** Same text on create and on role change, so the 403 is easy to recognise. */
     private static final String CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD =
             "Ordförande kan inte ge rollen admin eller ordförande.";
@@ -295,6 +298,7 @@ public class UserService {
 
     /**
      * Update a PLAYER. Team can change but not become null.
+     * A player with an email must keep one. A player without an email cannot get one (#307).
      * Parent link can change; parent name/email/phone update the linked PARENT row.
      */
     @Transactional
@@ -314,7 +318,7 @@ public class UserService {
         }
 
         requireNonBlank(name, "Ange ett namn.");
-        requireNonBlank(email, "Ange en e-postadress.");
+        String newEmail = emailForUpdate(player, email);
         if (teamId == null) {
             throw new BadRequestException("Välj ett lag. Laget kan bytas men inte tas bort.");
         }
@@ -322,12 +326,12 @@ public class UserService {
         assertCanManageTeam(teamId);
         resolveTeamIdForPlayer(teamId);
 
-        assertEmailAvailable(email, player.getId());
+        assertEmailAvailable(newEmail, player.getId());
         assertPhoneAvailable(mobilePhoneNumber, player.getId());
         assertShirtAvailable(playerNumber, player.getId());
 
         player.setName(name.trim());
-        player.setEmail(email.trim());
+        player.setEmail(newEmail);
         player.setMobilePhoneNumber(trimToNull(mobilePhoneNumber));
         player.setPlayerNumber(playerNumber);
         player.setTeamId(teamId);
@@ -366,6 +370,19 @@ public class UserService {
         }
 
         return userRepository.save(player);
+    }
+
+    /** The email to save on a player. Null for a player who has none, because it cannot be added. */
+    private String emailForUpdate(AppUser player, String requestedEmail) {
+        String email = trimToNull(requestedEmail);
+        if (player.getEmail() == null) {
+            if (email != null) {
+                throw new BadRequestException(CANNOT_ADD_EMAIL);
+            }
+            return null;
+        }
+        requireNonBlank(email, "Ange en e-postadress.");
+        return email;
     }
 
     /** Soft-delete a PLAYER (active = false). Row stays in the database. */

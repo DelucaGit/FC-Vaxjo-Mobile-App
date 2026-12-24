@@ -212,6 +212,7 @@ class UserServiceTest {
 
         AppUser player = new AppUser();
         player.setId(30L);
+        player.setEmail("kid@fcvaxjo.se");
         player.setRoleId(3L);
         player.setActive(true);
         player.setTeamId(1L);
@@ -486,6 +487,7 @@ class UserServiceTest {
     private AppUser activePlayerOnTeam(Long userId, Long teamId) {
         AppUser player = new AppUser();
         player.setId(userId);
+        player.setEmail("kid@fcvaxjo.se");
         player.setRoleId(3L);
         player.setActive(true);
         player.setTeamId(teamId);

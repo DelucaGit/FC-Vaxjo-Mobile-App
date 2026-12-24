@@ -5,6 +5,7 @@ import lombok.Setter;
 
 /**
  * Edit a PLAYER: name, email, phone, shirt, team, and linked parent details.
+ * email is required when the player has one. Leave it out when the player has none.
  * teamId is required (change team, never clear it).
  * parentId optional — switch to another PARENT.
  * parentName / parentEmail / parentMobilePhoneNumber edit the linked parent's info.
