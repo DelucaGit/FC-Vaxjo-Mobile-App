@@ -667,6 +667,8 @@ Why there is no fallback to `dev`: a forgotten variable on Railway must not prin
 
 # F10: reject a duplicate shirt before insert (5/11-2026)
 
+Update 24/12-2026: a coach is now also told that the shirt number is taken. See "A coach is told that a shirt number is taken (24/12-2026)" at the end of this file.
+
 Decision: `saveNewUser` calls the same shirt check as an update, before the insert. ADMIN and CHAIRMAN get 400 `Shirt number already in use`. A coach gets `Could not create the user`, the same sentence as a duplicate email, so the text does not say the number is taken on another team. An update by a coach says `Could not update the player` instead of naming the shirt.
 
 A `DataIntegrityViolationException` that still escapes is 400 `Could not save the user`. The database message can contain SQL, so it is not copied into the response.
@@ -920,3 +922,9 @@ Why: the app shows the server message as-is, so one language means no translatio
 Decision (Marcel): during the pilot the club stores only a name and a shirt number for a player, and players do not log in. When a PLAYER is created, email and parent are both optional and do not depend on each other. A blank email is stored as null. A player without an email gets no password and cannot log in. An email cannot be added to that player during the pilot; player logins belong to phase 3. Password reset and role change are refused (400) for a user without an email, and the app hides those buttons (#310). A player has at most one parent: sending both `parentId` and `newParent` is still 400, and so is a new parent with missing details. COACH, CHAIRMAN, ADMIN and PARENT still need an email. Every new user needs a name, which the API did not check before.
 
 Why: the coach should not have to invent an email address and a parent for every child, and the club should store as little as possible about the children. Cost: a player without a login and without a parent has nobody who can send a leave request, so the coach marks absence directly in the attendance list.
+
+## A coach is told that a shirt number is taken (24/12-2026)
+
+Decision (Marcel): a coach who creates or edits a player with a shirt number that is already used gets 400 "Tröjnumret används redan.", the same text as ADMIN and CHAIRMAN. This replaces the part of F10 that gave a coach a general message. The text does not say which team or player has the number. For email and phone, F7 still applies: a coach gets the general message.
+
+Why: many players now have only a name and a shirt number, so the coach must know that the number is what to change. Cost: a coach can find out that a number is used somewhere in the club, but not by whom.

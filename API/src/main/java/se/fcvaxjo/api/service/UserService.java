@@ -251,8 +251,6 @@ public class UserService {
             throw duplicateOnCreate("Telefonnumret används redan.");
         }
         // Same shirt check as an update, before the insert (F10).
-        // A coach gets the generic create sentence, so the text does not
-        // say the number is taken on another team (F7).
         assertShirtAvailable(playerNumber, null);
 
         AppUser user = new AppUser();
@@ -289,7 +287,7 @@ public class UserService {
     }
 
     /**
-     * ADMIN and CHAIRMAN may see which field is taken. A coach may not (F7).
+     * For email and phone. ADMIN and CHAIRMAN may see which field is taken. A coach may not (F7).
      */
     private BadRequestException duplicateOnCreate(String staffMessage) {
         if (callerAccess.current().role() == ClubRole.COACH) {
@@ -428,31 +426,19 @@ public class UserService {
         });
     }
 
+    /**
+     * Everyone who may save a player is told that the shirt number is taken, a coach too (#306).
+     * The text does not say which team or player has it.
+     */
     private void assertShirtAvailable(Integer playerNumber, Long currentUserId) {
         if (playerNumber == null) {
             return;
         }
         userRepository.findByPlayerNumber(playerNumber).ifPresent(other -> {
             if (currentUserId == null || !other.getId().equals(currentUserId)) {
-                throw shirtAlreadyUsed(currentUserId == null);
+                throw new BadRequestException("Tröjnumret används redan.");
             }
         });
-    }
-
-    /**
-     * ADMIN and CHAIRMAN get the exact sentence. A coach does not, because
-     * "already in use" tells them the number exists somewhere in the club (F7).
-     * Create uses the same sentence as a duplicate email. Update uses its own
-     * sentence so the words still match the action, without naming the shirt.
-     */
-    private BadRequestException shirtAlreadyUsed(boolean creating) {
-        if (callerAccess.current().role() == ClubRole.COACH) {
-            if (creating) {
-                return new BadRequestException(COACH_CREATE_REJECTED);
-            }
-            return new BadRequestException("Det gick inte att uppdatera spelaren.");
-        }
-        return new BadRequestException("Tröjnumret används redan.");
     }
 
     private void requireNonBlank(String value, String message) {

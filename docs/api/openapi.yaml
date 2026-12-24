@@ -252,8 +252,8 @@ paths:
         När `roleName` är `COACH` sparas inte `playerNumber`, även om det skickas med. En tränare har inget tröjnummer.
         En ny COACH får alltså inget lag, ingen förälder och inget tröjnummer här. Att koppla tränaren till ett lag
         görs med `POST /api/teams/{id}/coaches` och ingår inte i det här anropet.
-        Ett tröjnummer som redan finns ger 400 "Tröjnumret används redan." för ADMIN och CHAIRMAN,
-        kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Det gick inte att skapa användaren.".
+        Ett tröjnummer som redan finns ger 400 "Tröjnumret används redan.",
+        kontrollerat före insert (F10). En tränare får samma text (#306). Den säger inte vilket lag eller vem som har numret.
         Kroppen har ingen stacktrace och ingen SQL.
 
         Övriga regler: `name` krävs (400 "Ange ett namn."). `email` krävs för alla roller utom `PLAYER` (400 "Ange en e-postadress.") och måste vara unik
@@ -2650,7 +2650,7 @@ components:
 x-open-questions:
   - Felformat för fel som inte går via ApiExceptionHandler (felaktig JSON, typfel i path/query, saknad query-parameter, DB-constraint, 500). Spring Boot 4:s standardsvar och om /error-dispatch kräver autentisering i SecurityConfig är inte verifierat.
   - "POST /api/users/search tar exakt ett av name, playerNumber och phone i JSON-kroppen (F1). GET /api/users/search är 405."
-  - Unikhet för playerNumber kontrolleras före insert (F10). ADMIN och CHAIRMAN får 400 "Tröjnumret används redan.". En tränare får "Det gick inte att skapa användaren.". En DataIntegrityViolation som ändå slinker igenom ger 400 "Det gick inte att spara användaren.", utan SQL.
+  - Unikhet för playerNumber kontrolleras före insert (F10). Alla som får spara en spelare, även en tränare, får 400 "Tröjnumret används redan.". En DataIntegrityViolation som ändå slinker igenom ger 400 "Det gick inte att spara användaren.", utan SQL.
   - "GET /api/users/{id} för en inaktiv användare: ADMIN och CHAIRMAN får 404 \"Användaren hittades inte.\" (S1-13). PLAYER, PARENT och COACH får 403, samma som för ett saknat id (F3). Återaktivering är en senare endpoint."
   - "Publika GET under /api/public: lag, kommande matcher och historik. Ingen spelardata, ingen trupp (ADR 0007). Träningsschema och tränarkontakt är kvar som planerade. Rate limit (429) och CORS för fcvaxjo.se är inte byggda. Team har inget aktivt-fält."
   - "Matcher finns för personal och för /api/my/matches. ADMIN och CHAIRMAN skriver alla lag. COACH bara egna lag. PLAYER och PARENT läser sitt lag via /api/my/matches. En COACH får samma 403 för en saknad match och för ett annat lag. Öppet: serie/tävling, och om ett resultat ska kunna nollställas."

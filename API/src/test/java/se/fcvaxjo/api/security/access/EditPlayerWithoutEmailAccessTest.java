@@ -101,6 +101,15 @@ class EditPlayerWithoutEmailAccessTest extends ClubApiTest {
     // ---- shirt number and team ----
 
     @Test
+    void takenShirtNumber_isRefused_andTheCoachIsToldWhy() throws Exception {
+        update(Actor.COACH_ALFA, playerId, change(NAME, ClubFixture.SHIRT_BETA, world.teamAlfaId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tröjnumret används redan."));
+
+        assertPlayerIsUnchanged();
+    }
+
+    @Test
     void shirtNumber_canBeCleared() throws Exception {
         update(Actor.COACH_ALFA, playerId, change(NAME, null, world.teamAlfaId()))
                 .andExpect(status().isOk());

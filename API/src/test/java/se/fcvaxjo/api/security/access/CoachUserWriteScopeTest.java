@@ -113,14 +113,14 @@ class CoachUserWriteScopeTest extends ClubApiTest {
     }
 
     @Test
-    @DisplayName("F10: tränare ska inte få veta att tröjnumret finns i ett annat lag")
-    void coach_duplicateShirtOutsideTheTeam_usesTheGenericMessage() throws Exception {
+    @DisplayName("#306: tränare får veta att tröjnumret är taget, men inte av vem")
+    void coach_createsPlayerWithTakenShirt_isToldThatItIsTaken() throws Exception {
         var response = post(Actor.COACH_ALFA, "/api/users",
                 SampleRequests.newPlayer("ny.troja.tranare@example.test", "070-0000-0285",
                         ClubFixture.SHIRT_BETA, world.parentAlfaId(), world.teamAlfaId()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Det gick inte att skapa användaren."));
-        assertBodyHides(response, "Tröjnumret används redan.", ClubFixture.NAME_PLAYER_BETA);
+                .andExpect(jsonPath("$.message").value("Tröjnumret används redan."));
+        assertBodyHides(response, ClubFixture.NAME_PLAYER_BETA);
     }
 
     @Test
