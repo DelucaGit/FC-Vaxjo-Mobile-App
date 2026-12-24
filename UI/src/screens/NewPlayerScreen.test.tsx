@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listMyTeams, listTeamPlayers, listTeams } from '../api/teams';
 import { createUser, listUsers } from '../api/users';
+import { ToastProvider } from '../components/ui';
 import { makeUser } from '../test/userTestData';
 import NewPlayerScreen from './NewPlayerScreen';
 
@@ -24,18 +25,22 @@ jest.mock('../auth/AuthContext', () => ({
 const fakePassword = (n: string) => `Tmp-${n}`;
 
 const goBack = jest.fn();
+const isFocused = jest.fn(() => true);
 
-async function renderScreen(teamId?: number) {
-  const props = {
-    navigation: { goBack },
+function screenProps(teamId?: number) {
+  return {
+    navigation: { goBack, isFocused },
     route: { key: 'NewPlayer', name: 'NewPlayer', params: teamId ? { teamId } : undefined },
   } as unknown as ComponentProps<typeof NewPlayerScreen>;
-  await render(<NewPlayerScreen {...props} />);
+}
+
+async function renderScreen(teamId?: number) {
+  await render(<NewPlayerScreen {...screenProps(teamId)} />);
 }
 
 async function fillPlayer() {
   await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
-  await fireEvent.changeText(screen.getByLabelText('E-post'), 'ida@example.com');
+  await fireEvent.changeText(screen.getByLabelText('E-post (valfri)'), 'ida@example.com');
 }
 
 const saveButton = () => screen.getByRole('button', { name: 'Spara' });
@@ -44,6 +49,7 @@ describe('NewPlayerScreen', () => {
   beforeEach(() => {
     mockRole = 'COACH';
     goBack.mockClear();
+    (createUser as jest.Mock).mockReset();
     (createUser as jest.Mock).mockResolvedValue(
       makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: fakePassword('1234') }),
     );
@@ -66,8 +72,6 @@ describe('NewPlayerScreen', () => {
     expect(listTeamPlayers).toHaveBeenCalledWith(1);
 
     await fillPlayer();
-    expect(saveButton()).toBeDisabled();
-
     await fireEvent.press(screen.getByTestId('parent-20'));
     expect(saveButton()).toBeEnabled();
     await fireEvent.press(saveButton());
@@ -146,6 +150,127 @@ describe('NewPlayerScreen', () => {
     expect(await screen.findByText('Tillfälligt lösenord: Tmp-1234')).toBeTruthy();
     expect(screen.getByText('Eva Ek')).toBeTruthy();
     expect(screen.getByText('Tillfälligt lösenord: Tmp-5678')).toBeTruthy();
+  });
+
+  describe('a player without email and parent', () => {
+    const nameOnlyRequest = {
+      name: 'Ida Ek',
+      email: null,
+      roleName: 'PLAYER',
+      mobilePhoneNumber: null,
+      playerNumber: 7,
+      teamId: 1,
+    };
+
+    beforeEach(() => {
+      (listMyTeams as jest.Mock).mockResolvedValue([{ id: 1, name: 'P12 Alfa' }]);
+      (listTeamPlayers as jest.Mock).mockResolvedValue([
+        makeUser({ id: 10, parentId: 20, parentName: 'Anna Lind' }),
+      ]);
+      (createUser as jest.Mock).mockResolvedValue(
+        makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: null }),
+      );
+    });
+
+    async function renderWithNameAndShirt() {
+      await render(
+        <ToastProvider>
+          <NewPlayerScreen {...screenProps(1)} />
+        </ToastProvider>,
+      );
+      await screen.findByText('Anna Lind');
+      expect(saveButton()).toBeDisabled(); // no name yet
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
+      await fireEvent.changeText(screen.getByLabelText('Tröjnummer (valfritt)'), '7');
+    }
+
+    test('is saved with name, shirt number and team, and the app goes straight back', async () => {
+      await renderWithNameAndShirt();
+      expect(screen.getByText('Förälder (valfri)')).toBeTruthy();
+
+      await fireEvent.press(saveButton());
+
+      expect(createUser).toHaveBeenCalledWith(nameOnlyRequest);
+      expect(goBack).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Spelaren är tillagd')).toBeTruthy();
+      expect(screen.queryByText('Konto skapat')).toBeNull();
+    });
+
+    test('a second tap on the chosen parent removes the choice', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByTestId('parent-20'));
+      await fireEvent.press(screen.getByTestId('parent-20'));
+
+      await fireEvent.press(saveButton());
+
+      expect(createUser).toHaveBeenCalledWith(nameOnlyRequest);
+    });
+
+    test('a half-filled new parent blocks saving until it is cleared', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      expect(saveButton()).toBeEnabled();
+
+      await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), 'Eva Ek');
+      expect(saveButton()).toBeDisabled();
+
+      await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), '');
+      await fireEvent.press(saveButton());
+      expect(createUser).toHaveBeenCalledWith(nameOnlyRequest);
+    });
+
+    test('a parent chosen under the other tab blocks saving, and the app says why', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByTestId('parent-20'));
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      expect(saveButton()).toBeDisabled();
+      expect(screen.getByText(/Du har valt en förälder under Välj befintlig/)).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'Välj befintlig' }));
+      await fireEvent.press(saveButton());
+      expect(createUser).toHaveBeenCalledWith({ ...nameOnlyRequest, parentId: 20 });
+    });
+
+    test('a new parent typed under the other tab blocks saving, and the app says why', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), 'Eva Ek');
+      await fireEvent.press(screen.getByRole('radio', { name: 'Välj befintlig' }));
+      expect(saveButton()).toBeDisabled();
+      expect(screen.getByText(/Du har börjat fylla i en förälder under Skapa ny/)).toBeTruthy();
+    });
+
+    test('does not close another screen when the user left while it was saving', async () => {
+      isFocused.mockReturnValueOnce(false);
+      await renderWithNameAndShirt();
+      await fireEvent.press(saveButton());
+
+      expect(screen.getByText('Spelaren är tillagd')).toBeTruthy();
+      expect(goBack).not.toHaveBeenCalled();
+    });
+
+    test('only the new parent is shown when only the parent got a password', async () => {
+      (createUser as jest.Mock).mockResolvedValue(
+        makeUser({
+          id: 50,
+          name: 'Ida Ek',
+          parentName: 'Eva Ek',
+          temporaryPassword: null,
+          parentTemporaryPassword: fakePassword('5678'),
+        }),
+      );
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), 'Eva Ek');
+      await fireEvent.changeText(screen.getByLabelText('Förälderns e-post'), 'eva@example.com');
+      await fireEvent.changeText(screen.getByLabelText('Förälderns telefon'), '0701234567');
+      await fireEvent.press(saveButton());
+
+      expect(await screen.findByText('Eva Ek')).toBeTruthy();
+      expect(screen.getByText('Tillfälligt lösenord: Tmp-5678')).toBeTruthy();
+      expect(screen.queryByText('Ida Ek')).toBeNull();
+      expect(goBack).not.toHaveBeenCalled();
+    });
   });
 
   test('a duplicate email or phone shows the Swedish message', async () => {

@@ -96,18 +96,6 @@ class UserServiceTest {
     }
 
     @Test
-    void createPlayer_withoutParent_throws() {
-        Role playerRole = new Role();
-        playerRole.setId(3L);
-        playerRole.setName("PLAYER");
-        when(roleRepository.findByName("PLAYER")).thenReturn(Optional.of(playerRole));
-
-        assertThrows(BadRequestException.class,
-                () -> userService.createUser(
-                        "Kid", "kid@fcvaxjo.se", "PLAYER", 10, null, null, null, 1L));
-    }
-
-    @Test
     void createPlayer_withoutTeam_throws() {
         Role playerRole = new Role();
         playerRole.setId(3L);
@@ -224,6 +212,7 @@ class UserServiceTest {
 
         AppUser player = new AppUser();
         player.setId(30L);
+        player.setEmail("kid@fcvaxjo.se");
         player.setRoleId(3L);
         player.setActive(true);
         player.setTeamId(1L);
@@ -498,6 +487,7 @@ class UserServiceTest {
     private AppUser activePlayerOnTeam(Long userId, Long teamId) {
         AppUser player = new AppUser();
         player.setId(userId);
+        player.setEmail("kid@fcvaxjo.se");
         player.setRoleId(3L);
         player.setActive(true);
         player.setTeamId(teamId);
@@ -590,6 +580,7 @@ class UserServiceTest {
     void changeRole_asAdmin_canChangeOwnRole() {
         AppUser admin = new AppUser();
         admin.setId(1L);
+        admin.setEmail("admin@example.test");
         admin.setRoleId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
         when(roleRepository.findById(1L)).thenReturn(Optional.of(role(1L, "ADMIN")));
@@ -611,6 +602,7 @@ class UserServiceTest {
     private AppUser playerWithRosterFields() {
         AppUser player = new AppUser();
         player.setId(30L);
+        player.setEmail("player@example.test");
         player.setRoleId(3L);
         player.setParentId(20L);
         player.setPlayerNumber(7);

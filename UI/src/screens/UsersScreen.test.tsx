@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { listUsers } from '../api/users';
 import { makeNavigation, makeUser } from '../test/userTestData';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { pullToRefresh } from '../test/pullToRefresh';
 import UsersScreen from './UsersScreen';
 
@@ -35,6 +36,18 @@ describe('UsersScreen', () => {
 
     expect(await screen.findByText('Spelare · F12')).toBeTruthy();
     expect(screen.getByText('Tränare')).toBeTruthy();
+  });
+
+  test('a player without email and parent has a normal row', async () => {
+    mockedList.mockResolvedValue([
+      makeUser({ id: 1, name: 'Elsa Berg', email: null, teamName: 'F12' }),
+      makeUser({ id: 2, name: 'Leo Ek', email: null }),
+    ]);
+    await renderUsers();
+
+    expect(await screen.findByText('Elsa Berg')).toBeTruthy();
+    expect(screen.getByText('Leo Ek')).toBeTruthy();
+    expectNoBrokenText();
   });
 
   test('the search field filters the list by name', async () => {

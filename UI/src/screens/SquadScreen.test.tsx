@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { listMyTeams, listTeamCoaches, listTeamPlayers } from '../api/teams';
 import {
   FORBIDDEN_TEXT,
@@ -8,6 +8,7 @@ import {
   makeUser,
 } from '../test/teamTestData';
 import { deferred } from '../test/deferred';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { pullToRefresh } from '../test/pullToRefresh';
 import SquadScreen from './SquadScreen';
 
@@ -73,6 +74,22 @@ describe('SquadScreen', () => {
 
     await fireEvent.press(screen.getByRole('radio', { name: 'F12' }));
     expect(listTeamPlayers).toHaveBeenCalledWith(6);
+  });
+
+  test('players without email and parent have no empty lines or stray separators', async () => {
+    jest.mocked(listMyTeams).mockResolvedValue([{ id: 5, name: 'P14' }]);
+    jest.mocked(listTeamPlayers).mockResolvedValue([
+      makeUser({ id: 11, name: 'Leo Ek', email: null, playerNumber: 8 }),
+      makeUser({ id: 12, name: 'Maja Lind', email: null }),
+    ]);
+    await renderSquad();
+
+    // The row holds the name and the shirt number, and no empty line below the name.
+    const leo = within(await screen.findByTestId('player-11'));
+    expect(leo.getAllByText(/.*/).map((text) => text.props.children)).toEqual(['Leo Ek', 8]);
+    const maja = within(screen.getByTestId('player-12'));
+    expect(maja.getAllByText(/.*/).map((text) => text.props.children)).toEqual(['Maja Lind']);
+    expectNoBrokenText();
   });
 
   test('has no coach buttons for a coach', async () => {

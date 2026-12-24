@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { changeUserRole, getUser, resetPassword } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import UserDetailScreen from './UserDetailScreen';
 
@@ -67,6 +68,15 @@ describe('UserDetailScreen', () => {
     expect(screen.queryByLabelText('Ändra roll')).toBeNull();
   });
 
+  test('a player without email and parent shows "Ingen e-post" instead of a link', async () => {
+    mockedGet.mockResolvedValue(makeUser({ id: 7, name: 'Elsa Berg', email: null, teamName: 'F12' }));
+    await renderDetail(7);
+
+    expect(await screen.findByText('Ingen e-post')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expectNoBrokenText();
+  });
+
   test('a player has "Redigera spelare", which opens the player profile', async () => {
     mockedGet.mockResolvedValue(player);
     const navigation = await renderDetail(7);
@@ -126,6 +136,30 @@ describe('UserDetailScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Bekräfta' }));
 
     expect(await screen.findByText('Du saknar behörighet för det här.')).toBeTruthy();
+  });
+
+  test.each(['CHAIRMAN', 'ADMIN'])(
+    '%s sees no password reset and no role change on a player without an email',
+    async (role) => {
+      mockSession = makeSession(role, 100);
+      mockedGet.mockResolvedValue({ ...player, email: null });
+      await renderDetail(7);
+
+      expect(await screen.findByText('Redigera spelare')).toBeTruthy();
+      expect(screen.queryByText('Återställ lösenord')).toBeNull();
+      expect(screen.queryByText('Gör till tränare')).toBeNull();
+      expect(screen.queryByLabelText('Ändra roll')).toBeNull();
+    },
+  );
+
+  test('admin sees all three actions on a player with an email', async () => {
+    mockSession = makeSession('ADMIN', 100);
+    mockedGet.mockResolvedValue(player);
+    await renderDetail(7);
+
+    expect(await screen.findByRole('button', { name: 'Återställ lösenord' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gör till tränare' })).toBeTruthy();
+    expect(screen.getByLabelText('Ändra roll')).toBeTruthy();
   });
 
   describe('Återställ lösenord', () => {

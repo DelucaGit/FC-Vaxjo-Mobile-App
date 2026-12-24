@@ -4,7 +4,8 @@ import { ClubRoleName } from '../auth/roles';
 export type ClubUser = {
   id: number;
   name: string;
-  email: string;
+  /** null for a player without a login. Every other role has an email. */
+  email: string | null;
   roleName: string;
   playerNumber: number | null;
   mobilePhoneNumber: string | null;
@@ -30,7 +31,8 @@ export type NewParentInput = {
 
 export type CreateUserInput = {
   name: string;
-  email: string;
+  /** null only for a PLAYER, who then gets no password and cannot log in. */
+  email: string | null;
   roleName: string;
   playerNumber?: number | null;
   mobilePhoneNumber?: string | null;
@@ -41,7 +43,8 @@ export type CreateUserInput = {
 
 export type UpdatePlayerInput = {
   name: string;
-  email: string;
+  /** null only for a player who has no email. The server refuses to add one. */
+  email: string | null;
   mobilePhoneNumber?: string | null;
   playerNumber?: number | null;
   teamId: number;

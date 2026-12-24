@@ -239,7 +239,11 @@ paths:
           "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.".
           Kontrollen sker före kontrollen att laget finns, så en coach får 403 även för ett okänt lag-id,
         - ADMIN och CHAIRMAN: laget måste finnas (400 "Laget hittades inte."),
-        - exakt en av `parentId` eller `newParent` (annars 400),
+        - `email` är valfri. Utan e-post skapas inget lösenord, `temporaryPassword` är null och spelaren kan inte logga in,
+        - högst en av `parentId` och `newParent`. Båda ger 400
+          "En spelare kan bara ha en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.".
+          Utan någon av dem får spelaren ingen förälder. E-post och förälder beror inte på varandra,
+        - `newParent` måste ha namn, e-post och telefon (annars 400),
         - `parentId` måste peka på en aktiv användare med roll PARENT.
           Inaktiv förälder ger 400 "Det går inte att koppla en inaktiv förälder.".
           Annan roll ger 400 "Den valda användaren är inte en förälder.".
@@ -248,12 +252,14 @@ paths:
         När `roleName` är `COACH` sparas inte `playerNumber`, även om det skickas med. En tränare har inget tröjnummer.
         En ny COACH får alltså inget lag, ingen förälder och inget tröjnummer här. Att koppla tränaren till ett lag
         görs med `POST /api/teams/{id}/coaches` och ingår inte i det här anropet.
-        Ett tröjnummer som redan finns ger 400 "Tröjnumret används redan." för ADMIN och CHAIRMAN,
-        kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Det gick inte att skapa användaren.".
+        Ett tröjnummer som redan finns ger 400 "Tröjnumret används redan.",
+        kontrollerat före insert (F10). En tränare får samma text (#306). Den säger inte vilket lag eller vem som har numret.
         Kroppen har ingen stacktrace och ingen SQL.
 
-        Övriga regler: `email` krävs och måste vara unik ("E-postadressen används redan."); `mobilePhoneNumber` unik om satt.
-        Ett temporärt lösenord (10 tecken) genereras och returneras **en gång** i svaret; `mustChangePassword=true`.
+        Övriga regler: `name` krävs (400 "Ange ett namn."). `email` krävs för alla roller utom `PLAYER` (400 "Ange en e-postadress.") och måste vara unik
+        om den är satt ("E-postadressen används redan."). Den trimmas, och en tom e-post sparas som null.
+        `mobilePhoneNumber` är unik om satt.
+        En användare med e-post får ett temporärt lösenord (10 tecken) som returneras **en gång** i svaret; `mustChangePassword=true`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: |
         ADMIN får skapa alla roller. CHAIRMAN får skapa PLAYER, PARENT och COACH, aldrig ADMIN eller CHAIRMAN.
@@ -415,6 +421,9 @@ paths:
         Om anropet når service-lagret och gäller den egna användaren är texten
         "Du kan inte ändra din egen roll.".
         Okänd roll är 400 "Rollen finns inte.". Saknad användare är 404 "Användaren hittades inte.".
+        En användare utan e-post kan inte logga in, så rollen kan inte bytas (#310). Svaret är 400
+        "Användaren har ingen e-post och kan inte logga in. Rollen kan inte ändras.".
+        Behörigheten kontrolleras först, så den som inte får byta rollen får 403 som vanligt.
 
         När en PLAYER blir COACH töms `parentId`, `playerNumber` och `teamId` (ADR 0006, S1-8).
         Förälderns eget konto ligger kvar, men kopplingen tas bort.
@@ -470,6 +479,9 @@ paths:
         "Ordförande kan inte återställa lösenordet för admin eller ordförande.".
         COACH, PLAYER och PARENT får 403 "Access Denied" på controllern.
         Saknat id och inaktivt konto är 404 "Användaren hittades inte.".
+        En användare utan e-post kan inte logga in, så inget lösenord skapas (#310). Svaret är 400
+        "Användaren har ingen e-post och kan inte logga in. Lösenordet kan inte återställas.".
+        Behörigheten kontrolleras först, så den som inte får återställa lösenordet får 403 som vanligt.
       x-roles: [ADMIN, CHAIRMAN]
       x-scope: |
         ADMIN får återställa alla utom sig själv.
@@ -481,6 +493,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PasswordResetResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -493,8 +506,12 @@ paths:
       operationId: updatePlayer
       summary: Uppdatera en spelare (och kopplad förälder)
       description: |
-        Bara för aktiv PLAYER. `name`, `email` och `teamId` krävs (laget måste finnas). E-post, telefon och
-        tröjnummer måste vara unika. `parentId` byter förälder (måste vara aktiv PARENT).
+        Bara för aktiv PLAYER. `name` och `teamId` krävs (laget måste finnas). E-post, telefon och
+        tröjnummer måste vara unika.
+        En spelare som har en e-post måste ha kvar en: `email` krävs, kan bytas men inte tas bort.
+        En spelare utan e-post kan inte få en: utelämnad, null eller tom `email` godtas och förblir null, annars 400
+        "Det går inte att lägga till en e-postadress på en spelare som saknar en.".
+        En spelare utan förälder förblir utan om `parentId` utelämnas. `parentId` byter förälder (måste vara aktiv PARENT).
         `parentName`/`parentEmail`/`parentMobilePhoneNumber` uppdaterar den kopplade förälderns rad
         (null = lämna orört; tom `parentMobilePhoneNumber` rensar telefonnumret; tom `parentEmail` → 400).
         Tom `mobilePhoneNumber` rensar spelarens nummer.
@@ -2131,7 +2148,7 @@ components:
       required: [id, name, email, roleName, active]
       properties:
         id: { type: integer, format: int64 }
-        name: { type: [string, 'null'], x-pii: true, description: Kan vara null eftersom create inte kräver namn. }
+        name: { type: [string, 'null'], x-pii: true, description: Krävs när användaren skapas. Kan vara null på äldre rader. }
         email: { type: [string, 'null'], x-pii: true }
         roleName: { $ref: '#/components/schemas/RoleName' }
         playerNumber: { type: [integer, 'null'], format: int32, description: Tröjnummer (unikt om satt). }
@@ -2179,16 +2196,16 @@ components:
           description: Mobilnummer, exakt matchning. Tom sträng räknas inte som ifylld.
     CreateUserRequest:
       type: object
-      required: [email, roleName]
+      required: [name, roleName]
       properties:
-        name: { type: [string, 'null'], x-pii: true, description: 'Valideras inte (kan utelämnas).' }
-        email: { type: string, minLength: 1, x-pii: true, description: Unik. Ingen formatkontroll. }
+        name: { type: string, minLength: 1, x-pii: true }
+        email: { type: [string, 'null'], x-pii: true, description: 'Valfri när roleName=PLAYER, krävs annars. Tom sparas som null. Unik om satt. Ingen formatkontroll.' }
         roleName: { $ref: '#/components/schemas/RoleName' }
         playerNumber: { type: [integer, 'null'], format: int32, description: Valfritt. Unikhet kontrolleras inte i service (DB-constraint). }
         mobilePhoneNumber: { type: [string, 'null'], x-pii: true, description: Unik om satt. }
-        parentId: { type: [integer, 'null'], format: int64, description: Befintlig PARENT (endast PLAYER). Skicka inte tillsammans med newParent. }
+        parentId: { type: [integer, 'null'], format: int64, description: Valfri. Befintlig PARENT (endast PLAYER). Skicka inte tillsammans med newParent. }
         newParent:
-          description: Ny PARENT som skapas i samma transaktion (endast PLAYER). Skicka inte tillsammans med parentId.
+          description: Valfri. Ny PARENT som skapas i samma transaktion (endast PLAYER). Skicka inte tillsammans med parentId.
           oneOf:
             - $ref: '#/components/schemas/NewParentRequest'
             - type: 'null'
@@ -2206,7 +2223,7 @@ components:
         - type: object
           required: [temporaryPassword]
           properties:
-            temporaryPassword: { type: string, description: Temporärt lösenord i klartext; visas en gång., x-secret: true }
+            temporaryPassword: { type: [string, 'null'], description: Temporärt lösenord i klartext; visas en gång. Null för en spelare utan e-post., x-secret: true }
             parentTemporaryPassword: { type: [string, 'null'], description: Satt när en ny förälder skapades., x-secret: true }
     ChangeRoleRequest:
       type: object
@@ -2227,10 +2244,10 @@ components:
         temporaryPassword: { type: string, description: Temporärt lösenord i klartext; visas en gång., x-secret: true }
     UpdatePlayerRequest:
       type: object
-      required: [name, email, teamId]
+      required: [name, teamId]
       properties:
         name: { type: string, minLength: 1, x-pii: true }
-        email: { type: string, minLength: 1, x-pii: true }
+        email: { type: [string, 'null'], x-pii: true, description: 'Krävs när spelaren har en e-post. Annars null, tom eller utelämnad.' }
         mobilePhoneNumber: { type: [string, 'null'], x-pii: true, description: Tom/null rensar numret. }
         playerNumber: { type: [integer, 'null'], format: int32 }
         teamId: { type: integer, format: int64 }
@@ -2633,7 +2650,7 @@ components:
 x-open-questions:
   - Felformat för fel som inte går via ApiExceptionHandler (felaktig JSON, typfel i path/query, saknad query-parameter, DB-constraint, 500). Spring Boot 4:s standardsvar och om /error-dispatch kräver autentisering i SecurityConfig är inte verifierat.
   - "POST /api/users/search tar exakt ett av name, playerNumber och phone i JSON-kroppen (F1). GET /api/users/search är 405."
-  - Unikhet för playerNumber kontrolleras före insert (F10). ADMIN och CHAIRMAN får 400 "Tröjnumret används redan.". En tränare får "Det gick inte att skapa användaren.". En DataIntegrityViolation som ändå slinker igenom ger 400 "Det gick inte att spara användaren.", utan SQL.
+  - Unikhet för playerNumber kontrolleras före insert (F10). Alla som får spara en spelare, även en tränare, får 400 "Tröjnumret används redan.". En DataIntegrityViolation som ändå slinker igenom ger 400 "Det gick inte att spara användaren.", utan SQL.
   - "GET /api/users/{id} för en inaktiv användare: ADMIN och CHAIRMAN får 404 \"Användaren hittades inte.\" (S1-13). PLAYER, PARENT och COACH får 403, samma som för ett saknat id (F3). Återaktivering är en senare endpoint."
   - "Publika GET under /api/public: lag, kommande matcher och historik. Ingen spelardata, ingen trupp (ADR 0007). Träningsschema och tränarkontakt är kvar som planerade. Rate limit (429) och CORS för fcvaxjo.se är inte byggda. Team har inget aktivt-fält."
   - "Matcher finns för personal och för /api/my/matches. ADMIN och CHAIRMAN skriver alla lag. COACH bara egna lag. PLAYER och PARENT läser sitt lag via /api/my/matches. En COACH får samma 403 för en saknad match och för ett annat lag. Öppet: serie/tävling, och om ett resultat ska kunna nollställas."

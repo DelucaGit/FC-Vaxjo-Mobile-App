@@ -28,6 +28,10 @@ public class AppUser {
 
     private String name;
 
+    /**
+     * Login email. Unique when set. Null is allowed for a PLAYER, who then cannot log in.
+     * Postgres still allows many nulls on a unique column.
+     */
     @Column(unique = true)
     private String email;
 
@@ -52,7 +56,7 @@ public class AppUser {
 
     /**
      * The one PARENT linked to this user when the role is PLAYER.
-     * Null for coaches, admins, and parents themselves.
+     * Null for a player without a parent, and for coaches, admins, and parents themselves.
      */
     @Column(name = "parent_id", nullable = true)
     private Long parentId;
@@ -72,7 +76,7 @@ public class AppUser {
     private boolean active = true;
 
     /**
-     * BCrypt hash of the password. Never sent in list/search responses.
+     * BCrypt hash of the password. Null for a player without an email. Never sent in list/search responses.
      */
     @Column(name = "password_hash", nullable = true)
     private String passwordHash;

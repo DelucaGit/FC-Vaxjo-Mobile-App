@@ -61,6 +61,9 @@ public class UserService {
      */
     private static final String COACH_CREATE_REJECTED = "Det gick inte att skapa användaren.";
 
+    private static final String CANNOT_ADD_EMAIL =
+            "Det går inte att lägga till en e-postadress på en spelare som saknar en.";
+
     /** Same text on create and on role change, so the 403 is easy to recognise. */
     private static final String CHAIRMAN_CANNOT_ASSIGN_CLUB_LEAD =
             "Ordförande kan inte ge rollen admin eller ordförande.";
@@ -72,6 +75,10 @@ public class UserService {
             "Du kan inte återställa ditt eget lösenord. Byt lösenord i stället.";
     private static final String CHAIRMAN_CANNOT_RESET_CLUB_LEAD =
             "Ordförande kan inte återställa lösenordet för admin eller ordförande.";
+    private static final String NO_EMAIL_NO_PASSWORD_RESET =
+            "Användaren har ingen e-post och kan inte logga in. Lösenordet kan inte återställas.";
+    private static final String NO_EMAIL_NO_ROLE_CHANGE =
+            "Användaren har ingen e-post och kan inte logga in. Rollen kan inte ändras.";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -104,6 +111,9 @@ public class UserService {
 
     /**
      * Creates a user with a generated temporary password.
+     * A PLAYER may be created without an email and without a parent. A player
+     * without an email gets no password, so they cannot log in. Every other
+     * role needs an email.
      * ADMIN may create any role, including a parent with no child.
      * CHAIRMAN may create PLAYER, PARENT and COACH. Not ADMIN or another chairman.
      * COACH may create a PLAYER on a team they train. A new parent is allowed only
@@ -133,7 +143,11 @@ public class UserService {
             resolvedParentId = parentLink.parentId();
             parentTemporaryPassword = parentLink.temporaryPassword();
             resolvedTeamId = resolveTeamIdForPlayer(teamId);
+        } else {
+            requireNonBlank(email, "Ange en e-postadress.");
         }
+
+        requireNonBlank(name, "Ange ett namn.");
 
         Integer shirtNumber = requestedRole == ClubRole.COACH ? null : playerNumber;
 
@@ -178,13 +192,17 @@ public class UserService {
         return teamId;
     }
 
+    /** A player has at most one parent: an existing one, a new one, or none. */
     private ParentLink resolveParentIdForPlayer(Long parentId, NewParentRequest newParent) {
         boolean hasExisting = parentId != null;
         boolean hasNew = newParent != null;
 
-        if (hasExisting == hasNew) {
+        if (hasExisting && hasNew) {
             throw new BadRequestException(
-                    "En spelare behöver exakt en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.");
+                    "En spelare kan bara ha en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.");
+        }
+        if (!hasExisting && !hasNew) {
+            return new ParentLink(null, null);
         }
 
         if (hasExisting) {
@@ -217,12 +235,15 @@ public class UserService {
         return new ParentLink(createdParent.user().getId(), createdParent.temporaryPassword());
     }
 
-    private SavedUser saveNewUser(String name, String email, Long roleId, Integer playerNumber,
+    /**
+     * Saves the row. The caller has already checked that the email is there when it is required.
+     * Without an email there is no login, so no password is made and the temporary password is null.
+     */
+    private SavedUser saveNewUser(String name, String requestedEmail, Long roleId, Integer playerNumber,
             String mobilePhoneNumber, Long parentId, Long teamId) {
-        if (email == null || email.isBlank()) {
-            throw new BadRequestException("Ange en e-postadress.");
-        }
-        if (userRepository.findByEmail(email).isPresent()) {
+        // Blank becomes null. Email is unique, so two players with "" would collide.
+        String email = trimToNull(requestedEmail);
+        if (email != null && userRepository.findByEmail(email).isPresent()) {
             throw duplicateOnCreate("E-postadressen används redan.");
         }
         if (mobilePhoneNumber != null && !mobilePhoneNumber.isBlank()
@@ -230,11 +251,7 @@ public class UserService {
             throw duplicateOnCreate("Telefonnumret används redan.");
         }
         // Same shirt check as an update, before the insert (F10).
-        // A coach gets the generic create sentence, so the text does not
-        // say the number is taken on another team (F7).
         assertShirtAvailable(playerNumber, null);
-
-        String temporaryPassword = generateTemporaryPassword();
 
         AppUser user = new AppUser();
         user.setName(name);
@@ -247,8 +264,15 @@ public class UserService {
         user.setActive(true);
         // #85: the membership starts today. memberUntil stays null while active.
         user.setMemberSince(LocalDate.now(clock));
-        PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));
-        user.setMustChangePassword(true);
+
+        String temporaryPassword = null;
+        if (email != null) {
+            temporaryPassword = generateTemporaryPassword();
+            PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));
+        }
+        // Without a password there is nothing to change.
+        user.setMustChangePassword(temporaryPassword != null);
+
         AppUser saved = userRepository.save(user);
         return new SavedUser(saved, temporaryPassword);
     }
@@ -263,7 +287,7 @@ public class UserService {
     }
 
     /**
-     * ADMIN and CHAIRMAN may see which field is taken. A coach may not (F7).
+     * For email and phone. ADMIN and CHAIRMAN may see which field is taken. A coach may not (F7).
      */
     private BadRequestException duplicateOnCreate(String staffMessage) {
         if (callerAccess.current().role() == ClubRole.COACH) {
@@ -274,6 +298,7 @@ public class UserService {
 
     /**
      * Update a PLAYER. Team can change but not become null.
+     * A player with an email must keep one. A player without an email cannot get one (#307).
      * Parent link can change; parent name/email/phone update the linked PARENT row.
      */
     @Transactional
@@ -293,7 +318,7 @@ public class UserService {
         }
 
         requireNonBlank(name, "Ange ett namn.");
-        requireNonBlank(email, "Ange en e-postadress.");
+        String newEmail = emailForUpdate(player, email);
         if (teamId == null) {
             throw new BadRequestException("Välj ett lag. Laget kan bytas men inte tas bort.");
         }
@@ -301,12 +326,12 @@ public class UserService {
         assertCanManageTeam(teamId);
         resolveTeamIdForPlayer(teamId);
 
-        assertEmailAvailable(email, player.getId());
+        assertEmailAvailable(newEmail, player.getId());
         assertPhoneAvailable(mobilePhoneNumber, player.getId());
         assertShirtAvailable(playerNumber, player.getId());
 
         player.setName(name.trim());
-        player.setEmail(email.trim());
+        player.setEmail(newEmail);
         player.setMobilePhoneNumber(trimToNull(mobilePhoneNumber));
         player.setPlayerNumber(playerNumber);
         player.setTeamId(teamId);
@@ -345,6 +370,19 @@ public class UserService {
         }
 
         return userRepository.save(player);
+    }
+
+    /** The email to save on a player. Null for a player who has none, because it cannot be added. */
+    private String emailForUpdate(AppUser player, String requestedEmail) {
+        String email = trimToNull(requestedEmail);
+        if (player.getEmail() == null) {
+            if (email != null) {
+                throw new BadRequestException(CANNOT_ADD_EMAIL);
+            }
+            return null;
+        }
+        requireNonBlank(email, "Ange en e-postadress.");
+        return email;
     }
 
     /** Soft-delete a PLAYER (active = false). Row stays in the database. */
@@ -388,31 +426,19 @@ public class UserService {
         });
     }
 
+    /**
+     * Everyone who may save a player is told that the shirt number is taken, a coach too (#306).
+     * The text does not say which team or player has it.
+     */
     private void assertShirtAvailable(Integer playerNumber, Long currentUserId) {
         if (playerNumber == null) {
             return;
         }
         userRepository.findByPlayerNumber(playerNumber).ifPresent(other -> {
             if (currentUserId == null || !other.getId().equals(currentUserId)) {
-                throw shirtAlreadyUsed(currentUserId == null);
+                throw new BadRequestException("Tröjnumret används redan.");
             }
         });
-    }
-
-    /**
-     * ADMIN and CHAIRMAN get the exact sentence. A coach does not, because
-     * "already in use" tells them the number exists somewhere in the club (F7).
-     * Create uses the same sentence as a duplicate email. Update uses its own
-     * sentence so the words still match the action, without naming the shirt.
-     */
-    private BadRequestException shirtAlreadyUsed(boolean creating) {
-        if (callerAccess.current().role() == ClubRole.COACH) {
-            if (creating) {
-                return new BadRequestException(COACH_CREATE_REJECTED);
-            }
-            return new BadRequestException("Det gick inte att uppdatera spelaren.");
-        }
-        return new BadRequestException("Tröjnumret används redan.");
     }
 
     private void requireNonBlank(String value, String message) {
@@ -462,6 +488,7 @@ public class UserService {
      * ADMIN may set any role, including their own.
      * CHAIRMAN may only turn a PLAYER into a COACH, may never set ADMIN or CHAIRMAN,
      * and may not change their own role.
+     * Nobody may change the role of a user without an email, because that user cannot log in.
      */
     @Transactional
     public AppUser changeUserRole(Long id, String roleName) {
@@ -472,6 +499,8 @@ public class UserService {
         ClubRole currentRole = roleLookup.roleOf(user);
         ClubRole requestedRole = ClubRole.fromName(newRole.getName());
         assertCallerMayChangeRole(user.getId(), currentRole, requestedRole);
+        // After the permission check, so a caller without the right still gets 403.
+        requireNonBlank(user.getEmail(), NO_EMAIL_NO_ROLE_CHANGE);
 
         if (RolePolicy.clearsPlayerFields(currentRole, requestedRole)) {
             clearPlayerOnlyFields(user);
@@ -510,6 +539,7 @@ public class UserService {
      * ADMIN may reset anyone except themselves. CHAIRMAN may not reset an
      * ADMIN or a CHAIRMAN (the same rule as role change), which also covers
      * their own account. An inactive account answers 404, as on read.
+     * A user without an email cannot log in, so the reset is refused with 400.
      */
     @Transactional
     public String resetPassword(Long id) {
@@ -518,6 +548,8 @@ public class UserService {
             throw userNotFound();
         }
         assertCallerMayResetPassword(user);
+        // After the permission check, so a caller without the right still gets 403.
+        requireNonBlank(user.getEmail(), NO_EMAIL_NO_PASSWORD_RESET);
 
         String temporaryPassword = generateTemporaryPassword();
         PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));

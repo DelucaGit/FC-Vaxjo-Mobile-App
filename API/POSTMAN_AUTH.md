@@ -26,8 +26,8 @@ Bootstrap admin (seeded once):
    → 200, `mustChangePassword: false`, new `token`
 
 4. **Create player as ADMIN**  
-   `POST /users` with Bearer token, valid PLAYER body (parent + team)  
-   → 201 with `temporaryPassword` (and `parentTemporaryPassword` if new parent)
+   `POST /users` with Bearer token, valid PLAYER body (email + team, parent is optional)  
+   → 201 with `temporaryPassword` (and `parentTemporaryPassword` if new parent). Without an email, `temporaryPassword` is null.
 
 5. **Create as PLAYER token → 403**  
    Log in as a PLAYER (after creating one and changing password), then `POST /users`  

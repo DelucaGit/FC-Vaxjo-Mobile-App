@@ -25,6 +25,8 @@ export type TargetUser = {
   id: number;
   roleName: string;
   teamId: number | null;
+  /** Null for a player added without an email. That player has no login (#306). */
+  email: string | null;
 };
 
 const ALL_ROLES: readonly ClubRoleName[] = ['ADMIN', 'CHAIRMAN', 'COACH', 'PLAYER', 'PARENT'];
@@ -76,16 +78,25 @@ export function assignableRoles(role: string | null | undefined): readonly ClubR
 }
 
 /**
- * Only ADMIN, and never on their own account. The API would let admin change
- * their own role, but the app hides it so admin cannot lock themselves out.
+ * Without an email a person can never log in. The API then refuses a role change
+ * and a password reset (#310), so the app hides those buttons.
  */
-export function canChangeRole(viewer: Viewer, target: TargetUser): boolean {
-  return viewer.role === 'ADMIN' && viewer.userId !== target.id;
+function hasEmail(target: TargetUser): boolean {
+  return target.email != null && target.email.trim() !== '';
 }
 
-/** "Gör till tränare": ADMIN or CHAIRMAN, and only on a player. */
+/**
+ * Only ADMIN, never on their own account, and only on a user with an email.
+ * The API would let admin change their own role, but the app hides it so admin
+ * cannot lock themselves out.
+ */
+export function canChangeRole(viewer: Viewer, target: TargetUser): boolean {
+  return viewer.role === 'ADMIN' && viewer.userId !== target.id && hasEmail(target);
+}
+
+/** "Gör till tränare": ADMIN or CHAIRMAN, and only on a player with an email. */
 export function canMakeCoach(viewer: Viewer, target: TargetUser): boolean {
-  return isClubWide(viewer.role) && target.roleName === 'PLAYER';
+  return isClubWide(viewer.role) && target.roleName === 'PLAYER' && hasEmail(target);
 }
 
 /**
@@ -106,10 +117,10 @@ export function canEditOrDeleteUser(viewer: Viewer, target: TargetUser): boolean
 /**
  * "Återställ lösenord" (#131). Same rule as the API (#128):
  * ADMIN on everyone except themselves. CHAIRMAN on everyone except themselves,
- * ADMIN and CHAIRMAN. Everyone else never.
+ * ADMIN and CHAIRMAN. Everyone else never. Nobody on a user without an email (#310).
  */
 export function canResetPassword(viewer: Viewer, target: TargetUser): boolean {
-  if (viewer.userId === target.id) {
+  if (viewer.userId === target.id || !hasEmail(target)) {
     return false;
   }
   if (viewer.role === 'ADMIN') {

@@ -59,10 +59,11 @@ const EMPTY_VALUES: NewUserValues = {
 
 function toCreateUserInput(values: NewUserValues): CreateUserInput | null {
   const { name, email, phone, role, shirt, teamId, parent } = values;
-  if (name.trim() === '' || email.trim() === '' || role == null) return null;
+  if (name.trim() === '' || role == null) return null;
+  if (email.trim() === '' && role !== 'PLAYER') return null;
   const base = {
     name: name.trim(),
-    email: email.trim(),
+    email: email.trim() || null,
     roleName: role,
     mobilePhoneNumber: phone.trim() || null,
   };
@@ -108,8 +109,14 @@ export default function NewUserScreen({ navigation }: Props) {
     setSaveError(null);
     try {
       const user = await createUser(request);
-      setCreated(createdAccounts(user));
       toast.show('Användaren är skapad');
+      const accounts = createdAccounts(user);
+      if (accounts.length === 0) {
+        // The user may have left while it was saving. Then goBack would close another screen.
+        if (navigation.isFocused()) navigation.goBack();
+        return;
+      }
+      setCreated(accounts);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -129,7 +136,7 @@ export default function NewUserScreen({ navigation }: Props) {
       <View style={styles.fields}>
         <Field label="Namn" value={values.name} onChangeText={(name) => update({ name })} />
         <Field
-          label="E-post"
+          label={isPlayer ? 'E-post (valfri)' : 'E-post'}
           value={values.email}
           onChangeText={(email) => update({ email })}
           keyboardType="email-address"
@@ -179,7 +186,7 @@ export default function NewUserScreen({ navigation }: Props) {
 
       {isPlayer ? (
         <>
-          <SectionLabel title="Förälder" />
+          <SectionLabel title="Förälder (valfri)" />
           <ParentPicker
             parents={parents}
             value={values.parent}

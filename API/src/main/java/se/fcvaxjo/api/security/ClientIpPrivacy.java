@@ -28,11 +28,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class ClientIpPrivacy {
 
+    /** 0 to 255. Java would look up "999.999.999.999" in DNS, as if it were a hostname. */
+    private static final String IPV4_PART = "(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+
     /**
      * A dotted IPv4 address, or hex with a colon (IPv6). Anything else is not an IP literal, so it is never
      * passed to {@link InetAddress#getByName}, which would do a DNS lookup for a hostname.
      */
-    private static final Pattern IP_LITERAL = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}|[0-9a-fA-F.]*:[0-9a-fA-F:.]*");
+    private static final Pattern IP_LITERAL =
+            Pattern.compile(IPV4_PART + "(\\." + IPV4_PART + "){3}|[0-9a-fA-F.]*:[0-9a-fA-F:.]*");
 
     private final byte[] hmacKey = new byte[32];
 

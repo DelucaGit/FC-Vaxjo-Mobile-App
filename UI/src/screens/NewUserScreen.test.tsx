@@ -25,10 +25,11 @@ jest.mock('../auth/AuthContext', () => ({
 const fakePassword = (n: string) => `Tmp-${n}`;
 
 const goBack = jest.fn();
+const isFocused = jest.fn(() => true);
 
 async function renderScreen() {
   const props = {
-    navigation: { goBack },
+    navigation: { goBack, isFocused },
     route: { key: 'NewUser', name: 'NewUser', params: undefined },
   } as unknown as ComponentProps<typeof NewUserScreen>;
   await render(<NewUserScreen {...props} />);
@@ -75,16 +76,45 @@ describe('NewUserScreen', () => {
     expect(listMyTeams).not.toHaveBeenCalled();
   });
 
-  test('a player without a parent cannot be saved', async () => {
+  test('a player is saved without email and parent, and the app goes straight back', async () => {
+    (createUser as jest.Mock).mockResolvedValue(
+      makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: null }),
+    );
     await renderScreen();
-    await fillBase();
+    await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
     await fireEvent.press(screen.getByRole('radio', { name: 'Spelare' }));
+    expect(screen.getByLabelText('E-post (valfri)')).toBeTruthy();
+    expect(screen.getByText('Förälder (valfri)')).toBeTruthy();
+    expect(saveButton()).toBeDisabled(); // no team yet
     await fireEvent.press(screen.getByRole('button', { name: 'Lag' }));
     await fireEvent.press(screen.getByText('P12 Beta'));
 
-    expect(saveButton()).toBeDisabled();
+    await fireEvent.press(saveButton());
 
-    await fireEvent.press(screen.getByTestId('parent-20'));
+    expect(createUser).toHaveBeenCalledWith({
+      name: 'Ida Ek',
+      email: null,
+      roleName: 'PLAYER',
+      mobilePhoneNumber: null,
+      playerNumber: null,
+      teamId: 2,
+    });
+    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Konto skapat')).toBeNull();
+  });
+
+  test('every other role still needs an email', async () => {
+    mockRole = 'ADMIN';
+    await renderScreen();
+    await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
+
+    for (const label of ['Admin', 'Ordförande', 'Tränare', 'Förälder']) {
+      await pickRoleFromList(label);
+      expect(screen.getByLabelText('E-post')).toBeTruthy();
+      expect(saveButton()).toBeDisabled();
+    }
+
+    await fireEvent.changeText(screen.getByLabelText('E-post'), 'ida@example.com');
     expect(saveButton()).toBeEnabled();
   });
 

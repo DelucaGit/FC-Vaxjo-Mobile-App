@@ -93,7 +93,10 @@ export default function PlayerViewScreen({ navigation, route }: Props) {
             label="Telefon"
             value={player.mobilePhoneNumber ? <TelLink phone={player.mobilePhoneNumber} /> : '–'}
           />
-          <InfoRow label="E-post" value={<MailLink email={player.email} />} />
+          <InfoRow
+            label="E-post"
+            value={player.email ? <MailLink email={player.email} /> : 'Ingen e-post'}
+          />
         </List>
       </View>
 
