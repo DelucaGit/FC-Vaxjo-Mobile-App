@@ -239,7 +239,11 @@ paths:
           "Bara admin, ordförande eller lagets tränare kan hantera lagets spelare.".
           Kontrollen sker före kontrollen att laget finns, så en coach får 403 även för ett okänt lag-id,
         - ADMIN och CHAIRMAN: laget måste finnas (400 "Laget hittades inte."),
-        - exakt en av `parentId` eller `newParent` (annars 400),
+        - `email` är valfri. Utan e-post skapas inget lösenord, `temporaryPassword` är null och spelaren kan inte logga in,
+        - högst en av `parentId` och `newParent`. Båda ger 400
+          "En spelare kan bara ha en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.".
+          Utan någon av dem får spelaren ingen förälder. E-post och förälder beror inte på varandra,
+        - `newParent` måste ha namn, e-post och telefon (annars 400),
         - `parentId` måste peka på en aktiv användare med roll PARENT.
           Inaktiv förälder ger 400 "Det går inte att koppla en inaktiv förälder.".
           Annan roll ger 400 "Den valda användaren är inte en förälder.".
@@ -252,8 +256,10 @@ paths:
         kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Det gick inte att skapa användaren.".
         Kroppen har ingen stacktrace och ingen SQL.
 
-        Övriga regler: `email` krävs och måste vara unik ("E-postadressen används redan."); `mobilePhoneNumber` unik om satt.
-        Ett temporärt lösenord (10 tecken) genereras och returneras **en gång** i svaret; `mustChangePassword=true`.
+        Övriga regler: `email` krävs för alla roller utom `PLAYER` (400 "Ange en e-postadress.") och måste vara unik
+        om den är satt ("E-postadressen används redan."). Den trimmas, och en tom e-post sparas som null.
+        `mobilePhoneNumber` är unik om satt.
+        En användare med e-post får ett temporärt lösenord (10 tecken) som returneras **en gång** i svaret; `mustChangePassword=true`.
       x-roles: [ADMIN, CHAIRMAN, COACH]
       x-scope: |
         ADMIN får skapa alla roller. CHAIRMAN får skapa PLAYER, PARENT och COACH, aldrig ADMIN eller CHAIRMAN.
@@ -2179,16 +2185,16 @@ components:
           description: Mobilnummer, exakt matchning. Tom sträng räknas inte som ifylld.
     CreateUserRequest:
       type: object
-      required: [email, roleName]
+      required: [roleName]
       properties:
         name: { type: [string, 'null'], x-pii: true, description: 'Valideras inte (kan utelämnas).' }
-        email: { type: string, minLength: 1, x-pii: true, description: Unik. Ingen formatkontroll. }
+        email: { type: [string, 'null'], x-pii: true, description: 'Valfri när roleName=PLAYER, krävs annars. Tom sparas som null. Unik om satt. Ingen formatkontroll.' }
         roleName: { $ref: '#/components/schemas/RoleName' }
         playerNumber: { type: [integer, 'null'], format: int32, description: Valfritt. Unikhet kontrolleras inte i service (DB-constraint). }
         mobilePhoneNumber: { type: [string, 'null'], x-pii: true, description: Unik om satt. }
-        parentId: { type: [integer, 'null'], format: int64, description: Befintlig PARENT (endast PLAYER). Skicka inte tillsammans med newParent. }
+        parentId: { type: [integer, 'null'], format: int64, description: Valfri. Befintlig PARENT (endast PLAYER). Skicka inte tillsammans med newParent. }
         newParent:
-          description: Ny PARENT som skapas i samma transaktion (endast PLAYER). Skicka inte tillsammans med parentId.
+          description: Valfri. Ny PARENT som skapas i samma transaktion (endast PLAYER). Skicka inte tillsammans med parentId.
           oneOf:
             - $ref: '#/components/schemas/NewParentRequest'
             - type: 'null'
@@ -2206,7 +2212,7 @@ components:
         - type: object
           required: [temporaryPassword]
           properties:
-            temporaryPassword: { type: string, description: Temporärt lösenord i klartext; visas en gång., x-secret: true }
+            temporaryPassword: { type: [string, 'null'], description: Temporärt lösenord i klartext; visas en gång. Null för en spelare utan e-post., x-secret: true }
             parentTemporaryPassword: { type: [string, 'null'], description: Satt när en ny förälder skapades., x-secret: true }
     ChangeRoleRequest:
       type: object

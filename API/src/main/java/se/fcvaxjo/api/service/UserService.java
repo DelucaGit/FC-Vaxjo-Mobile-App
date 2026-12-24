@@ -104,6 +104,9 @@ public class UserService {
 
     /**
      * Creates a user with a generated temporary password.
+     * A PLAYER may be created without an email and without a parent. A player
+     * without an email gets no password, so they cannot log in. Every other
+     * role needs an email.
      * ADMIN may create any role, including a parent with no child.
      * CHAIRMAN may create PLAYER, PARENT and COACH. Not ADMIN or another chairman.
      * COACH may create a PLAYER on a team they train. A new parent is allowed only
@@ -133,6 +136,8 @@ public class UserService {
             resolvedParentId = parentLink.parentId();
             parentTemporaryPassword = parentLink.temporaryPassword();
             resolvedTeamId = resolveTeamIdForPlayer(teamId);
+        } else {
+            requireNonBlank(email, "Ange en e-postadress.");
         }
 
         Integer shirtNumber = requestedRole == ClubRole.COACH ? null : playerNumber;
@@ -178,13 +183,17 @@ public class UserService {
         return teamId;
     }
 
+    /** A player has at most one parent: an existing one, a new one, or none. */
     private ParentLink resolveParentIdForPlayer(Long parentId, NewParentRequest newParent) {
         boolean hasExisting = parentId != null;
         boolean hasNew = newParent != null;
 
-        if (hasExisting == hasNew) {
+        if (hasExisting && hasNew) {
             throw new BadRequestException(
-                    "En spelare behöver exakt en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.");
+                    "En spelare kan bara ha en förälder. Välj en befintlig förälder eller lägg till en ny, inte båda.");
+        }
+        if (!hasExisting && !hasNew) {
+            return new ParentLink(null, null);
         }
 
         if (hasExisting) {
@@ -217,12 +226,15 @@ public class UserService {
         return new ParentLink(createdParent.user().getId(), createdParent.temporaryPassword());
     }
 
-    private SavedUser saveNewUser(String name, String email, Long roleId, Integer playerNumber,
+    /**
+     * Saves the row. The caller has already checked that the email is there when it is required.
+     * Without an email there is no login, so no password is made and the temporary password is null.
+     */
+    private SavedUser saveNewUser(String name, String requestedEmail, Long roleId, Integer playerNumber,
             String mobilePhoneNumber, Long parentId, Long teamId) {
-        if (email == null || email.isBlank()) {
-            throw new BadRequestException("Ange en e-postadress.");
-        }
-        if (userRepository.findByEmail(email).isPresent()) {
+        // Blank becomes null. Email is unique, so two players with "" would collide.
+        String email = trimToNull(requestedEmail);
+        if (email != null && userRepository.findByEmail(email).isPresent()) {
             throw duplicateOnCreate("E-postadressen används redan.");
         }
         if (mobilePhoneNumber != null && !mobilePhoneNumber.isBlank()
@@ -233,8 +245,6 @@ public class UserService {
         // A coach gets the generic create sentence, so the text does not
         // say the number is taken on another team (F7).
         assertShirtAvailable(playerNumber, null);
-
-        String temporaryPassword = generateTemporaryPassword();
 
         AppUser user = new AppUser();
         user.setName(name);
@@ -247,8 +257,15 @@ public class UserService {
         user.setActive(true);
         // #85: the membership starts today. memberUntil stays null while active.
         user.setMemberSince(LocalDate.now(clock));
-        PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));
-        user.setMustChangePassword(true);
+
+        String temporaryPassword = null;
+        if (email != null) {
+            temporaryPassword = generateTemporaryPassword();
+            PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));
+        }
+        // Without a password there is nothing to change.
+        user.setMustChangePassword(temporaryPassword != null);
+
         AppUser saved = userRepository.save(user);
         return new SavedUser(saved, temporaryPassword);
     }

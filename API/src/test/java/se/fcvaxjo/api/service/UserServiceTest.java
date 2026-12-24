@@ -96,18 +96,6 @@ class UserServiceTest {
     }
 
     @Test
-    void createPlayer_withoutParent_throws() {
-        Role playerRole = new Role();
-        playerRole.setId(3L);
-        playerRole.setName("PLAYER");
-        when(roleRepository.findByName("PLAYER")).thenReturn(Optional.of(playerRole));
-
-        assertThrows(BadRequestException.class,
-                () -> userService.createUser(
-                        "Kid", "kid@fcvaxjo.se", "PLAYER", 10, null, null, null, 1L));
-    }
-
-    @Test
     void createPlayer_withoutTeam_throws() {
         Role playerRole = new Role();
         playerRole.setId(3L);

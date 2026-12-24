@@ -265,6 +265,8 @@ How to run locally: start the API (`API/` → `.\mvnw.cmd spring-boot:run`), the
 
 # Player linked to one parent (26/10-2026)
 
+Update 24/12-2026: a parent is now optional, so a PLAYER has at most one PARENT. See "Players without email and parent (#306)" at the end of this file.
+
 Decision: each PLAYER has exactly one PARENT. Stored as `users.parent_id` (nullable). No join table yet.
 
 When creating a PLAYER, the coach must either:
@@ -912,3 +914,9 @@ Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups
 Decision (Marcel): every error message the API sends to the app is in Swedish. Only texts no user can see stay in English, such as startup and configuration failures and log lines. The app no longer translates English server texts; it shows the server message as it is.
 
 Why: the app shows the server message as-is, so one language means no translation layer in the app.
+
+## Players without email and parent (#306, 24/12-2026)
+
+Decision (Marcel): during the pilot the club stores only a name and a shirt number for a player, and players do not log in. When a PLAYER is created, email and parent are both optional and do not depend on each other. A blank email is stored as null. A player without an email gets no password and cannot log in. An email cannot be added to that player during the pilot; player logins belong to phase 3. A player has at most one parent: sending both `parentId` and `newParent` is still 400, and so is a new parent with missing details. COACH, CHAIRMAN, ADMIN and PARENT still need an email.
+
+Why: the coach should not have to invent an email address and a parent for every child, and the club should store as little as possible about the children. Cost: a player without a login and without a parent has nobody who can send a leave request, so the coach marks absence directly in the attendance list.
