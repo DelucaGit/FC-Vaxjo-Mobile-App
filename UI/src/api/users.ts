@@ -30,7 +30,8 @@ export type NewParentInput = {
 
 export type CreateUserInput = {
   name: string;
-  email: string;
+  /** null only for a PLAYER, who then gets no password and cannot log in. */
+  email: string | null;
   roleName: string;
   playerNumber?: number | null;
   mobilePhoneNumber?: string | null;
