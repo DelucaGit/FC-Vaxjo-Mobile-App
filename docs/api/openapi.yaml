@@ -2148,7 +2148,7 @@ components:
       required: [id, name, email, roleName, active]
       properties:
         id: { type: integer, format: int64 }
-        name: { type: [string, 'null'], x-pii: true, description: Kan vara null eftersom create inte kräver namn. }
+        name: { type: [string, 'null'], x-pii: true, description: Krävs när användaren skapas. Kan vara null på äldre rader. }
         email: { type: [string, 'null'], x-pii: true }
         roleName: { $ref: '#/components/schemas/RoleName' }
         playerNumber: { type: [integer, 'null'], format: int32, description: Tröjnummer (unikt om satt). }

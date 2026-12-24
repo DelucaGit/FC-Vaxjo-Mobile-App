@@ -14,8 +14,7 @@ import org.slf4j.LoggerFactory;
  * How to read the line: docs/deploy-render.md.
  *
  * <p><b>To remove it (issue #159):</b> delete this class, LoginAddressLogTest, the section in docs/deploy-render.md
- * and the one line in AuthController
- * that calls {@link #write}.
+ * and the one line in AuthController that calls {@link #write}.
  *
  * <p>Any caller can fake these headers. They are only logged here and never used for the lockout.
  * Every value goes through {@link ClientIpPrivacy#truncate}, which returns a shortened address or "unknown".

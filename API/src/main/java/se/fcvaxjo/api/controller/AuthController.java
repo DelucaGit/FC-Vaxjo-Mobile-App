@@ -25,7 +25,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public LoginResponse login(@RequestBody LoginRequest request, HttpServletRequest http) {
-        LoginAddressLog.write(http); // TEMPORARY (issue #311): remove in #159
+        LoginAddressLog.write(http); // TEMPORARY (#311): only logs, never used for the lockout. Remove in #159
 
         // Never read X-Real-IP or X-Forwarded-For here: any caller can fake them. In prod, Tomcat's
         // RemoteIpValve puts X-Real-IP into getRemoteAddr(), but only when the request came through

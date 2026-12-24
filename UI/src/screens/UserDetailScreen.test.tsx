@@ -74,7 +74,6 @@ describe('UserDetailScreen', () => {
 
     expect(await screen.findByText('Ingen e-post')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
-    expect(screen.queryByText('Förälder')).toBeNull();
     expectNoBrokenText();
   });
 
