@@ -256,7 +256,7 @@ paths:
         kontrollerat före insert (F10). En tränare får samma 400 som övriga dubbletter: "Det gick inte att skapa användaren.".
         Kroppen har ingen stacktrace och ingen SQL.
 
-        Övriga regler: `email` krävs för alla roller utom `PLAYER` (400 "Ange en e-postadress.") och måste vara unik
+        Övriga regler: `name` krävs (400 "Ange ett namn."). `email` krävs för alla roller utom `PLAYER` (400 "Ange en e-postadress.") och måste vara unik
         om den är satt ("E-postadressen används redan."). Den trimmas, och en tom e-post sparas som null.
         `mobilePhoneNumber` är unik om satt.
         En användare med e-post får ett temporärt lösenord (10 tecken) som returneras **en gång** i svaret; `mustChangePassword=true`.
@@ -2196,9 +2196,9 @@ components:
           description: Mobilnummer, exakt matchning. Tom sträng räknas inte som ifylld.
     CreateUserRequest:
       type: object
-      required: [roleName]
+      required: [name, roleName]
       properties:
-        name: { type: [string, 'null'], x-pii: true, description: 'Valideras inte (kan utelämnas).' }
+        name: { type: string, minLength: 1, x-pii: true }
         email: { type: [string, 'null'], x-pii: true, description: 'Valfri när roleName=PLAYER, krävs annars. Tom sparas som null. Unik om satt. Ingen formatkontroll.' }
         roleName: { $ref: '#/components/schemas/RoleName' }
         playerNumber: { type: [integer, 'null'], format: int32, description: Valfritt. Unikhet kontrolleras inte i service (DB-constraint). }

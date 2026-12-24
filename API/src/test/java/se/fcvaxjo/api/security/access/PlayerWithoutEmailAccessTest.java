@@ -57,6 +57,19 @@ class PlayerWithoutEmailAccessTest extends ClubApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void playerWithoutName_isRefused(String blank) throws Exception {
+        CreateUserRequest request = playerWithoutEmail(71, world.teamAlfaId());
+        request.setName(blank);
+
+        createUser(Actor.COACH_ALFA, request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ange ett namn."));
+
+        assertPlayersOnTeamAlfa(2);
+    }
+
     // ---- the player on the team ----
 
     @Test

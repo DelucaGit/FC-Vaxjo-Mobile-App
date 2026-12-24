@@ -25,10 +25,11 @@ jest.mock('../auth/AuthContext', () => ({
 const fakePassword = (n: string) => `Tmp-${n}`;
 
 const goBack = jest.fn();
+const isFocused = jest.fn(() => true);
 
 function screenProps(teamId?: number) {
   return {
-    navigation: { goBack },
+    navigation: { goBack, isFocused },
     route: { key: 'NewPlayer', name: 'NewPlayer', params: teamId ? { teamId } : undefined },
   } as unknown as ComponentProps<typeof NewPlayerScreen>;
 }
@@ -216,6 +217,36 @@ describe('NewPlayerScreen', () => {
       await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), '');
       await fireEvent.press(saveButton());
       expect(createUser).toHaveBeenCalledWith(nameOnlyRequest);
+    });
+
+    test('a parent chosen under the other tab blocks saving, and the app says why', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByTestId('parent-20'));
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      expect(saveButton()).toBeDisabled();
+      expect(screen.getByText(/Du har valt en förälder under Välj befintlig/)).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'Välj befintlig' }));
+      await fireEvent.press(saveButton());
+      expect(createUser).toHaveBeenCalledWith({ ...nameOnlyRequest, parentId: 20 });
+    });
+
+    test('a new parent typed under the other tab blocks saving, and the app says why', async () => {
+      await renderWithNameAndShirt();
+      await fireEvent.press(screen.getByRole('radio', { name: 'Skapa ny' }));
+      await fireEvent.changeText(screen.getByLabelText('Förälderns namn'), 'Eva Ek');
+      await fireEvent.press(screen.getByRole('radio', { name: 'Välj befintlig' }));
+      expect(saveButton()).toBeDisabled();
+      expect(screen.getByText(/Du har börjat fylla i en förälder under Skapa ny/)).toBeTruthy();
+    });
+
+    test('does not close another screen when the user left while it was saving', async () => {
+      isFocused.mockReturnValueOnce(false);
+      await renderWithNameAndShirt();
+      await fireEvent.press(saveButton());
+
+      expect(screen.getByText('Spelaren är tillagd')).toBeTruthy();
+      expect(goBack).not.toHaveBeenCalled();
     });
 
     test('only the new parent is shown when only the parent got a password', async () => {

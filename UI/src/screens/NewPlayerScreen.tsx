@@ -100,7 +100,8 @@ export default function NewPlayerScreen({ navigation, route }: Props) {
       toast.show('Spelaren är tillagd');
       const accounts = createdAccounts(user);
       if (accounts.length === 0) {
-        navigation.goBack();
+        // The user may have left while it was saving. Then goBack would close another screen.
+        if (navigation.isFocused()) navigation.goBack();
         return;
       }
       setCreated(accounts);

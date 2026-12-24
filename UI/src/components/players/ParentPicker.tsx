@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { listTeamPlayers, type Team } from '../../api/teams';
 import { listUsers, type NewParentInput } from '../../api/users';
 import { isClubWide } from '../../auth/permissions';
 import { Empty, Field, List, Row, RowMeta, RowTitle, Segmented } from '../ui';
-import { colors, spacing } from '../../theme';
+import { colors, spacing, type } from '../../theme';
 
 /**
  * ParentPicker: choose one parent, or none, for a new player.
@@ -44,14 +44,37 @@ export const EMPTY_PARENT_CHOICE: ParentChoice = {
   newParent: { name: '', email: '', mobilePhoneNumber: '' },
 };
 
+function hasTypedNewParent({ newParent }: ParentChoice): boolean {
+  return [newParent.name, newParent.email, newParent.mobilePhoneNumber].some(
+    (text) => text.trim() !== '',
+  );
+}
+
+/**
+ * The open tab is empty, but the other tab holds a parent. Saving now would
+ * drop that parent without a word, so the picker shows this text instead.
+ */
+function forgottenParentHint(choice: ParentChoice): string | null {
+  const isPicked = choice.parentId != null;
+  const isTyped = hasTypedNewParent(choice);
+  if (choice.mode === 'new' && isPicked && !isTyped) {
+    return 'Du har valt en förälder under Välj befintlig. Gå tillbaka dit, eller ta bort valet där.';
+  }
+  if (choice.mode === 'existing' && isTyped && !isPicked) {
+    return 'Du har börjat fylla i en förälder under Skapa ny. Gå tillbaka dit, eller töm fälten där.';
+  }
+  return null;
+}
+
 /**
  * The part of CreateUserInput that links the parent. Only the open tab counts.
- * {} means no parent was chosen. null means a new parent is only half-filled,
- * so the player cannot be saved yet.
+ * {} means no parent was chosen. null means the player cannot be saved yet:
+ * a new parent is half-filled, or the other tab holds a forgotten choice.
  */
 export function parentRequest(
   choice: ParentChoice,
 ): { parentId?: number; newParent?: NewParentInput } | null {
+  if (forgottenParentHint(choice)) return null;
   if (choice.mode === 'existing') {
     return choice.parentId == null ? {} : { parentId: choice.parentId };
   }
@@ -60,7 +83,7 @@ export function parentRequest(
     email: choice.newParent.email.trim(),
     mobilePhoneNumber: choice.newParent.mobilePhoneNumber.trim(),
   };
-  if (!newParent.name && !newParent.email && !newParent.mobilePhoneNumber) {
+  if (!hasTypedNewParent(choice)) {
     return {};
   }
   if (!newParent.name || !newParent.email || !newParent.mobilePhoneNumber) {
@@ -121,6 +144,7 @@ const MODES = [
 export function ParentPicker({ parents, value, onChange }: Props) {
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
+  const hint = forgottenParentHint(value);
   const shown = needle ? parents.filter((p) => p.name.toLowerCase().includes(needle)) : parents;
 
   function setNew(patch: Partial<NewParentInput>) {
@@ -136,6 +160,7 @@ export function ParentPicker({ parents, value, onChange }: Props) {
           value={value.mode}
           onChange={(mode) => onChange({ ...value, mode })}
         />
+        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
 
       {value.mode === 'existing' ? (
@@ -202,4 +227,5 @@ const styles = StyleSheet.create({
   root: { gap: spacing.md },
   pad: { paddingHorizontal: spacing.page },
   fields: { gap: spacing.md },
+  hint: { ...type.body, color: colors.warning, paddingTop: spacing.sm },
 });

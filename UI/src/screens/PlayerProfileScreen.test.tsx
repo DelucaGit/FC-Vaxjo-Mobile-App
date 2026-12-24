@@ -36,7 +36,6 @@ const elsa: ClubUser = {
   active: true,
 };
 
-/** ClubUser.email is typed as string for now, but the server sends null for this player. */
 const elsaWithoutEmailAndParent = {
   ...elsa,
   email: null,

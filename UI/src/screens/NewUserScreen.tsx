@@ -112,7 +112,8 @@ export default function NewUserScreen({ navigation }: Props) {
       toast.show('Användaren är skapad');
       const accounts = createdAccounts(user);
       if (accounts.length === 0) {
-        navigation.goBack();
+        // The user may have left while it was saving. Then goBack would close another screen.
+        if (navigation.isFocused()) navigation.goBack();
         return;
       }
       setCreated(accounts);

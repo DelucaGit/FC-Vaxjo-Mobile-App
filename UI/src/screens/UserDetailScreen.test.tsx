@@ -143,8 +143,7 @@ describe('UserDetailScreen', () => {
     '%s sees no password reset and no role change on a player without an email',
     async (role) => {
       mockSession = makeSession(role, 100);
-      // The API sends null here. The cast can go when ClubUser.email allows null.
-      mockedGet.mockResolvedValue({ ...player, email: null as unknown as string });
+      mockedGet.mockResolvedValue({ ...player, email: null });
       await renderDetail(7);
 
       expect(await screen.findByText('Redigera spelare')).toBeTruthy();

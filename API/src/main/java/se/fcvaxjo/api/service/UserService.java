@@ -147,6 +147,8 @@ public class UserService {
             requireNonBlank(email, "Ange en e-postadress.");
         }
 
+        requireNonBlank(name, "Ange ett namn.");
+
         Integer shirtNumber = requestedRole == ClubRole.COACH ? null : playerNumber;
 
         SavedUser saved = saveNewUser(

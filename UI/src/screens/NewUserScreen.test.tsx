@@ -25,10 +25,11 @@ jest.mock('../auth/AuthContext', () => ({
 const fakePassword = (n: string) => `Tmp-${n}`;
 
 const goBack = jest.fn();
+const isFocused = jest.fn(() => true);
 
 async function renderScreen() {
   const props = {
-    navigation: { goBack },
+    navigation: { goBack, isFocused },
     route: { key: 'NewUser', name: 'NewUser', params: undefined },
   } as unknown as ComponentProps<typeof NewUserScreen>;
   await render(<NewUserScreen {...props} />);
