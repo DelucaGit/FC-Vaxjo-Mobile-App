@@ -928,3 +928,9 @@ Why: the coach should not have to invent an email address and a parent for every
 Decision (Marcel): a coach who creates or edits a player with a shirt number that is already used gets 400 "Tröjnumret används redan.", the same text as ADMIN and CHAIRMAN. This replaces the part of F10 that gave a coach a general message. The text does not say which team or player has the number. For email and phone, F7 still applies: a coach gets the general message.
 
 Why: many players now have only a name and a shirt number, so the coach must know that the number is what to change. Cost: a coach can find out that a number is used somewhere in the club, but not by whom.
+
+## App tests on GitHub, and two rules for specs (24/12-2026)
+
+Decision (Marcel): GitHub now runs the app's lint, typecheck and tests (`.github/workflows/app-ci.yml`), on pull requests against master and on pushes to master that touch `UI/` or `docs/testing/`. `CLAUDE.md` has two new rules for specs: compare the spec with earlier decisions, and write down what a removed requirement also protected.
+
+Why: only the API was tested on GitHub, so a mistake in the app could be merged unnoticed. The rules come from the retro on #312: its spec went against an earlier decision about shirt numbers, and making email and parent optional let the API create a player without a name. Render deploys only when all checks on a commit are green, so if an app test fails on master, that commit is not deployed. No test is meant to fail: a test that checks for an error passes when the error comes.
