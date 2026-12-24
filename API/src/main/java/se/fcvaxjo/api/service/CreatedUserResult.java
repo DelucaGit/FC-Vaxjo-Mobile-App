@@ -5,6 +5,8 @@ import se.fcvaxjo.api.model.AppUser;
 /**
  * Create-user result: the saved user plus plain temporary password(s)
  * shown once to the coach/admin. Hashes are stored; plain text is not.
+ * temporaryPassword is null for a player without an email, who cannot log in.
+ * parentTemporaryPassword is null when no new parent was created.
  */
 public class CreatedUserResult {
 

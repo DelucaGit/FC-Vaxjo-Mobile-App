@@ -8,19 +8,21 @@ import { spacing, type } from '../../theme';
  * The server sends each new account's temporary password once, in the create
  * response. Nobody can log in without it, so the creator reads it here and
  * hands it over. It is never shown again.
+ * A player without an email gets no password, so they are not listed here.
  */
 
 /** One new account: who it is, and the password they log in with the first time. */
 export type CreatedAccount = {
   name: string;
-  temporaryPassword: string | null;
+  temporaryPassword: string;
 };
 
-/** The new user, plus the new parent when one was created together with a player. */
+/** Everyone who got a password: the new user, the new parent, both or nobody. */
 export function createdAccounts(created: ClubUser): CreatedAccount[] {
-  const accounts: CreatedAccount[] = [
-    { name: created.name, temporaryPassword: created.temporaryPassword ?? null },
-  ];
+  const accounts: CreatedAccount[] = [];
+  if (created.temporaryPassword) {
+    accounts.push({ name: created.name, temporaryPassword: created.temporaryPassword });
+  }
   if (created.parentTemporaryPassword) {
     accounts.push({
       name: created.parentName ?? '',
@@ -45,11 +47,9 @@ export function CreatedAccounts({ accounts, onDone, title = 'Konto skapat' }: Pr
         {accounts.map((account, index) => (
           <View key={index} style={styles.account}>
             <Text style={type.body}>{account.name}</Text>
-            {account.temporaryPassword ? (
-              <Text selectable style={type.body}>
-                Tillfälligt lösenord: {account.temporaryPassword}
-              </Text>
-            ) : null}
+            <Text selectable style={type.body}>
+              Tillfälligt lösenord: {account.temporaryPassword}
+            </Text>
           </View>
         ))}
       </View>

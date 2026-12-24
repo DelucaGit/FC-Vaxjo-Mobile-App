@@ -8,15 +8,15 @@ import { Empty, Field, List, Row, RowMeta, RowTitle, Segmented } from '../ui';
 import { colors, spacing } from '../../theme';
 
 /**
- * ParentPicker: choose exactly one parent for a new player.
+ * ParentPicker: choose one parent, or none, for a new player.
  * Used by "Ny spelare" (#97) and "Ny användare" (#99).
  *
  * How to use it:
  *   const [parent, setParent] = useState<ParentChoice>(EMPTY_PARENT_CHOICE);
  *   const parents = await loadParentOptions(role, ownTeams);   // once, on load
  *   <ParentPicker parents={parents} value={parent} onChange={setParent} />
- *   const link = parentRequest(parent);   // null until the choice is complete
- *   createUser({ ...player, ...link });   // sends parentId OR newParent, never both
+ *   const link = parentRequest(parent);   // null if a new parent is half-filled: block saving
+ *   createUser({ ...player, ...link });   // sends parentId, newParent or neither, never both
  *
  * The picker is controlled: the screen owns the value, the picker only draws it.
  */
@@ -44,18 +44,25 @@ export const EMPTY_PARENT_CHOICE: ParentChoice = {
   newParent: { name: '', email: '', mobilePhoneNumber: '' },
 };
 
-/** The part of CreateUserInput that links the parent, or null if not complete yet. */
+/**
+ * The part of CreateUserInput that links the parent. Only the open tab counts.
+ * {} means no parent was chosen. null means a new parent is only half-filled,
+ * so the player cannot be saved yet.
+ */
 export function parentRequest(
   choice: ParentChoice,
-): { parentId: number } | { newParent: NewParentInput } | null {
+): { parentId?: number; newParent?: NewParentInput } | null {
   if (choice.mode === 'existing') {
-    return choice.parentId == null ? null : { parentId: choice.parentId };
+    return choice.parentId == null ? {} : { parentId: choice.parentId };
   }
   const newParent = {
     name: choice.newParent.name.trim(),
     email: choice.newParent.email.trim(),
     mobilePhoneNumber: choice.newParent.mobilePhoneNumber.trim(),
   };
+  if (!newParent.name && !newParent.email && !newParent.mobilePhoneNumber) {
+    return {};
+  }
   if (!newParent.name || !newParent.email || !newParent.mobilePhoneNumber) {
     return null;
   }
@@ -146,7 +153,8 @@ export function ParentPicker({ parents, value, onChange }: Props) {
                   <Row
                     key={parent.id}
                     testID={`parent-${parent.id}`}
-                    onPress={() => onChange({ ...value, parentId: parent.id })}
+                    // A second tap on the chosen parent removes the choice.
+                    onPress={() => onChange({ ...value, parentId: selected ? null : parent.id })}
                     right={
                       selected ? <Check size={20} color={colors.primary} strokeWidth={2} /> : null
                     }
