@@ -6,10 +6,11 @@ function itemsOf(role: string | null | undefined) {
 }
 
 describe('menuForRole', () => {
-  it.skip('gives a player the schedule, the coaches and past activities', () => {
+  it('gives a player the schedule, the coaches, own leave requests and past activities', () => {
     expect(itemsOf('PLAYER')).toEqual([
       ['Schema', 'Schedule'],
       ['Tränare', 'Coaches'],
+      ['Mina ledighetsbegäran', 'MyLeaveRequests'],
       ['Tidigare aktiviteter', 'PastActivities'],
     ]);
   });
@@ -18,18 +19,22 @@ describe('menuForRole', () => {
     expect(itemsOf('PARENT')).toEqual(itemsOf('PLAYER'));
   });
 
-  it.skip('gives a coach activities, own teams, player search and past activities', () => {
+  it('gives a coach activities, leave requests, both guides, own teams, search and past activities', () => {
     expect(itemsOf('COACH')).toEqual([
       ['Aktiviteter', 'Activities'],
+      ['Ledighetsbegäran', 'LeaveRequests'],
+      ['Ny träning', 'NewTraining'],
+      ['Ny match', 'NewMatch'],
       ['Lag', 'Squad'],
       ['Sök spelare', 'Search'],
       ['Tidigare aktiviteter', 'PastActivities'],
     ]);
   });
 
-  it.skip('gives an admin activities, all teams, users, new user and past activities', () => {
+  it('gives an admin activities, leave requests, all teams, users, new user and past activities', () => {
     expect(itemsOf('ADMIN')).toEqual([
       ['Aktiviteter', 'Activities'],
+      ['Ledighetsbegäran', 'LeaveRequests'],
       ['Lag', 'Teams'],
       ['Användare', 'Users'],
       ['Ny användare', 'NewUser'],
