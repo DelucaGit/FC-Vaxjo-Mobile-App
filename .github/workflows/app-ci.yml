@@ -1,0 +1,57 @@
+# Runs the app's lint, typecheck and tests on GitHub, the same way we run them on a laptop.
+# No secrets: the tests fake every call to the API.
+
+name: App CI
+
+on:
+  pull_request:
+    branches:
+      - master
+    # An API-only change should not wait for the app's tests.
+    paths:
+      - "UI/**"
+      # The role rules are shared: the app's tests read this folder too.
+      - "docs/testing/**"
+      - ".github/workflows/app-ci.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "UI/**"
+      - "docs/testing/**"
+      - ".github/workflows/app-ci.yml"
+
+# Checkout is the only thing this workflow does with the repo.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: App tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: UI
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          # The lock file is not in the repo root, so the cache has to be told where it is.
+          cache-dependency-path: UI/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run the tests
+        run: npm test -- --ci

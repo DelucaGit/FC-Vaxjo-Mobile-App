@@ -10,6 +10,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `LK_POSTS.md` is local only and gitignored. Never stage, commit, or push it.
 - **Kanban on GitHub Issues** replaces Jira. Issues are linked with "Blocked by"; phase 1 is the milestone "Fas 1: Pilot" (spec #57), with at most 2 issues in progress. Stories use plain language (`As a ____ I would like to ____ because ____.`); tasks use **Add / Why / Done when**.
 - **Vertical slices.** Each issue goes all the way: DB → API → app → real phone.
+- **Specs.** Before a spec is published:
+  - Compare it with the decisions in `PROGRESS.md` and `docs/adr/`. If the spec goes against one, say so in the spec and ask Marcel which one applies.
+  - When the spec removes or loosens a requirement, write down what that requirement also protected, and how that is protected now.
 - **Labels.** `HITL`: a human is needed during the work.
 - **Done means all four:** (1) API tests green (`mvnw verify`); (2) app tests, lint and typecheck green; (3) run against the local API (after the move: against Render); (4) tried on a real phone.
 - Nothing is pushed or merged to `master` without Marcel's explicit yes.
@@ -86,6 +89,8 @@ npx jest src/api/http.test.ts   # one test file
 npm run lint
 npm run typecheck
 ```
+
+GitHub runs lint, typecheck and the tests on every pull request that touches `UI/` (`.github/workflows/app-ci.yml`).
 
 - **Navigation.** The app uses React Navigation, not Expo Router; see ADR 0005. There is no tab bar (ADR 0012). In `App.tsx`, `RootNavigator` shows Login, then ChangePassword when `mustChangePassword` is set, then `MainStack` (`src/navigation/MainStack.tsx`), one native stack with a menu that depends on the user's role (`src/navigation/menuForRole.ts`).
 - **Folders.** See "Where code lives" in `UI/AGENTS.md`.
