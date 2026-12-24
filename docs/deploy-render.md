@@ -60,8 +60,42 @@ Inloggningsspärren (ADR 0008) behöver telefonens riktiga IP. Vilken header Ren
 - [ ] `https://<tjänsten>.onrender.com/api/public/health` svarar `{"status":"UP"}`.
 - [ ] Loggen visar att API:et startat med profilen `prod` och att Neon svarar.
 - [ ] Ordföranden loggar in med APK:n och byter lösenord.
-- [ ] Logga `getRemoteAddr()` (trunkerad) en gång från 4G och en gång från wifi. Är det en intern adress i båda fallen sätter Render sin klient-IP i en annan header än `X-Real-IP`. Rätta då `server.tomcat.remoteip.remote-ip-header` i `application-prod.properties` och uppdatera ADR 0008. Ta bort loggraden efteråt.
+- [ ] Kontrollera vilken adress servern ser vid inloggning, från 4G och från wifi. Följ stegen i nästa avsnitt.
 - [ ] `curl` mot login med falsk `X-Real-IP` och `X-Forwarded-For`: spärren ska följa din riktiga IP, inte headern.
 - [ ] Ta en backup och prova återställningen lokalt.
 - [ ] Kolla Neons förbrukning av compute-timmar efter första veckan. Gratisgränsen ska räcka.
 - [ ] Neon pausar efter 5 minuter utan användning. Första anropet efteråt kan ta en stund. Kontrollera att appen klarar det.
+
+## Kontrollera adressen vid inloggning (tillfälligt, #311)
+
+API:et skriver en rad i loggen vid varje inloggningsförsök. Raden visar bara förkortade adresser och ingen e-post. Den tas bort i #159.
+
+1. Öppna tjänsten i Render och välj **Logs**. Sök på `Login address check`.
+2. Stäng av wifi på telefonen så att den går på 4G. Sök på "what is my ip" i telefonens webbläsare och kom ihåg början av adressen. Logga sedan ut ur appen och in igen. Notera klockslaget.
+3. Slå på wifi och gör samma sak igen.
+4. Hitta de två raderna i loggen med hjälp av klockslagen. En rad ser ut så här:
+
+   ```
+   Login address check: address=203.0.113.0/24 internal=false headers=[X-Forwarded-For: 203.0.113.0/24 10.0.0.0/24]
+   ```
+
+   - `address` är den förkortade adress som servern ser. För IPv4 är de tre första talen kvar, för IPv6 de tre första grupperna.
+   - `internal=true` betyder att servern ser en intern adress (Renders proxy), inte telefonens.
+   - `headers` visar vilka av `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP` och `X-Forwarded-For` som kom med. `unknown` betyder att värdet inte gick att läsa som en adress.
+
+5. Tolka raderna:
+
+   | Du ser | Det betyder |
+   | --- | --- |
+   | `internal=false` båda gångerna, och `address` stämmer med början av telefonens adress både på 4G och på wifi | Inställningen fungerar. Ändra inget. |
+   | `internal=true` båda gångerna | Fel header. Leta i `headers` efter en header som stämmer med telefonens adress båda gångerna. Den är kandidaten i #159. |
+   | `internal=false`, men `address` stämmer inte med telefonens adress | Servern ser troligen en annan proxy. Leta i `headers` på samma sätt. |
+   | Något annat, till exempel olika svar på 4G och wifi | Gör om testet. Blir det likadant, skriv det i #311. |
+
+   Webbsidan kan visa en IPv6-adress medan loggen visar en IPv4-adress, eller tvärtom. Då går de inte att jämföra. Välj en sida som visar båda.
+
+   `X-Real-IP` syns normalt inte i `headers` när servern har använt den, eftersom Tomcat då tar bort den. Att den saknas betyder alltså inte att Render inte skickar den.
+
+6. Skriv resultatet i en kommentar på #311: `internal` för 4G och wifi, om adressen stämde och vilken header som stämde. Skriv **ingen** IP-adress, inte ens förkortad.
+
+Behöver headern bytas görs det i #159: `server.tomcat.remoteip.remote-ip-header` i `application-prod.properties`, och ADR 0008 uppdateras.
