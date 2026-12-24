@@ -42,7 +42,8 @@ export type CreateUserInput = {
 
 export type UpdatePlayerInput = {
   name: string;
-  email: string;
+  /** null only for a player who has no email. The server refuses to add one. */
+  email: string | null;
   mobilePhoneNumber?: string | null;
   playerNumber?: number | null;
   teamId: number;

@@ -36,7 +36,7 @@ type PlayerValues = {
 function valuesFrom(player: ClubUser): PlayerValues {
   return {
     name: player.name,
-    email: player.email,
+    email: player.email ?? '',
     phone: player.mobilePhoneNumber ?? '',
     shirt: player.playerNumber == null ? '' : String(player.playerNumber),
     teamId: player.teamId,
@@ -91,10 +91,11 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
   }
 
   const { name, email, phone, shirt, teamId, parentName, parentPhone, parentEmail } = values;
+  const hasEmail = player.email != null;
   const hasParent = player.parentId != null;
   const shirtNumber = parseShirtNumber(shirt);
-  const valid =
-    name.trim() !== '' && email.trim() !== '' && teamId != null && shirtNumber !== undefined;
+  const emailOk = !hasEmail || email.trim() !== '';
+  const valid = name.trim() !== '' && emailOk && teamId != null && shirtNumber !== undefined;
 
   async function save() {
     if (!valid || teamId == null) return;
@@ -103,7 +104,7 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
     try {
       await updatePlayer(userId, {
         name: name.trim(),
-        email: email.trim(),
+        email: hasEmail ? email.trim() : null,
         mobilePhoneNumber: phone.trim() || null,
         playerNumber: shirtNumber ?? null,
         teamId,
@@ -145,13 +146,15 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
     >
       <View style={styles.fields}>
         <Field label="Namn" value={name} onChangeText={(name) => update({ name })} />
-        <Field
-          label="E-post"
-          value={email}
-          onChangeText={(email) => update({ email })}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
+        {hasEmail ? (
+          <Field
+            label="E-post"
+            value={email}
+            onChangeText={(email) => update({ email })}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+        ) : null}
         <Field
           label="Telefon"
           value={phone}
