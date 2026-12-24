@@ -912,3 +912,9 @@ Decision (Marcel): the JUnit tag `known-gap`, its CI job and the `excludedGroups
 Decision (Marcel): every error message the API sends to the app is in Swedish. Only texts no user can see stay in English, such as startup and configuration failures and log lines. The app no longer translates English server texts; it shows the server message as it is.
 
 Why: the app shows the server message as-is, so one language means no translation layer in the app.
+
+## App tests on GitHub, and two rules for specs (24/12-2026)
+
+Decision (Marcel): GitHub now runs the app's lint, typecheck and tests (`.github/workflows/app-ci.yml`), on pull requests against master and on pushes to master that touch `UI/` or `docs/testing/`. `CLAUDE.md` has two new rules for specs: compare the spec with earlier decisions, and write down what a removed requirement also protected.
+
+Why: only the API was tested on GitHub, so a mistake in the app could be merged unnoticed. The rules come from the retro on #312: its spec went against an earlier decision about shirt numbers, and making email and parent optional let the API create a player without a name. Render deploys only when all checks on a commit are green, so a red app test also stops a deploy of that commit.
