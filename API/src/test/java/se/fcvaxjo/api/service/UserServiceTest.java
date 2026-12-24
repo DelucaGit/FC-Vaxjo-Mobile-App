@@ -578,6 +578,7 @@ class UserServiceTest {
     void changeRole_asAdmin_canChangeOwnRole() {
         AppUser admin = new AppUser();
         admin.setId(1L);
+        admin.setEmail("admin@example.test");
         admin.setRoleId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
         when(roleRepository.findById(1L)).thenReturn(Optional.of(role(1L, "ADMIN")));
@@ -599,6 +600,7 @@ class UserServiceTest {
     private AppUser playerWithRosterFields() {
         AppUser player = new AppUser();
         player.setId(30L);
+        player.setEmail("player@example.test");
         player.setRoleId(3L);
         player.setParentId(20L);
         player.setPlayerNumber(7);

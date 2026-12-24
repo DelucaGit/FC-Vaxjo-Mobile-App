@@ -72,6 +72,10 @@ public class UserService {
             "Du kan inte återställa ditt eget lösenord. Byt lösenord i stället.";
     private static final String CHAIRMAN_CANNOT_RESET_CLUB_LEAD =
             "Ordförande kan inte återställa lösenordet för admin eller ordförande.";
+    private static final String NO_EMAIL_NO_PASSWORD_RESET =
+            "Användaren har ingen e-post och kan inte logga in. Lösenordet kan inte återställas.";
+    private static final String NO_EMAIL_NO_ROLE_CHANGE =
+            "Användaren har ingen e-post och kan inte logga in. Rollen kan inte ändras.";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -479,6 +483,7 @@ public class UserService {
      * ADMIN may set any role, including their own.
      * CHAIRMAN may only turn a PLAYER into a COACH, may never set ADMIN or CHAIRMAN,
      * and may not change their own role.
+     * Nobody may change the role of a user without an email, because that user cannot log in.
      */
     @Transactional
     public AppUser changeUserRole(Long id, String roleName) {
@@ -489,6 +494,8 @@ public class UserService {
         ClubRole currentRole = roleLookup.roleOf(user);
         ClubRole requestedRole = ClubRole.fromName(newRole.getName());
         assertCallerMayChangeRole(user.getId(), currentRole, requestedRole);
+        // After the permission check, so a caller without the right still gets 403.
+        requireNonBlank(user.getEmail(), NO_EMAIL_NO_ROLE_CHANGE);
 
         if (RolePolicy.clearsPlayerFields(currentRole, requestedRole)) {
             clearPlayerOnlyFields(user);
@@ -527,6 +534,7 @@ public class UserService {
      * ADMIN may reset anyone except themselves. CHAIRMAN may not reset an
      * ADMIN or a CHAIRMAN (the same rule as role change), which also covers
      * their own account. An inactive account answers 404, as on read.
+     * A user without an email cannot log in, so the reset is refused with 400.
      */
     @Transactional
     public String resetPassword(Long id) {
@@ -535,6 +543,8 @@ public class UserService {
             throw userNotFound();
         }
         assertCallerMayResetPassword(user);
+        // After the permission check, so a caller without the right still gets 403.
+        requireNonBlank(user.getEmail(), NO_EMAIL_NO_PASSWORD_RESET);
 
         String temporaryPassword = generateTemporaryPassword();
         PasswordChange.storeHash(user, passwordEncoder.encode(temporaryPassword));

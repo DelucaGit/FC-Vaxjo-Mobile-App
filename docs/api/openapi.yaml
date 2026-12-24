@@ -421,6 +421,9 @@ paths:
         Om anropet når service-lagret och gäller den egna användaren är texten
         "Du kan inte ändra din egen roll.".
         Okänd roll är 400 "Rollen finns inte.". Saknad användare är 404 "Användaren hittades inte.".
+        En användare utan e-post kan inte logga in, så rollen kan inte bytas (#310). Svaret är 400
+        "Användaren har ingen e-post och kan inte logga in. Rollen kan inte ändras.".
+        Behörigheten kontrolleras först, så den som inte får byta rollen får 403 som vanligt.
 
         När en PLAYER blir COACH töms `parentId`, `playerNumber` och `teamId` (ADR 0006, S1-8).
         Förälderns eget konto ligger kvar, men kopplingen tas bort.
@@ -476,6 +479,9 @@ paths:
         "Ordförande kan inte återställa lösenordet för admin eller ordförande.".
         COACH, PLAYER och PARENT får 403 "Access Denied" på controllern.
         Saknat id och inaktivt konto är 404 "Användaren hittades inte.".
+        En användare utan e-post kan inte logga in, så inget lösenord skapas (#310). Svaret är 400
+        "Användaren har ingen e-post och kan inte logga in. Lösenordet kan inte återställas.".
+        Behörigheten kontrolleras först, så den som inte får återställa lösenordet får 403 som vanligt.
       x-roles: [ADMIN, CHAIRMAN]
       x-scope: |
         ADMIN får återställa alla utom sig själv.
@@ -487,6 +493,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PasswordResetResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
