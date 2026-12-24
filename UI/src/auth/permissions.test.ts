@@ -22,10 +22,10 @@ function viewer(role: ClubRoleName): Viewer {
   return { userId: 100, role, teamIds: [ALFA.id] };
 }
 
-const playerInAlfa: TargetUser = { id: 1, roleName: 'PLAYER', teamId: ALFA.id };
-const playerInBeta: TargetUser = { id: 2, roleName: 'PLAYER', teamId: BETA.id };
-const coach: TargetUser = { id: 3, roleName: 'COACH', teamId: null };
-const parent: TargetUser = { id: 4, roleName: 'PARENT', teamId: null };
+const playerInAlfa: TargetUser = { id: 1, roleName: 'PLAYER', teamId: ALFA.id, email: 'playerInAlfa@example.test' };
+const playerInBeta: TargetUser = { id: 2, roleName: 'PLAYER', teamId: BETA.id, email: 'playerInBeta@example.test' };
+const coach: TargetUser = { id: 3, roleName: 'COACH', teamId: null, email: 'coach@example.test' };
+const parent: TargetUser = { id: 4, roleName: 'PARENT', teamId: null, email: 'parent@example.test' };
 
 // One row per role: the expected answer for each rule.
 const table: {
@@ -100,7 +100,7 @@ describe.each(table)('$role', (row) => {
   });
 
   test('canChangeRole is false on their own account', () => {
-    expect(canChangeRole(me, { id: me.userId, roleName: row.role, teamId: null })).toBe(false);
+    expect(canChangeRole(me, { ...coach, id: me.userId, roleName: row.role })).toBe(false);
   });
 
   test('canMakeCoach on a player, never on a coach or parent', () => {
@@ -159,6 +159,7 @@ function appAllows(row: RuleRow): boolean {
     id: row.ownAccount ? me.userId : 1,
     roleName: row.target,
     teamId: ALFA.id,
+    email: 'target@example.test',
   };
   const assignable = assignableRoles(row.caller) as readonly string[];
   switch (row.action) {
@@ -199,8 +200,8 @@ test('unknown or missing role is not club-wide and may assign nothing', () => {
 });
 
 describe('canResetPassword', () => {
-  const admin: TargetUser = { id: 5, roleName: 'ADMIN', teamId: null };
-  const chairman: TargetUser = { id: 6, roleName: 'CHAIRMAN', teamId: null };
+  const admin: TargetUser = { id: 5, roleName: 'ADMIN', teamId: null, email: 'admin@example.test' };
+  const chairman: TargetUser = { id: 6, roleName: 'CHAIRMAN', teamId: null, email: 'chairman@example.test' };
 
   test('ADMIN may reset everyone else, also ADMIN and CHAIRMAN', () => {
     for (const target of [playerInAlfa, coach, parent, admin, chairman]) {
@@ -217,7 +218,7 @@ describe('canResetPassword', () => {
   });
 
   test('nobody may reset their own password here', () => {
-    const self: TargetUser = { id: 100, roleName: 'PLAYER', teamId: null };
+    const self: TargetUser = { id: 100, roleName: 'PLAYER', teamId: null, email: 'self@example.test' };
     for (const role of ['ADMIN', 'CHAIRMAN'] as const) {
       expect(canResetPassword(viewer(role), self)).toBe(false);
     }
@@ -227,5 +228,16 @@ describe('canResetPassword', () => {
     for (const role of ['COACH', 'PLAYER', 'PARENT'] as const) {
       expect(canResetPassword(viewer(role), playerInAlfa)).toBe(false);
     }
+  });
+});
+
+describe.each([null, '', '  '])('a player with email %p cannot log in', (email) => {
+  const playerWithoutEmail: TargetUser = { ...playerInAlfa, email };
+
+  test.each(['ADMIN', 'CHAIRMAN'] as const)('%s gets no login actions, but may edit', (role) => {
+    expect(canResetPassword(viewer(role), playerWithoutEmail)).toBe(false);
+    expect(canMakeCoach(viewer(role), playerWithoutEmail)).toBe(false);
+    expect(canChangeRole(viewer(role), playerWithoutEmail)).toBe(false);
+    expect(canEditOrDeleteUser(viewer(role), playerWithoutEmail)).toBe(true);
   });
 });

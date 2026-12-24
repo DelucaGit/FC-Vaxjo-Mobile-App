@@ -128,6 +128,31 @@ describe('UserDetailScreen', () => {
     expect(await screen.findByText('Du saknar behörighet för det här.')).toBeTruthy();
   });
 
+  test.each(['CHAIRMAN', 'ADMIN'])(
+    '%s sees no password reset and no role change on a player without an email',
+    async (role) => {
+      mockSession = makeSession(role, 100);
+      // The API sends null here. The cast can go when ClubUser.email allows null.
+      mockedGet.mockResolvedValue({ ...player, email: null as unknown as string });
+      await renderDetail(7);
+
+      expect(await screen.findByText('Redigera spelare')).toBeTruthy();
+      expect(screen.queryByText('Återställ lösenord')).toBeNull();
+      expect(screen.queryByText('Gör till tränare')).toBeNull();
+      expect(screen.queryByLabelText('Ändra roll')).toBeNull();
+    },
+  );
+
+  test('admin sees all three actions on a player with an email', async () => {
+    mockSession = makeSession('ADMIN', 100);
+    mockedGet.mockResolvedValue(player);
+    await renderDetail(7);
+
+    expect(await screen.findByRole('button', { name: 'Återställ lösenord' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gör till tränare' })).toBeTruthy();
+    expect(screen.getByLabelText('Ändra roll')).toBeTruthy();
+  });
+
   describe('Återställ lösenord', () => {
     const chairman = makeUser({ id: 9, name: 'Ann Ord', roleName: 'CHAIRMAN' });
     const RESET = 'Återställ lösenord';
