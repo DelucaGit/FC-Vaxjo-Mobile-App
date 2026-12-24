@@ -5,6 +5,7 @@ import { getMyMatch, getMyTraining, listMyCoaches } from '../api/mySchedule';
 import { listTeamCoaches } from '../api/teams';
 import { getTraining, listTrainingAttendance, setTrainingCancelled } from '../api/trainings';
 import type { ClubUser } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { makeMyMatch, makeMyTraining } from '../test/myScheduleTestData';
 import ActivityDetailScreen from './ActivityDetailScreen';
 
@@ -78,6 +79,20 @@ test('training: info rows, actions and the Närvaro button', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Närvaro' }));
   expect(navigation.navigate).toHaveBeenCalledWith('Attendance', { kind: 'training', id: 5 });
   expect(screen.queryByText('Återaktivera')).toBeNull();
+});
+
+// An attendance row never has an email or a parent; only the shirt number can be missing.
+test('a player with only a name shows no broken text', async () => {
+  jest.mocked(getTraining).mockResolvedValue(training);
+  jest.mocked(listTrainingAttendance).mockResolvedValue([
+    { playerUserId: 13, playerName: 'Cleo Lind', playerNumber: null, status: null },
+  ]);
+
+  await render(<ActivityDetailScreen {...propsFor('training', 5)} />);
+
+  expect(await screen.findByText('Cleo Lind')).toBeTruthy();
+  expect(screen.queryByText(/#/)).toBeNull();
+  expectNoBrokenText();
 });
 
 test('cancelled training is struck through and can be reactivated', async () => {

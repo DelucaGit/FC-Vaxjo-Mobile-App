@@ -4,6 +4,7 @@ import * as matches from '../api/matches';
 import * as trainings from '../api/trainings';
 import type { AttendanceRow } from '../api/trainings';
 import { deferred } from '../test/deferred';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { pullToRefresh } from '../test/pullToRefresh';
 import AttendanceScreen from './AttendanceScreen';
 
@@ -146,6 +147,18 @@ test('opens with every unmarked player as Närvarande and keeps saved marks', as
   expect(screen.getByRole('button', { name: 'Spara' })).toBeEnabled();
   // The old flow is gone.
   expect(screen.queryByRole('button', { name: /Klar|Markera alla/ })).toBeNull();
+});
+
+// An attendance row never has an email or a parent; only the shirt number can be missing.
+test('a player with only a name shows no broken text', async () => {
+  t.listTrainingAttendance.mockResolvedValue([
+    { playerUserId: 13, playerName: 'Cleo Lind', playerNumber: null, status: null },
+  ]);
+  await renderScreen();
+
+  expect(await screen.findByRole('button', { name: 'Cleo Lind' })).toBeTruthy();
+  expect(player(13).queryByText(/#/)).toBeNull();
+  expectNoBrokenText();
 });
 
 test('approved leave shows as Ursäktad and cannot be tapped', async () => {

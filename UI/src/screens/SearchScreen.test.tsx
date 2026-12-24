@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { searchUsers } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import SearchScreen from './SearchScreen';
 
@@ -55,6 +56,25 @@ describe('SearchScreen', () => {
 
     expect(mockedSearch).toHaveBeenCalledWith({ playerNumber: 10 });
     expect(await screen.findByText('Nils Ek')).toBeTruthy();
+  });
+
+  test.each([
+    ['Namn', 'Elsa'],
+    ['Tröjnr', '9'],
+  ])('a player without email and parent is shown when searching on %s', async (mode, text) => {
+    mockedSearch.mockResolvedValue([
+      makeUser({ id: 7, name: 'Elsa Berg', email: null, playerNumber: 9, teamName: 'F12' }),
+    ]);
+    const navigation = await renderSearch();
+
+    await fireEvent.press(screen.getByRole('radio', { name: mode }));
+    await searchFor(text);
+
+    expect(await screen.findByText('Spelare · F12')).toBeTruthy();
+    expectNoBrokenText();
+
+    await fireEvent.press(screen.getByText('Elsa Berg'));
+    expect(navigation.navigate).toHaveBeenCalledWith('PlayerView', { userId: 7 });
   });
 
   test('shirt number must be digits before Sök can be pressed', async () => {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { changeUserRole, getUser, resetPassword } from '../api/users';
+import { expectNoBrokenText } from '../test/expectNoBrokenText';
 import { makeNavigation, makeSession, makeUser } from '../test/userTestData';
 import UserDetailScreen from './UserDetailScreen';
 
@@ -65,6 +66,16 @@ describe('UserDetailScreen', () => {
     expect(screen.queryByText('Redigera spelare')).toBeNull();
     expect(screen.queryByText('Gör till tränare')).toBeNull();
     expect(screen.queryByLabelText('Ändra roll')).toBeNull();
+  });
+
+  test('a player without email and parent shows "Ingen e-post" instead of a link', async () => {
+    mockedGet.mockResolvedValue(makeUser({ id: 7, name: 'Elsa Berg', email: null, teamName: 'F12' }));
+    await renderDetail(7);
+
+    expect(await screen.findByText('Ingen e-post')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText('Förälder')).toBeNull();
+    expectNoBrokenText();
   });
 
   test('a player has "Redigera spelare", which opens the player profile', async () => {
