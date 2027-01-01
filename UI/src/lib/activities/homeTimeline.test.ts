@@ -55,15 +55,15 @@ describe('homeTimeline', () => {
       at('2026-12-05T10:00:00'), // week 2
       at('2026-12-10T17:30:00'), // week 3
     ];
-    expect(homeTimeline(items, NOW, 0).comingWeek).toHaveLength(1);
-    expect(homeTimeline(items, NOW, 1).comingWeek).toHaveLength(2);
-    expect(homeTimeline(items, NOW, 2).comingWeek).toHaveLength(3);
+    expect(homeTimeline(items, NOW, { extraWeeks: 0 }).comingWeek).toHaveLength(1);
+    expect(homeTimeline(items, NOW, { extraWeeks: 1 }).comingWeek).toHaveLength(2);
+    expect(homeTimeline(items, NOW, { extraWeeks: 2 }).comingWeek).toHaveLength(3);
   });
 
   it('tells whether "Visa fler" would show anything more', () => {
     const items = [at('2026-11-24T17:30:00'), at('2026-12-10T17:30:00')];
-    expect(homeTimeline(items, NOW, 0).hasMore).toBe(true);
-    expect(homeTimeline(items, NOW, 3).hasMore).toBe(false);
+    expect(homeTimeline(items, NOW, { extraWeeks: 0 }).hasMore).toBe(true);
+    expect(homeTimeline(items, NOW, { extraWeeks: 3 }).hasMore).toBe(false);
   });
 
   it('keeps a cancelled activity in place, so the player sees that it is cancelled', () => {
@@ -74,11 +74,17 @@ describe('homeTimeline', () => {
 
   it('gives no next activity and an empty week when nothing is upcoming', () => {
     expect(homeTimeline([at('2026-11-20T17:30:00')], NOW)).toEqual({
+      started: [],
       next: null,
       comingWeek: [],
       hasMore: false,
     });
-    expect(homeTimeline([], NOW)).toEqual({ next: null, comingWeek: [], hasMore: false });
+    expect(homeTimeline([], NOW)).toEqual({
+      started: [],
+      next: null,
+      comingWeek: [],
+      hasMore: false,
+    });
   });
 
   it('does not change the list it is given', () => {
@@ -86,5 +92,46 @@ describe('homeTimeline', () => {
     const copy = [...items];
     homeTimeline(items, NOW);
     expect(items).toEqual(copy);
+  });
+});
+
+describe('activities that have started', () => {
+  const ongoing = { startsAt: '2026-11-22T11:00:00', endsAt: '2026-11-22T12:30:00' };
+  const ended = { startsAt: '2026-11-22T10:00:00', endsAt: '2026-11-22T11:30:00' };
+  const locked = { attendanceLockedAt: '2026-11-22T11:40:00' };
+
+  it('shows an ongoing activity to everyone', () => {
+    expect(homeTimeline([ongoing], NOW).started).toEqual([{ activity: ongoing, ended: false }]);
+  });
+
+  it('shows one starting exactly now, and drops one ending exactly now', () => {
+    const startsNow = { ...ongoing, startsAt: '2026-11-22T12:00:00' };
+    const endsNow = { ...ongoing, endsAt: '2026-11-22T12:00:00' };
+    expect(homeTimeline([startsNow, endsNow], NOW).started.map((s) => s.activity)).toEqual([startsNow]);
+  });
+
+  it('keeps an ended activity for staff until attendance is saved', () => {
+    expect(homeTimeline([ended], NOW).started).toEqual([]);
+    expect(homeTimeline([ended], NOW, { forStaff: true }).started).toEqual([
+      { activity: ended, ended: true },
+    ]);
+    expect(homeTimeline([{ ...ended, ...locked }], NOW, { forStaff: true }).started).toEqual([]);
+  });
+
+  it('keeps an ended match for staff until the result is saved too', () => {
+    const match = { ...ended, ...locked, kind: 'match' as const, result: null };
+    expect(homeTimeline([match], NOW, { forStaff: true }).started).toHaveLength(1);
+    expect(homeTimeline([{ ...match, result: '3–1' }], NOW, { forStaff: true }).started).toEqual([]);
+  });
+
+  it('counts a match without an end time as two hours long', () => {
+    const match = (startsAt: string) => ({ startsAt, endsAt: null });
+    expect(homeTimeline([match('2026-11-22T10:01:00')], NOW).started).toHaveLength(1);
+    expect(homeTimeline([match('2026-11-22T10:00:00')], NOW).started).toHaveLength(0);
+  });
+
+  it('does not show a cancelled activity after its start', () => {
+    const cancelled = { ...ongoing, cancelled: true };
+    expect(homeTimeline([cancelled], NOW, { forStaff: true }).started).toEqual([]);
   });
 });

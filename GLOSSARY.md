@@ -115,11 +115,15 @@ _Avoid_: granted, rejected, accepted (sv: beviljad, avslagen, accepterad)
 ### Parts of the app
 
 **Start page / Startsida**:
-The first screen after logging in. It shows the next activity and the coming week.
+The first screen after logging in. It shows an ongoing activity first, then the next activity and the coming week.
 _Avoid_: home, home screen, hub, dashboard (sv: hem, hubb, dashboard). "Home" means a home match, see Home, Away.
 
+**Ongoing activity / Pågående aktivitet**:
+An activity that has started but not ended. It is at the top of the start page, marked "Pågår nu". For a coach it stays there after it has ended, until attendance (and a match's result) is saved, but not past midnight.
+_Avoid_: current, active, live (sv: aktuell, aktiv, live)
+
 **Next activity / Nästa aktivitet**:
-The upcoming activity closest in time, shown at the top of the start page.
+The upcoming activity closest in time. It is at the top of the start page when no activity is ongoing.
 
 **Coming week / Kommande vecka**:
 The activities in the seven days after the next activity. "Visa fler" adds seven more days.

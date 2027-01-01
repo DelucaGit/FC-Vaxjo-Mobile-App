@@ -83,8 +83,8 @@ export default function ScheduleScreen({ navigation }: Props) {
   const loaded = noChild || data != null;
   const timeline =
     data && !noChild
-      ? homeTimeline(data.activities, data.now, extraWeeks)
-      : { next: null, comingWeek: [], hasMore: false };
+      ? homeTimeline(data.activities, data.now, { extraWeeks })
+      : { started: [], next: null, comingWeek: [], hasMore: false };
   const forName =
     isParent && picker.children.length > 1 && picker.child ? firstName(picker.child.name) : undefined;
 
