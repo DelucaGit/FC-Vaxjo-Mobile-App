@@ -8,7 +8,7 @@ type Props = {
   onPress?: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
-  /** Full width. */
+  /** Full width, also in a row such as the bottom bar (two in a row share it). */
   block?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  block: { alignSelf: 'stretch' },
+  block: { alignSelf: 'stretch', flexGrow: 1 },
   disabled: { opacity: 0.4 },
   underline: { textDecorationLine: 'underline' },
 });

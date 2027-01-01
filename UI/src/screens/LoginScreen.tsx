@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Field } from '../components/ui';
@@ -38,11 +38,9 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root}>
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    // Outermost, as in Screen: it measures from the top of the window.
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
+      <SafeAreaView style={styles.root}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Image source={logo} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text accessibilityRole="header" style={styles.title}>
@@ -69,8 +67,8 @@ export default function LoginScreen() {
             <Button title="Logga in" onPress={onLogin} disabled={!canLogin} block />
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 

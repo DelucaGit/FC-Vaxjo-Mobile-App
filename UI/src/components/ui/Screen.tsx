@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Menu } from 'lucide-react-native';
 import { useMenu, useProfileMenu } from '../../navigation/menuContext';
@@ -49,88 +58,89 @@ export function Screen({
   const profile = useProfileMenu();
 
   return (
-    <SafeAreaView edges={['top']} style={styles.root}>
-      <View style={styles.header}>
-        {/* Left: the menu button on a menu page, the back arrow on a pushed page. */}
-        {showMenu ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Öppna meny"
-            onPress={menu?.openMenu}
-            hitSlop={8}
-            style={[styles.round, styles.menuButton]}
-          >
-            <Menu size={sizes.icon - 2} color={colors.text} strokeWidth={2} />
-          </Pressable>
-        ) : null}
-        {onBack && !showMenu ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tillbaka"
-            onPress={onBack}
-            hitSlop={8}
-            style={styles.round}
-          >
-            <ChevronLeft size={sizes.icon - 2} color={colors.text} strokeWidth={2} />
-          </Pressable>
-        ) : (
-          <View style={styles.brand}>
-            <Image
-              source={logo}
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel="FC Växjö"
-              accessibilityIgnoresInvertColors
-              style={styles.logo}
-            />
-            {/* Hidden from screen readers: the logo already says "FC Växjö". */}
-            <Text
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              numberOfLines={1}
-              style={styles.brandName}
+    // Outermost, because it measures from the top of the window. Android does not make room for
+    // the keyboard by itself when the app draws edge to edge, so both systems need "padding".
+    <KeyboardAvoidingView behavior="padding" style={styles.root}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
+        <View style={styles.header}>
+          {/* Left: the menu button on a menu page, the back arrow on a pushed page. */}
+          {showMenu ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Öppna meny"
+              onPress={menu?.openMenu}
+              hitSlop={8}
+              style={[styles.round, styles.menuButton]}
             >
-              FC Växjö
-            </Text>
-          </View>
-        )}
-        {/* Right: the title takes the space that is left, and it is the part that shrinks ("…"). */}
-        <Text accessibilityRole="header" numberOfLines={1} style={[type.screenTitle, styles.title]}>
-          {title}
-        </Text>
-        {right ? <View style={styles.right}>{right}</View> : null}
-        {profile ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Öppna profilmeny"
-            onPress={profile.openProfileMenu}
-            hitSlop={8}
-            style={[styles.round, styles.initials]}
+              <Menu size={sizes.icon - 2} color={colors.text} strokeWidth={2} />
+            </Pressable>
+          ) : null}
+          {onBack && !showMenu ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tillbaka"
+              onPress={onBack}
+              hitSlop={8}
+              style={styles.round}
+            >
+              <ChevronLeft size={sizes.icon - 2} color={colors.text} strokeWidth={2} />
+            </Pressable>
+          ) : (
+            <View style={styles.brand}>
+              <Image
+                source={logo}
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel="FC Växjö"
+                accessibilityIgnoresInvertColors
+                style={styles.logo}
+              />
+            </View>
+          )}
+          {/* Right: the title takes the space that is left, and gets a little smaller on a narrow phone. */}
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[type.screenTitle, styles.title]}
           >
-            <Text style={styles.initialsText}>{profile.initials}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+            {title}
+          </Text>
+          {right ? <View style={styles.right}>{right}</View> : null}
+          {profile ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Öppna profilmeny"
+              onPress={profile.openProfileMenu}
+              hitSlop={8}
+              style={[styles.round, styles.initials]}
+            >
+              <Text style={styles.initialsText}>{profile.initials}</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
-      {/* A wrapper, so the overlay covers the content area but not the header or bottom bar. */}
-      <View style={styles.body}>
-        {scroll ? (
-          <ScrollView
-            style={styles.content}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={refresh ? pullToRefresh(refresh) : undefined}
-            testID="screen-scroll"
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={styles.content}>{children}</View>
-        )}
-        {overlay}
-      </View>
+        {/* A wrapper, so the overlay covers the content area but not the header or bottom bar. */}
+        <View style={styles.body}>
+          {scroll ? (
+            <ScrollView
+              style={styles.content}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={refresh ? pullToRefresh(refresh) : undefined}
+              testID="screen-scroll"
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={styles.content}>{children}</View>
+          )}
+          {overlay}
+        </View>
 
-      {bottom ? <View style={styles.bottom}>{bottom}</View> : null}
-    </SafeAreaView>
+        {bottom ? <View style={styles.bottom}>{bottom}</View> : null}
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -175,11 +185,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // flexShrink 0: the logo and name never get squeezed; the title gives way instead.
+  // The logo stands alone, without the club's name, so the title has room for "Tidigare aktiviteter".
   menuButton: { marginRight: spacing.md },
   brand: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   logo: { width: 32, height: 32 },
-  brandName: { ...type.heading, marginLeft: spacing.sm },
   // flex 1 + minWidth 0: the title fills the free space and can shrink below its text width.
   title: { flex: 1, minWidth: 0, marginLeft: spacing.md, textAlign: 'right' },
   right: { marginLeft: spacing.sm },

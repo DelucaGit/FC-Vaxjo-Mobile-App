@@ -10,6 +10,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
+import { useBottomInset } from '../../hooks/useBottomInset';
 import { colors, radii, radius, shadows, sizes, spacing, type } from '../../theme';
 
 type FieldProps = Omit<TextInputProps, 'style'> & {
@@ -71,6 +72,7 @@ export function SelectField<T extends string | number>({
   disabled = false,
 }: SelectFieldProps<T>) {
   const [open, setOpen] = useState(false);
+  const bottomInset = useBottomInset();
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -92,7 +94,7 @@ export function SelectField<T extends string | number>({
 
       <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.overlay} onPress={() => setOpen(false)} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: spacing.lg + bottomInset }]}>
           <Text style={[type.sectionLabel, styles.sheetTitle]}>{label}</Text>
           <ScrollView>
             {options.map((option) => (
@@ -145,7 +147,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.sheet,
     borderTopRightRadius: radii.sheet,
-    paddingBottom: spacing.lg,
     ...shadows.raised,
   },
   sheetTitle: { padding: spacing.page },

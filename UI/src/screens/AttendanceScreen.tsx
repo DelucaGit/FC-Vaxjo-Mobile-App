@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Lock } from 'lucide-react-native';
 import type { AttendanceRow } from '../api/trainings';
 import { attendanceApi, type ActivityHeader } from '../lib/activities/attendanceApi';
 import {
   countStatuses,
+  hasChangedMarks,
   marksToSave,
   toggled,
   withDefaultPresent,
@@ -35,6 +37,8 @@ type Props = NativeStackScreenProps<AppStackParamList, 'Attendance'>;
 type Loaded = {
   header: ActivityHeader;
   rows: AttendanceRow[];
+  /** The rows as they were when the list was loaded, to see if the coach has changed anything. */
+  loadedRows: AttendanceRow[];
   /**
    * Issue #124: marking opens 30 min before start. The API has the same rule and decides.
    * Checked once when the screen loads; reopening the screen checks again.
@@ -55,12 +59,17 @@ export default function AttendanceScreen({ navigation, route }: Props) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  /** What the coach tried to do with unsaved marks. Runs if they choose to drop the marks. */
+  const [afterDiscard, setAfterDiscard] = useState<(() => void) | null>(null);
+
   const load = useCallback(async (): Promise<Loaded> => {
     const [header, loadedRows] = await Promise.all([api.loadHeader(), api.list()]);
+    // Open list: unmarked players are shown (and later saved) as Närvarande.
+    const rows = header.lockedAt == null ? withDefaultPresent(loadedRows) : loadedRows;
     return {
       header,
-      // Open list: unmarked players are shown (and later saved) as Närvarande.
-      rows: header.lockedAt == null ? withDefaultPresent(loadedRows) : loadedRows,
+      rows,
+      loadedRows: rows,
       windowOpen: isAttendanceOpen(header.start),
     };
   }, [api]);
@@ -75,6 +84,17 @@ export default function AttendanceScreen({ navigation, route }: Props) {
   // A locked list only holds saved rows. After an automatic lock, unmarked players are left out.
   const visibleRows = locked ? rows.filter((row) => row.status !== null) : rows;
   const counts = countStatuses(visibleRows);
+  const unsaved = !locked && data != null && hasChangedMarks(data.loadedRows, data.rows);
+
+  // The header arrow, Android's back button and the back swipe all end up here.
+  usePreventRemove(unsaved, ({ data: leaving }) => {
+    setAfterDiscard(() => () => navigation.dispatch(leaving.action));
+  });
+  const guardedRefresh = {
+    refreshing: refresh.refreshing,
+    onRefresh: () =>
+      unsaved ? setAfterDiscard(() => refresh.onRefresh) : refresh.onRefresh(),
+  };
 
   /** Local only. Nothing is sent until "Spara". */
   function toggle(playerId: number) {
@@ -151,7 +171,7 @@ export default function AttendanceScreen({ navigation, route }: Props) {
   );
 
   return (
-    <Screen title="Närvaro" onBack={back} bottom={bottom} refresh={refresh}>
+    <Screen title="Närvaro" onBack={back} bottom={bottom} refresh={guardedRefresh}>
       <View style={styles.head}>
         <DateText start={header.start} end={header.end} />
         <Text style={type.heading}>{header.title}</Text>
@@ -192,6 +212,17 @@ export default function AttendanceScreen({ navigation, route }: Props) {
         confirmLabel="Spara"
         onConfirm={() => void saveAndLock()}
         onCancel={() => setConfirmOpen(false)}
+      />
+      <Confirm
+        visible={afterDiscard !== null}
+        title="Fortsätta utan att spara?"
+        message="Dina markeringar är inte sparade och försvinner."
+        confirmLabel="Fortsätt utan att spara"
+        onConfirm={() => {
+          setAfterDiscard(null);
+          afterDiscard?.();
+        }}
+        onCancel={() => setAfterDiscard(null)}
       />
     </Screen>
   );

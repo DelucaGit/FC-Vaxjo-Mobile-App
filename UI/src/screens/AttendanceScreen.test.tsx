@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { readErrorMessage } from '../api/http';
 import * as matches from '../api/matches';
 import * as trainings from '../api/trainings';
@@ -20,6 +20,16 @@ jest.mock('../api/matches', () => ({
   markMatchAttendance: jest.fn(),
   lockMatchAttendance: jest.fn(),
 }));
+
+/** The guard against leaving. Real navigation is not part of these tests, so they play its role. */
+let guard: { active: boolean; tryToLeave: () => void };
+const leaveAction = { type: 'GO_BACK' };
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (active: boolean, onBlocked: (e: { data: { action: object } }) => void) => {
+    guard = { active, tryToLeave: () => onBlocked({ data: { action: leaveAction } }) };
+  },
+}));
+const dispatch = jest.fn();
 
 const t = jest.mocked(trainings);
 const m = jest.mocked(matches);
@@ -62,9 +72,9 @@ function rows(): AttendanceRow[] {
 }
 
 function renderScreen(kind: 'training' | 'match' = 'training', id = 5) {
-  const navigation = { goBack: jest.fn() };
+  const navigation = { goBack: jest.fn(), dispatch };
   const route = { key: 'Attendance-1', name: 'Attendance' as const, params: { kind, id } };
-  // Only goBack is used by the screen.
+  // Only goBack and dispatch are used by the screen.
   return render(<AttendanceScreen navigation={navigation as never} route={route} />);
 }
 
@@ -423,4 +433,59 @@ test('a failed refresh shows the same Swedish message', async () => {
   expect(
     await screen.findByText('Den här funktionen är inte tillgänglig för din roll än.'),
   ).toBeTruthy();
+});
+
+describe('unsaved marks', () => {
+  const question = 'Fortsätta utan att spara?';
+
+  test('nothing is asked before the coach has changed a mark, or when it is changed back', async () => {
+    await renderScreen();
+    await screen.findByText('Fotbollsträning');
+    expect(guard.active).toBe(false);
+
+    await tap('Bo Ek');
+    expect(guard.active).toBe(true);
+    await tap('Bo Ek');
+    expect(guard.active).toBe(false);
+  });
+
+  test('leaving asks first; Avbryt keeps the marks and Fortsätt leaves', async () => {
+    await renderScreen();
+    await screen.findByText('Fotbollsträning');
+    await tap('Bo Ek');
+
+    await act(async () => guard.tryToLeave());
+    expect(screen.getByText(question)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Avbryt' }));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(player(12).getByText('Frånvarande')).toBeTruthy();
+
+    await act(async () => guard.tryToLeave());
+    await fireEvent.press(screen.getByRole('button', { name: 'Fortsätt utan att spara' }));
+    expect(dispatch).toHaveBeenCalledWith(leaveAction);
+  });
+
+  test('pulling the list down asks before the marks are replaced', async () => {
+    await renderScreen();
+    await screen.findByText('Fotbollsträning');
+    await tap('Bo Ek');
+
+    await pullToRefresh();
+    expect(screen.getByText(question)).toBeTruthy();
+    expect(t.listTrainingAttendance).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Fortsätt utan att spara' }));
+    await waitFor(() => expect(player(12).getByText('Närvarande')).toBeTruthy());
+    expect(t.listTrainingAttendance).toHaveBeenCalledTimes(2);
+  });
+
+  test('a saved and locked list can be left freely', async () => {
+    await renderScreen();
+    await screen.findByText('Fotbollsträning');
+    await tap('Bo Ek');
+    await pressSpara();
+    await confirmSave();
+    await screen.findByText('Närvaro låst');
+    expect(guard.active).toBe(false);
+  });
 });

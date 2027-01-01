@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useBottomInset } from '../../hooks/useBottomInset';
 import { colors, radii, shadows, spacing, type } from '../../theme';
 import { Button } from './Button';
 
@@ -16,9 +17,10 @@ type Props = {
 
 /** A dialog that slides up from the bottom (spec section 4). */
 export function Confirm({ visible, title, message, confirmLabel, onConfirm, onCancel }: Props) {
+  const bottomInset = useBottomInset();
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingBottom: spacing.lg + bottomInset }]}>
         <Pressable
           testID="confirm-overlay"
           accessibilityLabel="Stäng"
@@ -43,7 +45,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     padding: spacing.page,
-    paddingBottom: spacing.lg,
     backgroundColor: colors.overlay,
   },
   // Prototype `.sheet`: a white card with large round corners and a soft shadow.
