@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
@@ -15,15 +16,20 @@ import { colors, radii, radius, shadows, sizes, spacing, type } from '../../them
 
 type FieldProps = Omit<TextInputProps, 'style'> & {
   label: string;
+  /** Marks the field as the one to correct. The page shows the message itself. */
+  invalid?: boolean;
+  /** For moving the cursor here: `ref.current?.focus()`. */
+  ref?: Ref<TextInputInstance>;
 };
 
 /** Label above a 52 px input. The border turns red-brand while the field has focus. */
-export function Field({ label, onFocus, onBlur, multiline, ...input }: FieldProps) {
+export function Field({ label, onFocus, onBlur, multiline, invalid = false, ref, ...input }: FieldProps) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        ref={ref}
         accessibilityLabel={label}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
@@ -37,7 +43,7 @@ export function Field({ label, onFocus, onBlur, multiline, ...input }: FieldProp
           setFocused(false);
           onBlur?.(e);
         }}
-        style={[styles.input, multiline && styles.multiline, focused && styles.focused]}
+        style={[styles.input, multiline && styles.multiline, focused && styles.focused, invalid && styles.invalid]}
       />
     </View>
   );
@@ -138,6 +144,7 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 96, paddingVertical: spacing.md },
   // Focus: primary border plus a ring. The ring is a wider border, not a shadow.
   focused: { borderColor: colors.primary, borderWidth: 2, paddingHorizontal: spacing.page - 1 },
+  invalid: { borderColor: colors.danger, borderWidth: 2, paddingHorizontal: spacing.page - 1 },
   select: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   placeholder: { color: colors.textMuted },

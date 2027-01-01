@@ -26,10 +26,13 @@ const fakePassword = (n: string) => `Tmp-${n}`;
 
 const goBack = jest.fn();
 const isFocused = jest.fn(() => true);
+/** False when the page was opened from the menu: it is then the first page. */
+const canGoBack = jest.fn(() => true);
+const replace = jest.fn();
 
 async function renderScreen() {
   const props = {
-    navigation: { goBack, isFocused },
+    navigation: { goBack, isFocused, canGoBack, replace },
     route: { key: 'NewUser', name: 'NewUser', params: undefined },
   } as unknown as ComponentProps<typeof NewUserScreen>;
   await render(<NewUserScreen {...props} />);
@@ -261,6 +264,21 @@ describe('NewUserScreen', () => {
       await screen.findByText('Den här funktionen är inte tillgänglig för din roll än.'),
     ).toBeTruthy();
     expect(screen.queryByText('Konto skapat')).toBeNull();
+    expect(goBack).not.toHaveBeenCalled();
+  });
+
+  test('opened from the menu, Klar goes to Användare', async () => {
+    canGoBack.mockReturnValueOnce(false);
+    (createUser as jest.Mock).mockResolvedValue(
+      makeUser({ id: 52, name: 'Eva Ek', roleName: 'PARENT', temporaryPassword: fakePassword('1111') }),
+    );
+    await renderScreen();
+    await fillBase('Eva Ek');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Förälder' }));
+    await fireEvent.press(saveButton());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Klar' }));
+
+    expect(replace).toHaveBeenCalledWith('Users');
     expect(goBack).not.toHaveBeenCalled();
   });
 });

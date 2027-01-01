@@ -4,6 +4,7 @@ import { listMyTeams, listTeamPlayers, listTeams } from '../api/teams';
 import { createUser, listUsers } from '../api/users';
 import { ToastProvider } from '../components/ui';
 import { makeUser } from '../test/userTestData';
+import { colors } from '../theme';
 import NewPlayerScreen from './NewPlayerScreen';
 
 jest.mock('../api/teams', () => ({
@@ -38,6 +39,11 @@ async function renderScreen(teamId?: number) {
   await render(<NewPlayerScreen {...screenProps(teamId)} />);
 }
 
+/** E-post, telefon and förälder are behind this. */
+async function openMore() {
+  await fireEvent.press(await screen.findByRole('button', { name: /^Fler uppgifter/ }));
+}
+
 async function fillPlayer() {
   await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
   await fireEvent.changeText(screen.getByLabelText('E-post (valfri)'), 'ida@example.com');
@@ -64,6 +70,7 @@ describe('NewPlayerScreen', () => {
     ]);
 
     await renderScreen(1);
+    await openMore();
 
     expect(await screen.findByText('Bo Ek')).toBeTruthy();
     expect(screen.getAllByText('Anna Lind')).toHaveLength(1);
@@ -107,6 +114,7 @@ describe('NewPlayerScreen', () => {
     ]);
 
     await renderScreen();
+    await openMore();
 
     (createUser as jest.Mock).mockResolvedValue(
       makeUser({
@@ -178,6 +186,7 @@ describe('NewPlayerScreen', () => {
           <NewPlayerScreen {...screenProps(1)} />
         </ToastProvider>,
       );
+      await openMore();
       await screen.findByText('Anna Lind');
       expect(saveButton()).toBeDisabled(); // no name yet
       await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
@@ -281,6 +290,7 @@ describe('NewPlayerScreen', () => {
     (createUser as jest.Mock).mockRejectedValue(new Error('Det gick inte att skapa användaren.'));
 
     await renderScreen(1);
+    await openMore();
     await screen.findByText('Anna Lind');
     await fillPlayer();
     await fireEvent.press(screen.getByTestId('parent-20'));
@@ -288,5 +298,72 @@ describe('NewPlayerScreen', () => {
 
     expect(await screen.findByText('Det gick inte att skapa användaren.')).toBeTruthy();
     expect(goBack).not.toHaveBeenCalled();
+  });
+
+  describe('adding a whole team', () => {
+    const addAnother = () => screen.getByRole('button', { name: 'Spara och lägg till en till' });
+
+    beforeEach(async () => {
+      (listMyTeams as jest.Mock).mockResolvedValue([{ id: 1, name: 'P12 Alfa' }]);
+      (listTeamPlayers as jest.Mock).mockResolvedValue([]);
+      (createUser as jest.Mock).mockResolvedValue(
+        makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: null }),
+      );
+      await render(
+        <ToastProvider>
+          <NewPlayerScreen {...screenProps(1)} />
+        </ToastProvider>,
+      );
+      await screen.findByLabelText('Namn');
+    });
+
+    test('shows only name and shirt number first when there is one team', () => {
+      expect(screen.getByLabelText('Tröjnummer (valfritt)')).toBeTruthy();
+      expect(screen.queryByLabelText('E-post (valfri)')).toBeNull();
+      expect(screen.queryByText('Förälder (valfri)')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Lag' })).toBeNull();
+    });
+
+    test('Spara och lägg till en till saves, empties the form and stays', async () => {
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
+      await fireEvent.changeText(screen.getByLabelText('Tröjnummer (valfritt)'), '7');
+      await fireEvent.press(addAnother());
+
+      expect(await screen.findByText('Ida Ek är tillagd')).toBeTruthy();
+      expect(goBack).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Namn')).toHaveDisplayValue('');
+      expect(screen.getByLabelText('Tröjnummer (valfritt)')).toHaveDisplayValue('');
+
+      // The next player goes to the same team.
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Bo Ek');
+      await fireEvent.press(addAnother());
+      expect(createUser).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'Bo Ek', playerNumber: null, teamId: 1 }),
+      );
+    });
+
+    test('a new password is shown first, and Klar opens an empty form', async () => {
+      (createUser as jest.Mock).mockResolvedValue(
+        makeUser({ id: 50, name: 'Ida Ek', temporaryPassword: fakePassword('1234') }),
+      );
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
+      await fireEvent.press(addAnother());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Klar' }));
+
+      expect(goBack).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Namn')).toHaveDisplayValue('');
+    });
+
+    test('a taken shirt number shows the message and keeps what was typed', async () => {
+      (createUser as jest.Mock).mockRejectedValue(new Error('Tröjnumret används redan.'));
+      await fireEvent.changeText(screen.getByLabelText('Namn'), 'Ida Ek');
+      await fireEvent.changeText(screen.getByLabelText('Tröjnummer (valfritt)'), '7');
+      await fireEvent.press(addAnother());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Tröjnumret används redan.');
+      expect(screen.getByLabelText('Tröjnummer (valfritt)')).toHaveStyle({ borderColor: colors.danger });
+      expect(screen.getByLabelText('Namn')).toHaveDisplayValue('Ida Ek');
+      expect(addAnother()).toBeEnabled();
+    });
   });
 });

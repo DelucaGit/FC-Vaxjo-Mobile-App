@@ -14,6 +14,7 @@ import { ChevronLeft, Menu } from 'lucide-react-native';
 import { useMenu, useProfileMenu } from '../../navigation/menuContext';
 import { colors, radii, sizes, spacing, type } from '../../theme';
 import type { RefreshState } from '../../hooks/useRefresh';
+import { ErrorText } from './ErrorText';
 
 const logo = require('../../../assets/fc-logo.png');
 
@@ -25,6 +26,8 @@ type Props = {
   right?: ReactNode;
   /** Fixed bar under the content, e.g. one or two buttons. */
   bottom?: ReactNode;
+  /** An error right above `bottom`, so it is seen wherever the page is scrolled. */
+  bottomError?: string | null;
   /** Floats on top of the content and does not scroll with it, e.g. a `FabMenu`. */
   overlay?: ReactNode;
   /** Set to false when the content scrolls by itself (a FlatList). */
@@ -46,6 +49,7 @@ export function Screen({
   onBack,
   right,
   bottom,
+  bottomError = null,
   overlay,
   scroll = true,
   refresh,
@@ -138,6 +142,7 @@ export function Screen({
           {overlay}
         </View>
 
+        <ErrorText message={bottomError} />
         {bottom ? <View style={styles.bottom}>{bottom}</View> : null}
       </SafeAreaView>
     </KeyboardAvoidingView>
