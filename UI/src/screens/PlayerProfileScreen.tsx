@@ -15,7 +15,7 @@ import {
   useToast,
 } from '../components/ui';
 import { useScreenDataOnMount } from '../hooks/useScreenData';
-import { parseShirtNumber } from '../lib/players/errors';
+import { isShirtTaken, parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -142,6 +142,7 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
     <Screen
       title="Spelare"
       onBack={() => navigation.goBack()}
+      bottomError={error}
       bottom={<Button title="Spara" block disabled={!valid || busy} onPress={save} />}
     >
       <View style={styles.fields}>
@@ -163,6 +164,7 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
         />
         <Field
           label="Tröjnummer (valfritt)"
+          invalid={isShirtTaken(error)}
           value={shirt}
           onChangeText={(shirt) => update({ shirt })}
           keyboardType="number-pad"
@@ -203,8 +205,6 @@ function PlayerProfileForm({ player, teams, navigation }: FormProps) {
           </View>
         </>
       ) : null}
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.fields}>
         <Button

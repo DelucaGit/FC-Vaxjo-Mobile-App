@@ -27,7 +27,7 @@ import {
   useToast,
 } from '../components/ui';
 import { useScreenDataOnMount } from '../hooks/useScreenData';
-import { parseShirtNumber } from '../lib/players/errors';
+import { isShirtTaken, parseShirtNumber } from '../lib/players/errors';
 import { loadVisibleTeams } from '../lib/players/teams';
 import type { AppStackParamList } from '../navigation/types';
 import { colors, spacing, type } from '../theme';
@@ -103,6 +103,15 @@ export default function NewUserScreen({ navigation }: Props) {
     setValues((current) => ({ ...current, ...change }));
   }
 
+  /** From the menu this is the first page, so there is nothing to go back to. */
+  function leave() {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.replace('Users');
+    }
+  }
+
   async function save() {
     if (request == null) return;
     setSaving(true);
@@ -112,8 +121,8 @@ export default function NewUserScreen({ navigation }: Props) {
       toast.show('Användaren är skapad');
       const accounts = createdAccounts(user);
       if (accounts.length === 0) {
-        // The user may have left while it was saving. Then goBack would close another screen.
-        if (navigation.isFocused()) navigation.goBack();
+        // The user may have left while it was saving. Then leave would close another screen.
+        if (navigation.isFocused()) leave();
         return;
       }
       setCreated(accounts);
@@ -124,13 +133,14 @@ export default function NewUserScreen({ navigation }: Props) {
   }
 
   if (created) {
-    return <CreatedAccounts accounts={created} onDone={() => navigation.goBack()} />;
+    return <CreatedAccounts accounts={created} onDone={leave} />;
   }
 
   return (
     <Screen
       title="Ny användare"
       onBack={() => navigation.goBack()}
+      bottomError={error}
       bottom={<Button title="Spara" block disabled={!valid || saving} onPress={save} />}
     >
       <View style={styles.fields}>
@@ -176,6 +186,7 @@ export default function NewUserScreen({ navigation }: Props) {
             />
             <Field
               label="Tröjnummer (valfritt)"
+              invalid={isShirtTaken(error)}
               value={values.shirt}
               onChangeText={(shirt) => update({ shirt })}
               keyboardType="number-pad"
@@ -194,8 +205,6 @@ export default function NewUserScreen({ navigation }: Props) {
           />
         </>
       ) : null}
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
     </Screen>
   );
 }
@@ -205,5 +214,4 @@ const styles = StyleSheet.create({
   // Same look as the label inside Field.
   field: { gap: spacing.xs },
   label: { ...type.meta, color: colors.text },
-  error: { ...type.body, color: colors.warning, padding: spacing.page },
 });
