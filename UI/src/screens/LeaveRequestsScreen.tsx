@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   approveLeaveRequest,
   denyLeaveRequest,
@@ -20,6 +20,7 @@ import {
   useToast,
 } from '../components/ui';
 import { errorMessage } from '../lib/errorMessage';
+import { useBottomInset } from '../hooks/useBottomInset';
 import { useScreenData } from '../hooks/useScreenData';
 import { LeaveAction } from '../components/home';
 import { activityDateLabel } from '../lib/dates';
@@ -57,6 +58,7 @@ function firstName(request: LeaveRequest): string {
  */
 export default function LeaveRequestsScreen() {
   const toast = useToast();
+  const bottomInset = useBottomInset();
   // Reload on focus, so a request sent meanwhile shows up when the page is opened again.
   const { data: requests, error, refresh, setData: setRequests } = useScreenData(loadPending);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -141,29 +143,31 @@ export default function LeaveRequestsScreen() {
         animationType="slide"
         onRequestClose={() => setToDeny(null)}
       >
-        <View style={styles.sheetRoot}>
-          <Pressable
-            accessibilityLabel="Stäng"
-            style={StyleSheet.absoluteFill}
-            onPress={() => setToDeny(null)}
-          />
-          <View style={styles.sheet}>
-            <Text style={type.heading}>
-              {toDeny ? `Neka ledighet för ${firstName(toDeny)}?` : ''}
-            </Text>
-            <Field
-              label="Kommentar"
-              placeholder="Kort kommentar (frivilligt)"
-              value={note}
-              onChangeText={setNote}
-              autoComplete="off"
+        <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
+          <View style={[styles.sheetRoot, { paddingBottom: spacing.lg + bottomInset }]}>
+            <Pressable
+              accessibilityLabel="Stäng"
+              style={StyleSheet.absoluteFill}
+              onPress={() => setToDeny(null)}
             />
-            <View style={styles.sheetButtons}>
-              <Button title="Neka" variant="danger" onPress={deny} block />
-              <Button title="Avbryt" variant="secondary" onPress={() => setToDeny(null)} block />
+            <View style={styles.sheet}>
+              <Text style={type.heading}>
+                {toDeny ? `Neka ledighet för ${firstName(toDeny)}?` : ''}
+              </Text>
+              <Field
+                label="Kommentar"
+                placeholder="Kort kommentar (frivilligt)"
+                value={note}
+                onChangeText={setNote}
+                autoComplete="off"
+              />
+              <View style={styles.sheetButtons}>
+                <Button title="Neka" variant="danger" onPress={deny} block />
+                <Button title="Avbryt" variant="secondary" onPress={() => setToDeny(null)} block />
+              </View>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );
@@ -172,11 +176,11 @@ export default function LeaveRequestsScreen() {
 const styles = StyleSheet.create({
   error: { ...type.meta, color: colors.warning, padding: spacing.page },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  keyboard: { flex: 1 },
   sheetRoot: {
     flex: 1,
     justifyContent: 'flex-end',
     padding: spacing.page,
-    paddingBottom: spacing.lg,
     backgroundColor: colors.overlay,
   },
   sheet: {

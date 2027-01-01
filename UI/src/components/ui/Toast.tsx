@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useBottomInset } from '../../hooks/useBottomInset';
 import { colors, fonts, radius, sizes, spacing, type } from '../../theme';
 
 /** How long a message stays on screen. */
@@ -54,8 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastMessage({ text }: { text: string }) {
-  // Read the context directly: it is null in tests without a SafeAreaProvider, instead of throwing.
-  const insetBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const insetBottom = useBottomInset();
   return (
     <View
       style={[styles.wrap, { bottom: insetBottom + sizes.tabBar + spacing.sm }]}

@@ -42,3 +42,12 @@ export function countStatuses(rows: AttendanceRow[]): Counts {
   }
   return counts;
 }
+
+/** True when some player's mark differs between the two lists. */
+export function hasChangedMarks(
+  before: readonly AttendanceRow[],
+  after: readonly AttendanceRow[],
+): boolean {
+  const statusBefore = new Map(before.map((row) => [row.playerUserId, row.status]));
+  return after.some((row) => row.status !== statusBefore.get(row.playerUserId));
+}
