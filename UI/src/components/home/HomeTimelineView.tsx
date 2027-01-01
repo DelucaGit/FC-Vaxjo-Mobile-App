@@ -3,9 +3,12 @@ import { colors, fonts, spacing, type } from '../../theme';
 import { Empty } from '../ui';
 import { ActivityCard } from './ActivityCard';
 import type { Aktivitet } from '../../lib/activities/aktivitet';
+import type { StartedActivity } from '../../lib/activities/homeTimeline';
 import { NextActivityCard } from './NextActivityCard';
 
 type Props = {
+  /** Ongoing activities, and ended ones the coach is not done with. Shown first. */
+  started: StartedActivity<Aktivitet>[];
   next: Aktivitet | null;
   comingWeek: Aktivitet[];
   hasMore: boolean;
@@ -16,13 +19,16 @@ type Props = {
   teamName?: string;
   forName?: string;
   onPressActivity?: (activity: Aktivitet) => void;
+  /** Coach only: shows "Ta närvaro" on a started activity whose attendance is not saved. */
+  onTakeAttendance?: (activity: Aktivitet) => void;
 };
 
 /**
- * The start page body: Nästa aktivitet, then Kommande vecka and "Visa fler".
+ * The start page body: what is going on now, or else Nästa aktivitet, then Kommande vecka and "Visa fler".
  * Takes the result of `homeTimeline`, so player, parent and coach pages look the same.
  */
 export function HomeTimelineView({
+  started,
   next,
   comingWeek,
   hasMore,
@@ -31,25 +37,47 @@ export function HomeTimelineView({
   teamName,
   forName,
   onPressActivity,
+  onTakeAttendance,
 }: Props) {
   const pressFor = (activity: Aktivitet) =>
     onPressActivity ? () => onPressActivity(activity) : undefined;
-  if (!next) {
+  const attendanceFor = (activity: Aktivitet) =>
+    onTakeAttendance && activity.attendanceLockedAt === null
+      ? () => onTakeAttendance(activity)
+      : undefined;
+  const hasStarted = started.length > 0;
+  // Only one kind of large card at a time: the next activity is a normal card while one is ongoing.
+  const cards = hasStarted && next ? [next, ...comingWeek] : comingWeek;
+
+  if (!next && !hasStarted) {
     return <Empty text="Inga kommande aktiviteter" />;
   }
   return (
     <>
-      <NextActivityCard
-        activity={next}
-        teamName={teamName}
-        forName={forName}
-        onPress={pressFor(next)}
-      />
+      {started.map(({ activity, ended }) => (
+        <NextActivityCard
+          key={activity.key}
+          activity={activity}
+          heading={ended ? 'Avslutad i dag' : 'Pågår nu'}
+          teamName={teamName}
+          forName={forName}
+          onPress={pressFor(activity)}
+          onTakeAttendance={attendanceFor(activity)}
+        />
+      ))}
+      {next && !hasStarted ? (
+        <NextActivityCard
+          activity={next}
+          teamName={teamName}
+          forName={forName}
+          onPress={pressFor(next)}
+        />
+      ) : null}
       <Text style={styles.heading}>
-        {extraWeeks === 0 ? 'Kommande vecka' : 'Kommande aktiviteter'}
+        {extraWeeks === 0 && !hasStarted ? 'Kommande vecka' : 'Kommande aktiviteter'}
       </Text>
-      {comingWeek.length === 0 ? <Text style={styles.hint}>Inget mer inplanerat just nu.</Text> : null}
-      {comingWeek.map((activity) => (
+      {cards.length === 0 ? <Text style={styles.hint}>Inget mer inplanerat just nu.</Text> : null}
+      {cards.map((activity) => (
         <ActivityCard
           key={activity.key}
           activity={activity}

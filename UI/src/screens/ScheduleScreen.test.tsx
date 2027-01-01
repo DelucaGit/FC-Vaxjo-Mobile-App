@@ -314,3 +314,17 @@ describe('Opening an activity', () => {
     });
   });
 });
+
+test('an ongoing training is shown as Pågår nu, without Ta närvaro, and one that has ended is not', async () => {
+  mockTrainings.mockResolvedValue([
+    makeMyTraining({ id: 1, startsAt: '2026-11-22T11:30:00', endsAt: '2026-11-22T13:00:00' }),
+    makeMyTraining({ id: 2, startsAt: '2026-11-22T09:00:00', endsAt: '2026-11-22T10:30:00' }),
+  ]);
+  mockMatches.mockResolvedValue([]);
+
+  await render(<ScheduleScreen {...props} />);
+
+  expect(within(await screen.findByTestId('next-t1')).getByText('Pågår nu')).toBeTruthy();
+  expect(screen.queryByTestId('next-t2')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Ta närvaro' })).toBeNull();
+});

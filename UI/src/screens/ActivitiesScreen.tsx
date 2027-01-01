@@ -33,7 +33,7 @@ type HomeEntry = { teamId: number; activity: Aktivitet };
 
 type HomeData = { entries: HomeEntry[]; now: Date };
 
-const EMPTY_TIMELINE = { next: null, comingWeek: [], hasMore: false };
+const EMPTY_TIMELINE = { started: [], next: null, comingWeek: [], hasMore: false };
 
 function loadPendingLeave(): Promise<number> {
   return listLeaveRequests({ status: 'PENDING' }).then((list) => list.length);
@@ -87,7 +87,7 @@ export default function ActivitiesScreen({ navigation }: Props) {
     ? homeTimeline(
         shown.map((entry) => entry.activity),
         data.now,
-        extraWeeks,
+        { extraWeeks, forStaff: true },
       )
     : EMPTY_TIMELINE;
   const createTeamId = teamToCreateFor(teams, choice);
@@ -100,6 +100,9 @@ export default function ActivitiesScreen({ navigation }: Props) {
 
   const open = (activity: Aktivitet) => {
     navigation.navigate('ActivityDetail', { kind: activity.kind, id: activity.id });
+  };
+  const takeAttendance = (activity: Aktivitet) => {
+    navigation.navigate('Attendance', { kind: activity.kind, id: activity.id });
   };
   const showMore = () => setMore({ choice, weeks: extraWeeks + 1 });
 
@@ -158,6 +161,7 @@ export default function ActivitiesScreen({ navigation }: Props) {
           extraWeeks={extraWeeks}
           onShowMore={showMore}
           onPressActivity={open}
+          onTakeAttendance={takeAttendance}
         />
       ) : null}
       {createTeamId != null ? <View style={styles.fabSpace} /> : null}

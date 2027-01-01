@@ -3,28 +3,39 @@ import { Calendar, MapPin } from 'lucide-react-native';
 import { cancelledLabel, placeLabel, type Aktivitet } from '../../lib/activities/aktivitet';
 import { activityDateLabel } from '../../lib/dates';
 import { colors, fonts, radii, spacing } from '../../theme';
+import { Button } from '../ui';
 
 type Props = {
   activity: Aktivitet;
   /** Shown after the venue, e.g. on the coach start page with several teams. */
   teamName?: string;
+  /** The small line at the top, e.g. "Pågår nu". Left out: "Nästa aktivitet". */
+  heading?: string;
   /** A parent sees whose activity it is: "Nästa aktivitet för Elsa". */
   forName?: string;
   /** Makes the card a button, e.g. to open the activity's detail page. */
   onPress?: () => void;
+  /** Shows the button "Ta närvaro" under the text. */
+  onTakeAttendance?: () => void;
 };
 
 /**
  * Nästa aktivitet: the large card at the top of the start page (prototype `.heroc`).
  * Red for a training, dark for a match. A cancelled one stays, with "Inställd" and the reason.
  */
-export function NextActivityCard({ activity, teamName, forName, onPress }: Props) {
+export function NextActivityCard({
+  activity,
+  teamName,
+  heading = 'Nästa aktivitet',
+  forName,
+  onPress,
+  onTakeAttendance,
+}: Props) {
   const isMatch = activity.kind === 'match';
   const place = placeLabel(activity, teamName ?? activity.teamName);
-  const style = [styles.card, isMatch ? styles.match : styles.training];
   const content = (
     <>
-      <Text style={styles.kick}>{forName ? `Nästa aktivitet för ${forName}` : 'Nästa aktivitet'}</Text>
+      <Text style={styles.kick}>{forName ? `${heading} för ${forName}` : heading}</Text>
       <Text style={[styles.big, activity.cancelled && styles.struck]}>{activity.title}</Text>
       <View style={styles.metaList}>
         <View style={styles.metaRow}>
@@ -45,13 +56,24 @@ export function NextActivityCard({ activity, teamName, forName, onPress }: Props
       ) : null}
     </>
   );
-  return onPress ? (
-    <Pressable testID={`next-${activity.key}`} accessibilityRole="button" onPress={onPress} style={style}>
-      {content}
-    </Pressable>
-  ) : (
-    <View testID={`next-${activity.key}`} style={style}>
-      {content}
+  const testID = `next-${activity.key}`;
+  return (
+    <View style={[styles.card, isMatch ? styles.match : styles.training]}>
+      {onPress ? (
+        <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={styles.content}>
+          {content}
+        </Pressable>
+      ) : (
+        <View testID={testID} style={styles.content}>
+          {content}
+        </View>
+      )}
+      {/* Beside the pressable text, not inside it, so a screen reader finds both buttons. */}
+      {onTakeAttendance ? (
+        <View style={styles.footer}>
+          <Button title="Ta närvaro" variant="secondary" block onPress={onTakeAttendance} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -60,10 +82,10 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: spacing.page,
     marginTop: spacing.sm,
-    padding: 18,
     borderRadius: radii.card,
-    gap: spacing.xs,
   },
+  content: { padding: 18, gap: spacing.xs },
+  footer: { paddingHorizontal: 18, paddingBottom: 18 },
   training: { backgroundColor: colors.primary },
   match: { backgroundColor: colors.text },
   kick: {

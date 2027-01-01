@@ -934,3 +934,9 @@ Why: many players now have only a name and a shirt number, so the coach must kno
 Decision (Marcel): GitHub now runs the app's lint, typecheck and tests (`.github/workflows/app-ci.yml`), on pull requests against master and on pushes to master that touch `UI/` or `docs/testing/`. `CLAUDE.md` has two new rules for specs: compare the spec with earlier decisions, and write down what a removed requirement also protected.
 
 Why: only the API was tested on GitHub, so a mistake in the app could be merged unnoticed. The rules come from the retro on #312: its spec went against an earlier decision about shirt numbers, and making email and parent optional let the API create a player without a name. Render deploys only when all checks on a commit are green, so if an app test fails on master, that commit is not deployed. No test is meant to fail: a test that checks for an error passes when the error comes.
+
+## A started activity stays on the start page (1/1-2027)
+
+Decision (Marcel): a training or match that has started is shown first on the start page, marked "Pågår nu", with the button "Ta närvaro" for the coach. For coach, chairman and admin it stays as "Avslutad i dag" until attendance is saved, and a match also until its result is saved. At midnight it moves to "Tidigare aktiviteter" as before. Players and parents see it until it ends. A match without an end time counts as two hours long. This picks up #266, which was put off in December.
+
+Why: a started activity was shown nowhere until the next day, so a coach at the pitch could not take attendance, and the list locks by itself six hours after the end.
