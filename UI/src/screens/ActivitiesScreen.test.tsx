@@ -347,3 +347,59 @@ describe('the leave banner', () => {
     expect(screen.queryByText('Network request failed')).toBeNull();
   });
 });
+
+describe('an activity that has started', () => {
+  const now = new Date(2026, 10, 22, 18, 0);
+  const ongoing = { ...training, startsAt: '2026-11-22T17:30:00', endsAt: '2026-11-22T19:00:00' };
+  const ended = { ...ongoing, startsAt: '2026-11-22T16:00:00', endsAt: '2026-11-22T17:30:00' };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now, advanceTimers: true });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('is shown as Pågår nu, and Ta närvaro opens the attendance', async () => {
+    mockActivities([ongoing, { ...training, id: 2 }], []);
+    await render(<ActivitiesScreen {...props} />);
+
+    const card = await screen.findByTestId('next-t1');
+    expect(within(card).getByText('Pågår nu')).toBeTruthy();
+    // The next activity is a normal card below.
+    expect(cardIds()).toEqual(['activity-t2']);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ta närvaro' }));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Attendance', { kind: 'training', id: 1 });
+    await fireEvent.press(card);
+    expect(navigation.navigate).toHaveBeenLastCalledWith('ActivityDetail', { kind: 'training', id: 1 });
+  });
+
+  test('works the same for a match, also when nothing else is planned', async () => {
+    mockActivities([], [{ ...match, teamId: 10, kickoffAt: '2026-11-22T17:00:00' }]);
+    await render(<ActivitiesScreen {...props} />);
+
+    expect(within(await screen.findByTestId('next-m1')).getByText('Pågår nu')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ta närvaro' }));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Attendance', { kind: 'match', id: 1 });
+  });
+
+  test('stays as Avslutad i dag until the attendance is saved', async () => {
+    mockActivities([ended], []);
+    const { unmount } = await render(<ActivitiesScreen {...props} />);
+    expect(within(await screen.findByTestId('next-t1')).getByText('Avslutad i dag')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ta närvaro' })).toBeTruthy();
+    await unmount();
+
+    mockActivities([{ ...ended, attendanceLockedAt: '2026-11-22T17:40:00' }], []);
+    await render(<ActivitiesScreen {...props} />);
+    expect(await screen.findByText('Inga kommande aktiviteter')).toBeTruthy();
+  });
+
+  test('an ongoing activity with saved attendance has no Ta närvaro', async () => {
+    mockActivities([{ ...ongoing, attendanceLockedAt: '2026-11-22T17:40:00' }], []);
+    await render(<ActivitiesScreen {...props} />);
+    expect(await screen.findByText('Pågår nu')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ta närvaro' })).toBeNull();
+  });
+});
